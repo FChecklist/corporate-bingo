@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-11-28",
+    "commit": "this release",
+    "title": "Optional: as many winners per prize as your group needs (up to 100), off unless the organizer asks",
+    "changes": [
+      "New, optional: an organizer can set \"winners per prize\" (4 to 100). Every prize may then have that many winners; before, a Line could have 3 winners and most other prizes 2",
+      "Nothing changes unless the setting is used: games without it keep exactly the old limits. It can be cleared at any time",
+      "A 2nd, 3rd... winner still needs the one before it, and a saved game keeps its setting when only its prizes are edited"
+    ]
+  },
+  {
     "version": "1.5.4",
     "date": "2026-11-27",
     "commit": "this release",
