@@ -2,6 +2,23 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.6.0 (28 Nov 2026) - Optional: as many winners per prize as your group needs (up to 100). Off unless the organizer asks. Never deployed on its own.
+
+**What changed for you**
+- **What:** a new optional game setting `winnerCap` ("winners per prize", a whole number from 4 to 100). With it set, every prize (Line, Two Lines, Four Corners, Plus, X, Frame, Postage Stamp, Letter L, Letter T, Blackout) may have that many winners. The room for reward lines grows from 30 to 1000 when it is set.
+- **Why:** gap B-winners (games-gap CHANGE-DOCUMENT, 28 Nov): a Line stopped at 3 winners and every other prize at 2, too few for a group of 100 or more people. Verified in code before building: `PRIZE_HOUSES[].max` and `validateCfg` in `packages/beacon/src/config.ts`.
+- **Where:** `packages/beacon/src/config.ts` (`winnerCap`, `WINNER_CAP_MIN/MAX`, `MAX_REWARD_LINES_WIDE`, the check in `validateCfg`), `apps/edge/src/worker.ts` (saved with the game, read back, passed on create and change), `apps/edge/src/lifecycle.ts` (read back for the report).
+- **How:** the organizer sends `winnerCap` with the game settings (create or change). Sending `null` or `0` clears it.
+- **Logic:** limit for a prize = its old limit, or the cap if the cap is larger. A 2nd, 3rd... winner still needs the one before it. With no `winnerCap` the old limits apply exactly as before, so nothing live changes.
+- **Input:** `winnerCap`: whole number 4 to 100, or empty. **Output:** longer winner lists; the setting appears in the game's saved settings.
+- **Tests:** `packages/beacon/test/winner-cap.test.ts` (9 tests). Mutation checks: (1) cap ignored, (2) cap maximum raised to 200, (3) Line's default limit raised from 3 to 4 - each made the test fail, then was restored.
+
+**Looked at and found already done (so not built here)**
+- Employee-ID join (B-id): Bingo already has it (`id-only`, `emp-clean` tests, `verify` modes).
+- Approval lapse and family cutoff (B-approval): already in `apps/edge/src/approvals.ts`, used by `people.ts`.
+
+**Not done:** more than 2 cards per person (B-cards) touches the phone card screen and the unique-card list, so it needs its own release and a phone check; more than 5 rounds needs the phone bundle rebuilt. The organizer screen does not yet offer the winners-per-prize box (API only).
+
 ## 1.5.4 (27 Nov 2026) - Payment only through the console: "payable" and 410 for the old pay routes (flag PAY_VIA_CONSOLE, default off)
 
 **What changed for you**
