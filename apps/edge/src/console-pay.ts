@@ -2,7 +2,7 @@
 // The console tells this game, with a SIGNED assertion (act "paid", 60 seconds, one use), that a Moneypenny order for ONE game is paid. The game marks itself PAID once per order id
 // and only then can the game start (an unpaid game stays locked at its start time: worker.ts `locked`). The signed-notice machinery is the bridge copied byte for byte from the
 // console repo (console-bridge/, contract v1, docs/PAY_STEP.md). This file is the game's side of it: the adapter's `markPaid`, and the old pay screens behind a flag.
-//   * DARK: without CONSOLE_PUBKEYS every /api/console/ route does not exist (the normal 404). With it, the whole bridge answers (1.7.0): console sign-in, the games list, hand-off, roles, and the paid notice below.
+//   * DARK: without CONSOLE_PUBKEYS every /api/console/ route does not exist (the normal 404). With it, the bridge answers (1.7.0): console sign-in, the games list, hand-off, sign-out, capabilities, live, and the paid notice below. Role invitations by e-mail are not offered (the role route is a 404).
 //     The rest of the adapter (keys, games list, billing, results key) is in console-adapter.ts; this file keeps the money part, which 1.7.0 did not change.
 //   * PAY_VIA_CONSOLE = "1": the old pay pages and routes answer with a redirect to the console (pages) or a plain refusal (API, HTTP 410 Gone). Nothing is deleted: the code and the data stay behind the flag.
 //     Razorpay's own notice to this game (/api/payments/webhook) is never redirected: money that was already paid must still be recorded.
@@ -13,10 +13,9 @@ import type { D1 as BridgeD1 } from "./console-bridge/d1";
 import { DEMO_CAP, GRACE_ROUNDS } from "../../../packages/beacon/src/config";
 import { packFor } from "./paylink";
 import { ipGroup } from "./ipkey";
-import { LATE_PAY_LEAD_ROUNDS, MAX_DRAFTS, sendMail, type PayEnv } from "./pay";
+import { LATE_PAY_LEAD_ROUNDS, MAX_DRAFTS } from "./pay";
 import { openText, sealText } from "./pii";
 import { BRAND } from "./brand";
-import { emailKey } from "./emailkey";
 import RELEASES from "./releases.json";
 import { consoleAuthOfKey, consoleBilling, consoleCreateOrganizer, consoleEngagement, consoleListGames, consoleLive, consoleMintKey, consoleRevokeKeys, consoleSizes, FREE_DEMO } from "./console-adapter";
 import type { Env } from "./worker";
@@ -114,14 +113,10 @@ export function consoleAdapter(now: number): Adapter<ConsoleEnv> {
     live: (env) => consoleLive(env, now),
     capabilities: async () => ({
       sizes: consoleSizes(), freeDemoCap: FREE_DEMO, currencies: ["INR", "USD"],
-      features: { roles: true, log: false, upgrade: false, preview: false, trail: false, invited: false }, // the contract has no flag for pause or "from an earlier game": there is no /api/console/control or /api/console/earlier here, and the console decides those buttons from its own list
+      features: { roles: false, log: false, upgrade: false, preview: false, trail: false, invited: false }, // the contract has no flag for pause or "from an earlier game": there is no /api/console/control or /api/console/earlier here, and the console decides those buttons from its own list
       limits: { drafts: MAX_DRAFTS }, options: {},
     }),
-    sendRoleInvite: async (env, m) => {
-      const console_ = consoleOrigin(env), role = m.role === "host" ? "Host" : "Co-host";
-      const text = `You have been invited to be a ${role} of the Corporate Bingo game "${m.gameName}".\n\nTo accept: open ${console_} , sign in with THIS e-mail address (a code is sent to it), and press Accept under "Needs your attention".\n\nIf this was not meant for you, ignore this e-mail: nothing happens until you accept.`;
-      await sendMail(env as PayEnv, env.DB, m.to, `You are invited as ${role}: ${m.gameName}`, text, now);
-    },
+    sendRoleInvite: async () => { throw new Error("Role invitations are not offered for Corporate Bingo."); }, // unreachable: the role route does not exist here and no mail is built
     seal: async (env, t) => sealText(env as any, t),
     unseal: async (env, sealed) => (await openText(env as any, sealed)) ?? "",
     markPaid: (env, o) => consoleMarkPaid(env, o),
@@ -140,72 +135,10 @@ export async function consolePaidRoute(req: Request, env: ConsoleEnv, now: numbe
 }
 
 /** Every other /api/console/ address (session, games, billing, hand-off, roles, sign-out, capabilities, live): the bridge answers, or null (the normal 404) while CONSOLE_PUBKEYS is not set. */
-export async function consoleBridgeRoute(req: Request, env: ConsoleEnv, now: number, spend?: (n: number) => Promise<boolean>): Promise<Response | null> {
-  const path = new URL(req.url).pathname.replace(/\/+$/, ""); // the bridge strips trailing slashes before it matches; so does this, or "/api/console/role/" would skip the limits
-  if (req.method === "POST" && path === "/api/console/role" && String(env.CONSOLE_PUBKEYS ?? "") !== "") { // role invitations send an e-mail to a typed address: capped before the bridge sends anything
-    let b: any = null; try { b = await req.clone().json(); } catch { /* the bridge answers the bad request */ }
-    if (b && b.op === "invite" && typeof b.eid === "string" && typeof b.email === "string") {
-      const held = await inviteReserve(env, req, b, now, spend);
-      if (held === "busy") return new Response(JSON.stringify({ ok: false, error: "busy", message: "The service is busy. Please try again in a moment." }), { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "30" } });
-      if (typeof held === "string") return new Response(JSON.stringify({ ok: false, error: TOO_MANY, message: held }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-      let res: Response | null = null;
-      try { res = await handleConsole(consoleAdapter(now), req, env); } finally { await held.settle(res !== null && res.status === 200); }
-      return res;
-    }
-  }
+export async function consoleBridgeRoute(req: Request, env: ConsoleEnv, now: number): Promise<Response | null> {
+  // Role invitations by e-mail are NOT offered for Bingo (1.7.0; Bingo has its own Host and Co-host system, and capabilities say roles=false): the role route does not exist here, in any form of its address, so nothing is sent and nothing is written.
+  if (new URL(req.url).pathname.replace(/\/+$/, "") === "/api/console/role") return null;
   return handleConsole(consoleAdapter(now), req, env);
-}
-
-// ---- role invitation limits (1.7.0 audit): every allowance is RESERVED first with one atomic statement (parallel requests cannot all pass), given back if the invitation was not made.
-// The counters only go up for an invitation that was made, so a person who is invited, declines and is invited again still uses the allowance.
-const TOO_MANY = "too_many"; // the bridge's own error-code style (a code the console shows with the message)
-export const INVITE_LIMITS = { activePerRole: 5, perGame: 20, perOrganizerDay: 30, perRecipientDay: 3 } as const;
-const shaHex = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, "0")).join("");
-const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10);
-/** the address as the allowance sees it: lower case, no +tag, and for Gmail no dots (aliases of one mailbox are one address). Used for the counter only. */
-export function inviteAddress(raw: string): string {
-  const k = emailKey(raw); const at = k.lastIndexOf("@"); if (at < 1) return k;
-  let u = k.slice(0, at), d = k.slice(at + 1);
-  u = u.split("+")[0] as string; if (d === "googlemail.com") d = "gmail.com"; if (d === "gmail.com") u = u.replace(/\./g, "");
-  return u + "@" + d;
-}
-const bump = async (env: ConsoleEnv, k: string, by: 1 | -1): Promise<number> => {
-  const v = Number((await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=CAST(MAX(CAST(v AS INTEGER)+?,0) AS TEXT) RETURNING v").bind(k, by === 1 ? "1" : "0", by).first<{ v: string }>())?.v ?? 0);
-  if (v === 0) await env.DB.prepare("DELETE FROM kv WHERE k=? AND v='0'").bind(k).run(); // a counter that is back at zero leaves nothing behind
-  return v;
-};
-const BRIDGE_EMAIL = /^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$/; // the bridge's own test of an address
-const BRIDGE_EID = /^[A-Za-z0-9_-]{4,40}$/;
-/** Reserves the allowances for one invitation, or says why not. Nothing is written (no counter, no row) unless the request is one the bridge would act on: a console Organizer key, a game of THAT account, a valid role and address, and a valid step-up proof for this game. Anything else passes through untouched and the bridge gives its own refusal. */
-async function inviteReserve(env: ConsoleEnv, req: Request, b: any, now: number, spend?: (n: number) => Promise<boolean>): Promise<string | "busy" | { settle: (made: boolean) => Promise<void> }> {
-  const pass = { settle: async () => {} };
-  const eid = String(b.eid), role = String(b.role), email = String(b.email);
-  const a = await consoleAuthOfKey(env as any, req.headers.get("x-organizer") ?? "", now);
-  if (!a || !a.org || a.kind !== "master" || (a.eid && a.eid !== eid)) return pass;
-  if (!BRIDGE_EID.test(eid) || (role !== "host" && role !== "cohost") || !BRIDGE_EMAIL.test(emailKey(email))) return pass;
-  const eng = await consoleEngagement(env as any, eid, now);
-  if (!eng || eng.org !== a.org || eng.ended) return pass;
-  const step = req.headers.get("x-console-step") ?? "";
-  const keys = parseKeyList(env.CONSOLE_PUBKEYS);
-  const v = step ? await verifyAssertion(step, { keys, aud: (env.PUBLIC_ORIGIN || BRAND.defaultOrigin).replace(/\/$/, ""), nowS: Math.floor(now / 1000), act: "stepup" }) : null; // looked at only: the bridge is the one that uses it up
-  if (!v || !v.ok || v.payload.eid !== eid || v.payload.sa !== "role-add") return pass;
-  const who = await env.DB.prepare("SELECT org FROM organizer_email WHERE email_hash=?").bind(v.payload.sub).first<{ org: string }>();
-  if (!who || who.org !== a.org) return pass;
-  if (spend && !(await spend(8))) return "busy"; // the reservation writes are counted in the daily write budget like the game's other writes
-  await ensureBridgeSchema(env.DB as unknown as BridgeD1);
-  const day = dayOf(now), r = role === "cohost" ? "cohost" : "host", eh = await shaHex("email|" + inviteAddress(email));
-  const kg = `rinv/g/${eid}`, ko = `rinv/o/${day}/${a.org}`, kr = `rinv/r/${day}/${eh}`, kp = `rinv/p/${day}/${eid}/${r}`;
-  const taken: string[] = [];
-  const give = async () => { for (const k of taken) await bump(env, k, -1); };
-  const refuse = async (m: string) => { await give(); return m; };
-  // live Hosts / Co-hosts plus invitations being made right now (this one included): the pending count is raised BEFORE the rows are counted
-  const pending = await bump(env, kp, 1); taken.push(kp);
-  const live = Number((await env.DB.prepare("SELECT COUNT(*) c FROM game_role WHERE eid=? AND role=? AND state IN ('invited','accepted')").bind(eid, r).first<{ c: number }>())?.c ?? 0);
-  if (live + pending > INVITE_LIMITS.activePerRole) return refuse(`This game already has ${INVITE_LIMITS.activePerRole} ${r === "cohost" ? "Co-hosts" : "Hosts"}. Remove one first.`);
-  const used: Array<[string, number, string]> = [[kg, INVITE_LIMITS.perGame, "This game has sent as many invitations as it may. Please write to us if you need more."], [ko, INVITE_LIMITS.perOrganizerDay, "You have sent as many invitations as are allowed today. Please try again tomorrow."], [kr, INVITE_LIMITS.perRecipientDay, "That e-mail address has already been invited as many times as is allowed today."]];
-  const counted: string[] = [];
-  for (const [k, max, msg] of used) { const v = await bump(env, k, 1); counted.push(k); if (v > max) { for (const c of counted) await bump(env, c, -1); return refuse(msg); } }
-  return { settle: async (made) => { if (!made) for (const c of counted) await bump(env, c, -1); await bump(env, kp, -1); } }; // the pending mark always goes; the allowance stays only for an invitation that was made
 }
 
 /** The game's Host / Co-host invitations leave with the game's personal data: their keys stop and the rows (which hold a sealed e-mail address) are deleted. */
@@ -214,7 +147,6 @@ export async function eraseConsoleRoles(env: Env, eid: string, now: number): Pro
   await endRoles(consoleAdapter(now), env as ConsoleEnv, eid);
   await db.prepare("DELETE FROM game_role WHERE eid=?").bind(eid).run();
   await db.prepare("DELETE FROM console_handoff WHERE eid=?").bind(eid).run();
-  await db.prepare("DELETE FROM kv WHERE k=?").bind(`rinv/g/${eid}`).run(); // the game's invitation counter goes with it
 }
 
 /**
