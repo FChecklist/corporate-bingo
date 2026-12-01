@@ -8,7 +8,7 @@ import { endBoundMs, lifecycleTick, REPORT_LINK_MS } from "../src/lifecycle";
 import { lazyTickReset, retentionSweep } from "../src/worker";
 import { BRAND } from "../src/brand";
 import { consoleAuthOfKey, consoleEngagement, consoleMade, keyGameEnded, reportKeyMayCall, scopedKeyMayCall, FREE_DEMO } from "../src/console-adapter";
-import { consoleMarkPaid, consolePayable, eraseConsoleRoles, INVITE_LIMITS, inviteAddress } from "../src/console-pay";
+import { consoleBridgeRoute, consoleMarkPaid, consolePayable, eraseConsoleRoles, INVITE_LIMITS, inviteAddress } from "../src/console-pay";
 import { erasePersonal } from "../src/lifecycle";
 import { goLiveState } from "../src/console-origin";
 import { HOUR, MIN, T, W, call, callRaw, create, j, join, one, organizer, publish, q, reset, restore, startIn, uid } from "./param-harness";
@@ -480,7 +480,7 @@ describe("audit A round 2: D. the counters are cleaned", () => {
   test("the daily sweep removes old counters; erasing the game removes its own", async () => {
     const a = await person("sweep@acme.com"); await game(a.key, "SW-A");
     expect((await inviteAt(a, "/api/console/role", "SW-A", "sw1@acme.com")).status).toBe(200);
-    expect(q("SELECT k FROM kv WHERE k LIKE 'rinv/%'").length).toBeGreaterThanOrEqual(4);
+    expect(q("SELECT k FROM kv WHERE k LIKE 'rinv/%'").length).toBe(3); // game, organizer day, address day (the in-flight mark is gone)
     await retentionSweep(W.env as any, T + 3 * 24 * HOUR);
     expect(q("SELECT k FROM kv WHERE k LIKE 'rinv/o/%' OR k LIKE 'rinv/r/%' OR k LIKE 'rinv/p/%'")).toEqual([]);
     expect(one("SELECT COUNT(*) c FROM kv WHERE k='rinv/g/SW-A'").c).toBe(1); // the game's own counter lives as long as the game
@@ -500,5 +500,56 @@ describe("audit A round 2: D. the counters are cleaned", () => {
     await lifecycleTick(W.env as any, end + 22 * HOUR); // the players' data is deleted at 20 hours
     expect(one("SELECT purged_ms FROM life WHERE eid=?", id)?.purged_ms).toBeTruthy(); // the erasure really ran
     expect(one("SELECT COUNT(*) c FROM game_role WHERE eid=?", id).c).toBe(0);
+  });
+});
+
+// ---- audit A round 3: a foreign or junk game cannot touch anybody's allowance ----
+const rinvRows = () => q("SELECT k, v FROM kv WHERE k LIKE 'rinv/%' ORDER BY k");
+describe("audit A round 3: nothing is written for a request the bridge would refuse", () => {
+  test("a foreign game, a junk game, a bad role or address and a missing or wrong step-up write nothing and change nobody's allowance", async () => {
+    const v = await person("victim@acme.com"); await game(v.key, "VICTIM-1");
+    const e = await person("evil@acme.com"); await game(e.key, "EVIL-1");
+    const before = rinvRows();
+    const touched: string[] = []; // every counter the game is asked to write, even one that is given back a moment later
+    const db: any = W.env.DB, prep = db.prepare.bind(db);
+    db.prepare = (sql: string) => { const st = prep(sql), bind = st.bind.bind(st); st.bind = (...a: unknown[]) => { if (String(a[0]).startsWith("rinv/")) touched.push(String(a[0])); return bind(...a); }; return st; };
+    const step = (eid: string, who = e, sa = "role-add") => asr(who.email, { act: "stepup", eid, sa });
+    const tries: Array<[string, () => Promise<Response>]> = [
+      ["foreign game", async () => post("/api/console/role", { op: "invite", eid: "VICTIM-1", role: "host", email: "x1@acme.com" }, { ...key(e.key), "x-console-step": await step("VICTIM-1") })],
+      ["foreign game, victim's own step-up reused", async () => post("/api/console/role", { op: "invite", eid: "VICTIM-1", role: "host", email: "x2@acme.com" }, { ...key(e.key), "x-console-step": await step("VICTIM-1", v) })],
+      ["junk game", async () => post("/api/console/role", { op: "invite", eid: "zz-junk", role: "host", email: "x3@acme.com" }, { ...key(e.key), "x-console-step": await step("zz-junk") })],
+      ["badly formed game id", async () => post("/api/console/role", { op: "invite", eid: "a/../b", role: "host", email: "x4@acme.com" }, { ...key(e.key), "x-console-step": await step("a/../b") })],
+      ["bad role", async () => post("/api/console/role", { op: "invite", eid: "EVIL-1", role: "admin", email: "x5@acme.com" }, { ...key(e.key), "x-console-step": await step("EVIL-1") })],
+      ["bad address", async () => post("/api/console/role", { op: "invite", eid: "EVIL-1", role: "host", email: "nope" }, { ...key(e.key), "x-console-step": await step("EVIL-1") })],
+      ["no step-up", async () => post("/api/console/role", { op: "invite", eid: "EVIL-1", role: "host", email: "x6@acme.com" }, key(e.key))],
+      ["step-up for another game", async () => post("/api/console/role", { op: "invite", eid: "EVIL-1", role: "host", email: "x7@acme.com" }, { ...key(e.key), "x-console-step": await step("VICTIM-1") })],
+      ["step-up for another action", async () => post("/api/console/role", { op: "invite", eid: "EVIL-1", role: "host", email: "x8@acme.com" }, { ...key(e.key), "x-console-step": await step("EVIL-1", e, "role-remove") })],
+      ["no key", async () => post("/api/console/role", { op: "invite", eid: "EVIL-1", role: "host", email: "x9@acme.com" }, { "x-console-step": await step("EVIL-1") })],
+      ["an ordinary organizer key", async () => post("/api/console/role", { op: "invite", eid: "EVIL-1", role: "host", email: "x10@acme.com" }, { ...key((await organizer("plain@acme.com")).key), "x-console-step": await step("EVIL-1") })],
+    ];
+    for (const [name, go] of tries) { const r = await go(); expect([name, r.status === 200, r.status === 429]).toEqual([name, false, false]); }
+    expect(rinvRows()).toEqual(before); // not one counter was written
+    expect(mailsTo()).toBe(0);
+    // a flood of foreign invitations, in parallel, leaves the victim's allowance whole
+    const steps = await Promise.all(Array.from({ length: 12 }, () => step("VICTIM-1")));
+    await Promise.all(steps.map((st, i) => post("/api/console/role", { op: "invite", eid: "VICTIM-1", role: "host", email: `flood${i}@acme.com` }, { ...key(e.key), "x-console-step": st })));
+    expect(rinvRows()).toEqual(before);
+    expect(touched).toEqual([]); // not even for a moment
+    db.prepare = prep;
+    for (let i = 0; i < INVITE_LIMITS.activePerRole; i++) expect((await inviteAt(v, "/api/console/role", "VICTIM-1", `real${i}@acme.com`)).status).toBe(200);
+  });
+
+  test("a counter that returns to zero leaves no row, and a busy day budget refuses before anything is written", async () => {
+    const a = await person("zero@acme.com"); await game(a.key, "ZERO-1");
+    expect((await inviteAt(a, "/api/console/role", "ZERO-1", "dup@acme.com")).status).toBe(200);
+    const mid = rinvRows().filter((x) => x.k.startsWith("rinv/p/"));
+    expect(mid).toEqual([]); // the in-flight marks are gone once the request is over
+    const again = await inviteAt(a, "/api/console/role", "ZERO-1", "dup@acme.com"); expect(again.status).toBe(409); // already on this game
+    const afterRows = rinvRows(); // the refused repeat gave its allowance back (game 1, organizer 1, address 1)
+    expect(afterRows.filter((x) => x.k.startsWith("rinv/g/") || x.k.startsWith("rinv/o/") || x.k.startsWith("rinv/r/")).every((x) => x.v === "1")).toBe(true);
+    const req = new Request("https://bingo.test/api/console/role", { method: "POST", headers: { "content-type": "application/json", ...key(a.key), "x-console-step": await asr(a.email, { act: "stepup", eid: "ZERO-1", sa: "role-add" }) }, body: JSON.stringify({ op: "invite", eid: "ZERO-1", role: "host", email: "late@acme.com" }) });
+    const r = await consoleBridgeRoute(req, W.env as any, T, async () => false);
+    expect(r?.status).toBe(503);
+    expect(rinvRows()).toEqual(afterRows); expect(mailsTo()).toBe(1);
   });
 });

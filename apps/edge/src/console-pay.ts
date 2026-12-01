@@ -140,12 +140,13 @@ export async function consolePaidRoute(req: Request, env: ConsoleEnv, now: numbe
 }
 
 /** Every other /api/console/ address (session, games, billing, hand-off, roles, sign-out, capabilities, live): the bridge answers, or null (the normal 404) while CONSOLE_PUBKEYS is not set. */
-export async function consoleBridgeRoute(req: Request, env: ConsoleEnv, now: number): Promise<Response | null> {
+export async function consoleBridgeRoute(req: Request, env: ConsoleEnv, now: number, spend?: (n: number) => Promise<boolean>): Promise<Response | null> {
   const path = new URL(req.url).pathname.replace(/\/+$/, ""); // the bridge strips trailing slashes before it matches; so does this, or "/api/console/role/" would skip the limits
   if (req.method === "POST" && path === "/api/console/role" && String(env.CONSOLE_PUBKEYS ?? "") !== "") { // role invitations send an e-mail to a typed address: capped before the bridge sends anything
     let b: any = null; try { b = await req.clone().json(); } catch { /* the bridge answers the bad request */ }
     if (b && b.op === "invite" && typeof b.eid === "string" && typeof b.email === "string") {
-      const held = await inviteReserve(env, req.headers.get("x-organizer") ?? "", b.eid, String(b.role), b.email, now);
+      const held = await inviteReserve(env, req, b, now, spend);
+      if (held === "busy") return new Response(JSON.stringify({ ok: false, error: "busy", message: "The service is busy. Please try again in a moment." }), { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "30" } });
       if (typeof held === "string") return new Response(JSON.stringify({ ok: false, error: TOO_MANY, message: held }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       let res: Response | null = null;
       try { res = await handleConsole(consoleAdapter(now), req, env); } finally { await held.settle(res !== null && res.status === 200); }
@@ -168,10 +169,29 @@ export function inviteAddress(raw: string): string {
   u = u.split("+")[0] as string; if (d === "googlemail.com") d = "gmail.com"; if (d === "gmail.com") u = u.replace(/\./g, "");
   return u + "@" + d;
 }
-const bump = async (env: ConsoleEnv, k: string, by: 1 | -1): Promise<number> => Number((await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=CAST(MAX(CAST(v AS INTEGER)+?,0) AS TEXT) RETURNING v").bind(k, by === 1 ? "1" : "0", by).first<{ v: string }>())?.v ?? 0);
-async function inviteReserve(env: ConsoleEnv, key: string, eid: string, role: string, email: string, now: number): Promise<string | { settle: (made: boolean) => Promise<void> }> {
-  const a = key ? await consoleAuthOfKey(env as any, key, now) : null;
-  if (!a?.org) return { settle: async () => {} }; // not a console key: the bridge refuses it itself
+const bump = async (env: ConsoleEnv, k: string, by: 1 | -1): Promise<number> => {
+  const v = Number((await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=CAST(MAX(CAST(v AS INTEGER)+?,0) AS TEXT) RETURNING v").bind(k, by === 1 ? "1" : "0", by).first<{ v: string }>())?.v ?? 0);
+  if (v === 0) await env.DB.prepare("DELETE FROM kv WHERE k=? AND v='0'").bind(k).run(); // a counter that is back at zero leaves nothing behind
+  return v;
+};
+const BRIDGE_EMAIL = /^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$/; // the bridge's own test of an address
+const BRIDGE_EID = /^[A-Za-z0-9_-]{4,40}$/;
+/** Reserves the allowances for one invitation, or says why not. Nothing is written (no counter, no row) unless the request is one the bridge would act on: a console Organizer key, a game of THAT account, a valid role and address, and a valid step-up proof for this game. Anything else passes through untouched and the bridge gives its own refusal. */
+async function inviteReserve(env: ConsoleEnv, req: Request, b: any, now: number, spend?: (n: number) => Promise<boolean>): Promise<string | "busy" | { settle: (made: boolean) => Promise<void> }> {
+  const pass = { settle: async () => {} };
+  const eid = String(b.eid), role = String(b.role), email = String(b.email);
+  const a = await consoleAuthOfKey(env as any, req.headers.get("x-organizer") ?? "", now);
+  if (!a || !a.org || a.kind !== "master" || (a.eid && a.eid !== eid)) return pass;
+  if (!BRIDGE_EID.test(eid) || (role !== "host" && role !== "cohost") || !BRIDGE_EMAIL.test(emailKey(email))) return pass;
+  const eng = await consoleEngagement(env as any, eid, now);
+  if (!eng || eng.org !== a.org || eng.ended) return pass;
+  const step = req.headers.get("x-console-step") ?? "";
+  const keys = parseKeyList(env.CONSOLE_PUBKEYS);
+  const v = step ? await verifyAssertion(step, { keys, aud: (env.PUBLIC_ORIGIN || BRAND.defaultOrigin).replace(/\/$/, ""), nowS: Math.floor(now / 1000), act: "stepup" }) : null; // looked at only: the bridge is the one that uses it up
+  if (!v || !v.ok || v.payload.eid !== eid || v.payload.sa !== "role-add") return pass;
+  const who = await env.DB.prepare("SELECT org FROM organizer_email WHERE email_hash=?").bind(v.payload.sub).first<{ org: string }>();
+  if (!who || who.org !== a.org) return pass;
+  if (spend && !(await spend(8))) return "busy"; // the reservation writes are counted in the daily write budget like the game's other writes
   await ensureBridgeSchema(env.DB as unknown as BridgeD1);
   const day = dayOf(now), r = role === "cohost" ? "cohost" : "host", eh = await shaHex("email|" + inviteAddress(email));
   const kg = `rinv/g/${eid}`, ko = `rinv/o/${day}/${a.org}`, kr = `rinv/r/${day}/${eh}`, kp = `rinv/p/${day}/${eid}/${r}`;
