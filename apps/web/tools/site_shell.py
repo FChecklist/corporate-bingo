@@ -87,7 +87,7 @@ def header(current="", img_badge=False):
         c = f' class="{cls}"' if cls else ""
         i = ' id="loginLink"' if cls == "login" else ""
         links.append(f'<a href="{href}"{c}{i}{a}>{label}</a>')
-    dots = ('<span class="ck-dots" role="group" aria-label="Colour theme"><button type="button" data-t="blue" aria-pressed="true" aria-label="Studio blue theme" title="Studio blue"></button>'
+    dots = ('<span class="ck-dots" role="group" aria-label="Color theme"><button type="button" data-t="blue" aria-pressed="true" aria-label="Studio blue theme" title="Studio blue"></button>'
             '<button type="button" data-t="maroon" aria-pressed="false" aria-label="Maroon theme" title="Maroon"></button>'
             '<button type="button" data-t="emerald" aria-pressed="false" aria-label="Emerald theme" title="Emerald"></button></span>')
     BADGE_IMG_OR_SVG = ('<img class="ck-badge" src="/favicon.svg" alt="Corporate Bingo logo" width="44" height="44">' if img_badge

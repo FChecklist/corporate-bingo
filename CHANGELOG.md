@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.6.1 (1 Dec 2026) - Bingo for companies in the USA: US English, US business words, US$ first on the selling pages. Not deployed.
+
+**What changed for you**
+- **What:** owner order 1 Dec 2026, "Bingo - USA". Home page text and search description now name HR and People teams, all-hands, holiday parties and remote teams. US spelling: "center", "organizer", "Color theme" (home, how-it-works, every page header; also `make_site.py`, `site_shell.py`, `site-shell.gen.ts`). `llms.txt` says the game is made for companies in the USA.
+- **Prices:** the price page and its meta/Open Graph/Twitter text lead with US$ (US$ 34 to US$ 421). The structured price data on the home page is now USD 34 to 421 (was INR 2399 to 29499). The demo price on the home page reads US$ 0 instead of rupees 0.
+- **Rupees kept on purpose:** checkout (`payfirst.ts` `currencyForCountry`, `pay.ts`) charges **rupees when the buyer's country is India** and US dollars for every other country, and dollars only work when `RAZORPAY_INTERNATIONAL=1` (otherwise the order is refused with "Payments in US dollars are not switched on yet"). So the rupee column stays on the price page, now headed "If you pay from India (Indian rupees)", and the home price card still shows rupees to a visitor in an Indian time zone. Nothing in the payment code or amounts was touched.
+- **GST wording:** the price-page line "No GST or other tax is added" now says "No tax is added" (true: `GST_ON=false`, USD carries no tax). The operator line "GST is not charged" in the page footer is the identity line and is left as it is.
+- **Not changed:** the game, payments, flags (`PAY_VIA_CONSOLE` stays off), schema, sign-in, headers, terms, privacy, refund texts. Not deployed.
+
 ## 1.6.0 (28 Nov 2026) - Optional: as many winners per prize as your group needs (up to 100). Off unless the organizer asks. Never deployed on its own.
 
 **What changed for you**

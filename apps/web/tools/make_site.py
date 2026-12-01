@@ -16,7 +16,7 @@ from site_shell import ORIGIN, PUB, V, footer, gameday_block, head, header, page
 
 DEMO = "/zc.html?demo=1"
 TITLE_HOME = "Corporate Bingo | Online games for company events"
-DESC_HOME = "Corporate Bingo: 75-ball Bingo on every phone, for the people you invite. Players never pay, nothing to install. Free demo game for 10 people."
+DESC_HOME = "Corporate Bingo: 75-ball Bingo on every phone for US companies. Built for HR and People teams, all-hands, holiday parties and remote teams. Players never pay, nothing to install. Free demo game for 10 people."
 
 
 # ---------------------------------------------------------------- landing
@@ -54,7 +54,7 @@ def landing():
         ("Do players pay or install anything?", "No. Players never pay and there is no app. They open your link, type their name and get a Bingo card."),
         ("Who gives the prizes?", "You do, the organizer. Corporate Bingo is software only. We never hold or pay prize money."),
         ("Who decides the winners?", "The software only. Phones work out winners from public random numbers, and a win counts only when enough phones agree. Nobody can choose or change a winner."),
-        ("How does the game play?", "You pick the prizes, such as Line, Four Corners, X or Blackout. A number is shown and spoken every few seconds, like G 52. The centre square is FREE. The game ends when every prize is won or all 75 numbers are called."),
+        ("How does the game play?", "You pick the prizes, such as Line, Four Corners, X or Blackout. A number is shown and spoken every few seconds, like G 52. The center square is FREE. The game ends when every prize is won or all 75 numbers are called."),
         ("What happens to the data?", "Player names are auto-deleted within 24 hours after the game ends. The winners record and the organizer’s details are kept for 365 days. Designed to follow the EU GDPR, US privacy laws and India’s DPDP Act."),
     ]
     faq = ('<section class="ck-sec" id="faq" aria-labelledby="fh"><div class="ck-wrap"><div class="ck-sec-head"><span class="ck-kicker">Questions</span><h2 id="fh">Good to know</h2></div><div class="faq">'
@@ -65,7 +65,7 @@ def landing():
         {"@context": "https://schema.org", "@type": "WebSite", "name": "Corporate Bingo", "url": ORIGIN + "/"},
         {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Corporate Bingo", "applicationCategory": "BusinessApplication", "operatingSystem": "Web",
          "description": DESC_HOME, "url": ORIGIN + "/", "publisher": {"@type": "Organization", "name": "IT Services by Rajat Agarwal"},
-         "offers": {"@type": "AggregateOffer", "priceCurrency": "INR", "lowPrice": "2399", "highPrice": "29499", "offerCount": "8"}},
+         "offers": {"@type": "AggregateOffer", "priceCurrency": "USD", "lowPrice": "34", "highPrice": "421", "offerCount": "8"}},
         {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq_items]},
     ], ensure_ascii=False, separators=(",", ":"))
     scripts = '<script src="/consent.js"></script><script src="/common.js"></script><script src="/google.js"></script><script src="/site.js"></script>'
@@ -88,7 +88,7 @@ def how():
         ("Create your game", "Sign in with your e-mail. Pick the time, the number of players and the prizes. Building and publishing are free."),
         ("Share one link", "Send it only to the people you invite: WhatsApp, e-mail, Teams, Slack or your intranet."),
         ("Players join with a name", "They open the link, type a name and get their own 5 by 5 card. No app to install. Players never pay."),
-        ("Numbers are called", "A number is shown and spoken every few seconds, like G 52. The centre square is FREE."),
+        ("Numbers are called", "A number is shown and spoken every few seconds, like G 52. The center square is FREE."),
         ("Winners and report", "The software finds every winner. You give the prizes. A report arrives by e-mail after the game."),
     ]
     cards = "".join(f"<li><h3>{esc(a)}</h3><p>{esc(b)}</p></li>" for a, b in steps)
