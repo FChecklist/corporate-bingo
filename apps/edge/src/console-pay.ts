@@ -141,45 +141,51 @@ export async function consolePaidRoute(req: Request, env: ConsoleEnv, now: numbe
 
 /** Every other /api/console/ address (session, games, billing, hand-off, roles, sign-out, capabilities, live): the bridge answers, or null (the normal 404) while CONSOLE_PUBKEYS is not set. */
 export async function consoleBridgeRoute(req: Request, env: ConsoleEnv, now: number): Promise<Response | null> {
-  const path = new URL(req.url).pathname;
-  if (req.method === "POST" && path === "/api/console/role" && String(env.CONSOLE_PUBKEYS ?? "") !== "") { // role invitations send an e-mail to a typed address: capped (below) before the bridge sends anything
+  const path = new URL(req.url).pathname.replace(/\/+$/, ""); // the bridge strips trailing slashes before it matches; so does this, or "/api/console/role/" would skip the limits
+  if (req.method === "POST" && path === "/api/console/role" && String(env.CONSOLE_PUBKEYS ?? "") !== "") { // role invitations send an e-mail to a typed address: capped before the bridge sends anything
     let b: any = null; try { b = await req.clone().json(); } catch { /* the bridge answers the bad request */ }
     if (b && b.op === "invite" && typeof b.eid === "string" && typeof b.email === "string") {
-      const refused = await inviteLimit(env, req.headers.get("x-organizer") ?? "", b.eid, String(b.role), b.email, now);
-      if (refused) return new Response(JSON.stringify({ ok: false, error: TOO_MANY, message: refused }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-      const res = await handleConsole(consoleAdapter(now), req, env);
-      if (res && res.status === 200) await inviteCount(env, req.headers.get("x-organizer") ?? "", b.eid, b.email, now);
+      const held = await inviteReserve(env, req.headers.get("x-organizer") ?? "", b.eid, String(b.role), b.email, now);
+      if (typeof held === "string") return new Response(JSON.stringify({ ok: false, error: TOO_MANY, message: held }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      let res: Response | null = null;
+      try { res = await handleConsole(consoleAdapter(now), req, env); } finally { await held.settle(res !== null && res.status === 200); }
       return res;
     }
   }
   return handleConsole(consoleAdapter(now), req, env);
 }
 
-// ---- role invitation limits (1.7.0 audit): the counters only go up, so a person who is invited, declines and is invited again still uses the allowance
+// ---- role invitation limits (1.7.0 audit): every allowance is RESERVED first with one atomic statement (parallel requests cannot all pass), given back if the invitation was not made.
+// The counters only go up for an invitation that was made, so a person who is invited, declines and is invited again still uses the allowance.
 const TOO_MANY = "too_many"; // the bridge's own error-code style (a code the console shows with the message)
 export const INVITE_LIMITS = { activePerRole: 5, perGame: 20, perOrganizerDay: 30, perRecipientDay: 3 } as const;
 const shaHex = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, "0")).join("");
 const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10);
-async function inviteKeys(env: ConsoleEnv, key: string, eid: string, email: string, now: number) {
+/** the address as the allowance sees it: lower case, no +tag, and for Gmail no dots (aliases of one mailbox are one address). Used for the counter only. */
+export function inviteAddress(raw: string): string {
+  const k = emailKey(raw); const at = k.lastIndexOf("@"); if (at < 1) return k;
+  let u = k.slice(0, at), d = k.slice(at + 1);
+  u = u.split("+")[0] as string; if (d === "googlemail.com") d = "gmail.com"; if (d === "gmail.com") u = u.replace(/\./g, "");
+  return u + "@" + d;
+}
+const bump = async (env: ConsoleEnv, k: string, by: 1 | -1): Promise<number> => Number((await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=CAST(MAX(CAST(v AS INTEGER)+?,0) AS TEXT) RETURNING v").bind(k, by === 1 ? "1" : "0", by).first<{ v: string }>())?.v ?? 0);
+async function inviteReserve(env: ConsoleEnv, key: string, eid: string, role: string, email: string, now: number): Promise<string | { settle: (made: boolean) => Promise<void> }> {
   const a = key ? await consoleAuthOfKey(env as any, key, now) : null;
-  const eh = await shaHex("email|" + emailKey(email));
-  return { org: a?.org ?? "", game: `rinv/g/${eid}`, orgDay: `rinv/o/${dayOf(now)}/${a?.org ?? ""}`, recDay: `rinv/r/${dayOf(now)}/${eh}` };
-}
-const kvNum = async (env: ConsoleEnv, k: string) => Number((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first<{ v: string }>())?.v ?? 0);
-async function inviteLimit(env: ConsoleEnv, key: string, eid: string, role: string, email: string, now: number): Promise<string | null> {
-  const k = await inviteKeys(env, key, eid, email, now);
-  if (!k.org) return null; // not a console key: the bridge refuses it itself
+  if (!a?.org) return { settle: async () => {} }; // not a console key: the bridge refuses it itself
   await ensureBridgeSchema(env.DB as unknown as BridgeD1);
-  const active = await env.DB.prepare("SELECT COUNT(*) c FROM game_role WHERE eid=? AND role=? AND state IN ('invited','accepted')").bind(eid, role === "cohost" ? "cohost" : "host").first<{ c: number }>();
-  if (Number(active?.c ?? 0) >= INVITE_LIMITS.activePerRole) return `This game already has ${INVITE_LIMITS.activePerRole} ${role === "cohost" ? "Co-hosts" : "Hosts"}. Remove one first.`;
-  if ((await kvNum(env, k.game)) >= INVITE_LIMITS.perGame) return "This game has sent as many invitations as it may. Please write to us if you need more.";
-  if ((await kvNum(env, k.orgDay)) >= INVITE_LIMITS.perOrganizerDay) return "You have sent as many invitations as are allowed today. Please try again tomorrow.";
-  if ((await kvNum(env, k.recDay)) >= INVITE_LIMITS.perRecipientDay) return "That e-mail address has already been invited as many times as is allowed today.";
-  return null;
-}
-async function inviteCount(env: ConsoleEnv, key: string, eid: string, email: string, now: number): Promise<void> {
-  const k = await inviteKeys(env, key, eid, email, now);
-  for (const x of [k.game, k.orgDay, k.recDay]) await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,'1') ON CONFLICT(k) DO UPDATE SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT)").bind(x).run();
+  const day = dayOf(now), r = role === "cohost" ? "cohost" : "host", eh = await shaHex("email|" + inviteAddress(email));
+  const kg = `rinv/g/${eid}`, ko = `rinv/o/${day}/${a.org}`, kr = `rinv/r/${day}/${eh}`, kp = `rinv/p/${day}/${eid}/${r}`;
+  const taken: string[] = [];
+  const give = async () => { for (const k of taken) await bump(env, k, -1); };
+  const refuse = async (m: string) => { await give(); return m; };
+  // live Hosts / Co-hosts plus invitations being made right now (this one included): the pending count is raised BEFORE the rows are counted
+  const pending = await bump(env, kp, 1); taken.push(kp);
+  const live = Number((await env.DB.prepare("SELECT COUNT(*) c FROM game_role WHERE eid=? AND role=? AND state IN ('invited','accepted')").bind(eid, r).first<{ c: number }>())?.c ?? 0);
+  if (live + pending > INVITE_LIMITS.activePerRole) return refuse(`This game already has ${INVITE_LIMITS.activePerRole} ${r === "cohost" ? "Co-hosts" : "Hosts"}. Remove one first.`);
+  const used: Array<[string, number, string]> = [[kg, INVITE_LIMITS.perGame, "This game has sent as many invitations as it may. Please write to us if you need more."], [ko, INVITE_LIMITS.perOrganizerDay, "You have sent as many invitations as are allowed today. Please try again tomorrow."], [kr, INVITE_LIMITS.perRecipientDay, "That e-mail address has already been invited as many times as is allowed today."]];
+  const counted: string[] = [];
+  for (const [k, max, msg] of used) { const v = await bump(env, k, 1); counted.push(k); if (v > max) { for (const c of counted) await bump(env, c, -1); return refuse(msg); } }
+  return { settle: async (made) => { if (!made) for (const c of counted) await bump(env, c, -1); await bump(env, kp, -1); } }; // the pending mark always goes; the allowance stays only for an invitation that was made
 }
 
 /** The game's Host / Co-host invitations leave with the game's personal data: their keys stop and the rows (which hold a sealed e-mail address) are deleted. */
@@ -188,6 +194,7 @@ export async function eraseConsoleRoles(env: Env, eid: string, now: number): Pro
   await endRoles(consoleAdapter(now), env as ConsoleEnv, eid);
   await db.prepare("DELETE FROM game_role WHERE eid=?").bind(eid).run();
   await db.prepare("DELETE FROM console_handoff WHERE eid=?").bind(eid).run();
+  await db.prepare("DELETE FROM kv WHERE k=?").bind(`rinv/g/${eid}`).run(); // the game's invitation counter goes with it
 }
 
 /**

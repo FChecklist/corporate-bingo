@@ -2198,7 +2198,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
 /** Deletes engagements (and their people, claims and results) older than the 365-day retention period. */
 /**
  * Housekeeping for everything that is not an engagement (see docs/RETENTION.md for the schedule). Runs with the daily purge. Never throws.
- * network-address hashes (start/, linkfail/, plim/): 2 days; sign-in codes: 1 day after they expire; partner sign-up codes (penr/): 1 day;
+ * network-address hashes (start/, linkfail/, plim/, rinv/ invitation counters): 2 days; sign-in codes: 1 day after they expire; partner sign-up codes (penr/): 1 day;
  * "new place" records (seen/, alert/): when their key is no longer live; e-mailed 24-hour keys: 7 days after they expire; retired keys: 90 days; daily counters: 90 days.
  */
 export async function retentionSweep(env: Env, now: number): Promise<void> {
@@ -2206,7 +2206,7 @@ export async function retentionSweep(env: Env, now: number): Promise<void> {
   const safe = async (f: () => Promise<unknown>) => { try { await f(); } catch { /* one failing step must not stop the others */ } };
   const cutoff = new Date(now - 2 * DAY).toISOString().slice(0, 10);
   await safe(async () => {
-    const r = await db.prepare("SELECT k FROM kv WHERE k LIKE 'start/%' OR k LIKE 'linkfail/%' OR k LIKE 'plim/%' OR k LIKE 'dlim/%' OR k LIKE 'jlim/%' OR k LIKE 'jbm/%' LIMIT 2000").all<{ k: string }>();
+    const r = await db.prepare("SELECT k FROM kv WHERE k LIKE 'start/%' OR k LIKE 'linkfail/%' OR k LIKE 'plim/%' OR k LIKE 'dlim/%' OR k LIKE 'jlim/%' OR k LIKE 'jbm/%' OR k LIKE 'rinv/o/%' OR k LIKE 'rinv/r/%' OR k LIKE 'rinv/p/%' LIMIT 2000").all<{ k: string }>();
     for (const x of r.results ?? []) { const d = x.k.match(/\d{4}-\d{2}-\d{2}/)?.[0]; if (d && d < cutoff) await db.prepare("DELETE FROM kv WHERE k=?").bind(x.k).run(); }
   });
   await safe(() => db.prepare("DELETE FROM login_code WHERE expires_ms < ?").bind(now - DAY).run());

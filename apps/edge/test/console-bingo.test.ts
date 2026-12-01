@@ -5,10 +5,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { endBoundMs, lifecycleTick, REPORT_LINK_MS } from "../src/lifecycle";
-import { lazyTickReset } from "../src/worker";
+import { lazyTickReset, retentionSweep } from "../src/worker";
 import { BRAND } from "../src/brand";
 import { consoleAuthOfKey, consoleEngagement, consoleMade, keyGameEnded, reportKeyMayCall, scopedKeyMayCall, FREE_DEMO } from "../src/console-adapter";
-import { consoleMarkPaid, consolePayable, INVITE_LIMITS } from "../src/console-pay";
+import { consoleMarkPaid, consolePayable, eraseConsoleRoles, INVITE_LIMITS, inviteAddress } from "../src/console-pay";
 import { erasePersonal } from "../src/lifecycle";
 import { goLiveState } from "../src/console-origin";
 import { HOUR, MIN, T, W, call, callRaw, create, j, join, one, organizer, publish, q, reset, restore, startIn, uid } from "./param-harness";
@@ -416,5 +416,89 @@ describe("audit A 5: a key and the console's own list agree on when a game is ov
     expect(await keyGameEnded(W.env as any, "UN-A", T)).toBe(true);
     expect((await consoleEngagement(W.env as any, "UN-A", T))?.ended).toBe(true);
     expect([401, 403]).toContain((await call("GET", "/api/z/UN-A/summary", undefined, key(k))).status);
+  });
+});
+
+// ---- audit A, second round: the invitation limits cannot be skipped, raced or aliased ----
+const inviteAt = async (a: { key: string; email: string }, path: string, eid: string, email: string, role = "host") =>
+  post(path, { op: "invite", eid, role, email }, { ...key(a.key), "x-console-step": await asr(a.email, { act: "stepup", eid, sa: "role-add" }) });
+const mailsTo = () => q("SELECT to_addr FROM outbox WHERE subject LIKE '%invited%'").length;
+
+describe("audit A round 2: A. no address variant skips the limits", () => {
+  test("a trailing slash and several trailing slashes are held to the same cap of 5 Hosts", async () => {
+    const a = await person("slash@acme.com"); await game(a.key, "SL-A");
+    const paths = ["/api/console/role/", "/api/console/role//", "/api/console/role", "/api/console/role///"];
+    let ok = 0;
+    for (let i = 0; i < 8; i++) { const r = await inviteAt(a, paths[i % 4]!, "SL-A", `sl${i}@acme.com`); if (r.status === 200) ok++; else expect(r.status).toBe(429); }
+    expect(ok).toBe(INVITE_LIMITS.activePerRole); expect(mailsTo()).toBe(INVITE_LIMITS.activePerRole);
+    expect(one("SELECT v FROM kv WHERE k='rinv/g/SL-A'").v).toBe(String(INVITE_LIMITS.activePerRole)); // the counter was written too
+    expect((await inviteAt(a, "/api/console/role/", "SL-A", "slx@acme.com", "cohost")).status).toBe(200); // the cap is per role
+  });
+});
+
+describe("audit A round 2: B. parallel requests cannot all pass", () => {
+  test("12 parallel Host invitations to different addresses: exactly 5 made and 5 mails", async () => {
+    const a = await person("par1@acme.com"); await game(a.key, "PA-A");
+    const steps = await Promise.all(Array.from({ length: 12 }, () => asr(a.email, { act: "stepup", eid: "PA-A", sa: "role-add" })));
+    const rs = await Promise.all(steps.map((st, i) => post("/api/console/role", { op: "invite", eid: "PA-A", role: "host", email: `par${i}@acme.com` }, { ...key(a.key), "x-console-step": st })));
+    expect(rs.filter((r) => r.status === 200).length).toBe(INVITE_LIMITS.activePerRole);
+    expect(rs.filter((r) => r.status === 429).length).toBe(12 - INVITE_LIMITS.activePerRole);
+    expect(mailsTo()).toBe(INVITE_LIMITS.activePerRole);
+    expect(one("SELECT COUNT(*) c FROM game_role WHERE eid='PA-A'").c).toBe(INVITE_LIMITS.activePerRole);
+    expect(q("SELECT k, v FROM kv WHERE k LIKE 'rinv/p/%'").every((x) => x.v === "0")).toBe(true); // nothing is left reserved
+  });
+  test("8 parallel invitations to ONE address send at most the daily allowance of mails", async () => {
+    const a = await person("par2@acme.com"); await game(a.key, "PB-A");
+    const steps = await Promise.all(Array.from({ length: 8 }, () => asr(a.email, { act: "stepup", eid: "PB-A", sa: "role-add" })));
+    const rs = await Promise.all(steps.map((st) => post("/api/console/role", { op: "invite", eid: "PB-A", role: "host", email: "one@acme.com" }, { ...key(a.key), "x-console-step": st })));
+    expect(rs.filter((r) => r.status === 200).length).toBeGreaterThanOrEqual(1);
+    expect(mailsTo()).toBeLessThanOrEqual(INVITE_LIMITS.perRecipientDay);
+  });
+  test("an invitation the bridge refuses gives its allowance back", async () => {
+    const a = await person("par3@acme.com"); await game(a.key, "PC-A");
+    for (let i = 0; i < 6; i++) expect((await post("/api/console/role", { op: "invite", eid: "PC-A", role: "host", email: "bad address" }, { ...key(a.key), "x-console-step": await asr(a.email, { act: "stepup", eid: "PC-A", sa: "role-add" }) })).status).toBe(400);
+    for (let i = 0; i < 5; i++) expect((await inviteAt(a, "/api/console/role", "PC-A", `pc${i}@acme.com`)).status).toBe(200);
+  });
+});
+
+describe("audit A round 2: C. aliases of one address are one address", () => {
+  test("the address as the allowance sees it", () => {
+    expect(inviteAddress("Jo.Hn+work@Gmail.com")).toBe("john@gmail.com");
+    expect(inviteAddress("john@googlemail.com")).toBe("john@gmail.com");
+    expect(inviteAddress("jo.hn+x@acme.com")).toBe("jo.hn@acme.com"); // dots count outside Gmail
+  });
+  test("dots, +tags, case and googlemail do not give an extra allowance", async () => {
+    const a = await person("alias@acme.com"); await game(a.key, "AL-A");
+    const forms = ["jo.hn@gmail.com", "j.ohn+t@googlemail.com", "JOHN@GMAIL.COM", "jo.h.n+z@gmail.com"];
+    const out: number[] = [];
+    for (const f of forms) { const r = await inviteAt(a, "/api/console/role", "AL-A", f); out.push(r.status); if (r.status === 200) await decline("AL-A", (await j(r)).roleId, f); }
+    expect(out).toEqual([200, 200, 200, 429]);
+  });
+});
+
+describe("audit A round 2: D. the counters are cleaned", () => {
+  test("the daily sweep removes old counters; erasing the game removes its own", async () => {
+    const a = await person("sweep@acme.com"); await game(a.key, "SW-A");
+    expect((await inviteAt(a, "/api/console/role", "SW-A", "sw1@acme.com")).status).toBe(200);
+    expect(q("SELECT k FROM kv WHERE k LIKE 'rinv/%'").length).toBeGreaterThanOrEqual(4);
+    await retentionSweep(W.env as any, T + 3 * 24 * HOUR);
+    expect(q("SELECT k FROM kv WHERE k LIKE 'rinv/o/%' OR k LIKE 'rinv/r/%' OR k LIKE 'rinv/p/%'")).toEqual([]);
+    expect(one("SELECT COUNT(*) c FROM kv WHERE k='rinv/g/SW-A'").c).toBe(1); // the game's own counter lives as long as the game
+    await eraseConsoleRoles(W.env as any, "SW-A", T);
+    expect(one("SELECT COUNT(*) c FROM kv WHERE k='rinv/g/SW-A'").c).toBe(0);
+  });
+  test("the scheduled tick (not a direct call) erases the game's Host rows when the players' data goes", async () => {
+    const a = await person("tick@acme.com");
+    const id = uid("TK");
+    expect((await create(a.key, id, { startRound: startIn(-2 * HOUR), callSeconds: 6, cap: 10 })).status).toBe(200);
+    W.raw.run("UPDATE engagement SET pack=10 WHERE id=?", [id]);
+    await W.env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?)").bind(`contact/${id}`, JSON.stringify({ email: a.email, phone: "9811122233" })).run();
+    expect((await inviteAt(a, "/api/console/role", id, "tick.host@acme.com")).status).toBe(200);
+    expect(one("SELECT COUNT(*) c FROM game_role WHERE eid=?", id).c).toBe(1);
+    const end = await endBoundMs(W.env as any, one("SELECT * FROM engagement WHERE id=?", id));
+    await lifecycleTick(W.env as any, end + 5 * MIN);
+    await lifecycleTick(W.env as any, end + 22 * HOUR); // the players' data is deleted at 20 hours
+    expect(one("SELECT purged_ms FROM life WHERE eid=?", id)?.purged_ms).toBeTruthy(); // the erasure really ran
+    expect(one("SELECT COUNT(*) c FROM game_role WHERE eid=?", id).c).toBe(0);
   });
 });
