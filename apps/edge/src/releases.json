@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.6.2",
+    "date": "2026-12-02",
+    "commit": "this release",
+    "title": "Tighter limits on the helper key, and nothing is payable while console payment is switched off",
+    "changes": [
+      "The short-lived key used by the one-tap publish approval is now limited to publishing the game it was made for",
+      "While payment through the console is switched off (PAY_VIA_CONSOLE written and not 1), no game is reported as payable and a paid notice is not taken",
+      "Sign-in, selling pages, prices and the game itself are as before"
+    ]
+  },
+  {
     "version": "1.6.1",
     "date": "2026-12-01",
     "commit": "this release",

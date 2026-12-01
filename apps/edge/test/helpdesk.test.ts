@@ -411,3 +411,20 @@ describe("clean-up", () => {
     expect(raw.query("SELECT (SELECT COUNT(*) FROM helpdesk_link) a, (SELECT COUNT(*) FROM helpdesk_link WHERE state='active') b, (SELECT COUNT(*) FROM helpdesk_pub) c").get()).toEqual({ a: 1, b: 1, c: 0 });
   });
 });
+
+// The 30-minute key of the one-tap approval is for ONE game's publish only.
+// FALSIFIED BY: removing the pubOnly check in route(), or not storing the game id on that key.
+describe("the one-tap approval key does one thing", () => {
+  test("it is tied to the approved game: history, team, other games and changes are refused; the approved publish works", async () => {
+    const w = await world(); await makeGame(w.aiKey); await makeGame(w.master, "HD-OTHER-2"); await askAt(w, "HD-GAME-1");
+    const s = await j(await call("POST", "/api/helpdesk/approve/start", { t: approvalToken() }));
+    expect(raw.query("SELECT eid FROM organizer_key WHERE created_by='dp'").get()).toEqual({ eid: "HD-GAME-1" });
+    for (const [m, p] of [["GET", "/api/history"], ["GET", "/api/org/team"], ["GET", "/api/z/HD-OTHER-2/summary"], ["GET", "/api/z/HD-GAME-1/summary"], ["POST", "/api/z/HD-OTHER-2/publish"], ["POST", "/api/z"], ["POST", "/api/org/close"]] as const) {
+      const r = await call(m, p, m === "GET" ? undefined : { email: "boss@acme.com", phone: "9876500009", confirm: true }, org(s.key));
+      expect([p, r.status, (await j(r)).code]).toEqual([p, 403, "approval-key-scope"]);
+    }
+    expect((await call("GET", "/api/whoami", undefined, org(s.key))).status).toBe(200);
+    expect((await call("POST", "/api/z/HD-GAME-1/publish", { email: "boss@acme.com", phone: "9876500009" }, org(s.key))).status).toBe(200);
+    expect((await call("GET", "/api/history", undefined, org(w.master))).status).toBe(200); // the Organizer's own key is as before
+  });
+});
