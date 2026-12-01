@@ -86,7 +86,7 @@ export async function consolePayable(env: Env, o: { eid: string; sub: string }):
 /** The adapter the bridge needs. Only `markPaid` and `payInfo` are used (the routes are /api/console/paid and /api/console/payable); every other method refuses, so nothing else of the bridge can be reached by mistake. */
 export function consoleAdapter(now: number): Adapter<ConsoleEnv> {
   return {
-    game: "bingo", gameName: "Corporate Bingo", gameVersion: "1.6.0",
+    game: "bingo", gameName: "Corporate Bingo", gameVersion: "1.6.1",
     nowMs: () => now,
     origin: (env) => (env.PUBLIC_ORIGIN || "").replace(/\/$/, ""),
     pubkeys: (env) => env.CONSOLE_PUBKEYS,

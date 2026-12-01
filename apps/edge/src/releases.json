@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.6.1",
+    "date": "2026-12-01",
+    "commit": "this release",
+    "title": "Bingo for companies in the USA: US English and US business words on the selling pages, prices led by US dollars (not deployed)",
+    "changes": [
+      "The home page now says at the top that it is made for HR and People teams in the USA (all-hands, holiday parties, remote teams), and its search and share descriptions and llms.txt speak to companies in the USA. US spelling (center, organizer, color)",
+      "The price page and its search-engine description lead with US dollars. Buyers who pay from India are still charged in Indian rupees, so that column stays, now named for them. The line about GST on the price page now says only that no tax is added",
+      "The demo game shows US$ 0 on the home page. The search-engine price data on the home page now says US dollars (34 to 421)",
+      "The game itself, payment code, charged amounts and legal texts are not changed. Not deployed"
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-11-28",
     "commit": "this release",

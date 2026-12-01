@@ -59,7 +59,7 @@ describe("each indexable page", () => {
   test("the home page's structured data parses and its prices equal the real packs", () => {
     const h = rd("index.html"), raw = meta(h, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/), ld = JSON.parse(raw) as any[];
     expect(ld.map((x) => x["@type"])).toEqual(["Organization", "WebSite", "SoftwareApplication", "FAQPage"]);
-    const offer = ld[2].offers; expect(offer).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: String(Math.min(...PACKS.map((p) => p[1]))), highPrice: String(Math.max(...PACKS.map((p) => p[1]))), offerCount: String(PACKS.length) });
+    const offer = ld[2].offers; expect(offer).toMatchObject({ "@type": "AggregateOffer", priceCurrency: "USD", lowPrice: String(Math.min(...PACKS.map((p) => p[2]))), highPrice: String(Math.max(...PACKS.map((p) => p[2]))), offerCount: String(PACKS.length) });
     for (const x of ld) expect(x["@context"]).toBe("https://schema.org"); expect(ld[3].mainEntity.length).toBeGreaterThanOrEqual(5);
     for (const q of ld[3].mainEntity) { expect(q.name.length).toBeGreaterThan(5); expect(q.acceptedAnswer.text.length).toBeGreaterThan(20); }
   });
