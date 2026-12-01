@@ -23,9 +23,9 @@ DESC_HOME = "Corporate Bingo: 75-ball Bingo on every phone for US companies. Bui
 def landing():
     hero = (
         '<section class="ck-hero g-bingo"><div class="ck-wrap ck-hero-in"><div>\n'
-        '<span class="ck-kicker">For HR teams and managers</span>\n'
+        '<span class="ck-kicker">For HR and People teams</span>\n'
         '<h1>This week, which teams will you engage with <span class="ck-hl">Corporate Bingo?</span></h1>\n'
-        '<p class="ck-lead">Numbers are called out loud. Every player gets a card on their phone, and the software finds every winner.</p>\n'
+        '<p class="ck-lead">Numbers are called out loud. Every player gets a card on their phone, and the software finds every winner. Made for HR and People teams in the USA: all-hands, holiday parties and remote teams.</p>\n'
         f'<div class="ck-btn-row"><a class="ck-btn main" href="{DEMO}">Try a free game with 10 people</a><a class="ck-btn" href="/how-it-works">See how it works</a></div>\n'
         '<p class="ck-hero-contact">Talk to a person: <a href="https://wa.me/919650397480?text=Hi%2C%20I%20am%20interested%20in%20corporate%20games" target="_blank" rel="noopener" aria-label="WhatsApp (+91) 96503 97480 (opens WhatsApp)">(+91) 96503 97480</a> or <a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a></p>\n'
         '</div>\n'

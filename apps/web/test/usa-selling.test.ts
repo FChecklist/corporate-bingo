@@ -9,6 +9,9 @@ describe("selling pages, US wording", () => {
   test("home page names US business words and gives its price data in US dollars", () => {
     const h = pub("index.html");
     expect(h).toContain("HR and People teams, all-hands, holiday parties and remote teams");
+    const visible = h.slice(h.indexOf("<body")).replace(/<script[\s\S]*?<\/script>/g, "");
+    expect(visible).toContain("For HR and People teams");
+    expect(visible).toContain("Made for HR and People teams in the USA: all-hands, holiday parties and remote teams.");
     expect(h).toContain('"priceCurrency":"USD","lowPrice":"34","highPrice":"421"');
     expect(h).not.toContain('"priceCurrency":"INR"');
   });
