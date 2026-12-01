@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-02",
+    "commit": "this release",
+    "title": "Corporate Bingo opens through the console: sign in, see your games, open one, try a free game of up to 10 people",
+    "changes": [
+      "With the console's public key set (CONSOLE_PUBKEYS, set in this release's settings file), the console's sign-in, games list, hand-off, sign-out and its paid and payable routes answer. Without it they do not exist, as before. Invitations by e-mail (Host, Co-host) through the console are not offered for Bingo in this version",
+      "From the console you can open one of your games (that game's own screen only), try a free game for up to 10 people (it stays free on reload), and, after a game has ended, open its results (read-only, only that game, for the report period)",
+      "Payment through the console stays switched off (PAY_VIA_CONSOLE is 0): nothing is payable there and a paid notice is refused. Bingo's own sign-in, checkout, pay links, co-hosts and credits work as before",
+      "A sign-in tied to one game can pay for that game only. Payment through the console works only when PAY_VIA_CONSOLE is exactly 1",
+      "Signing out in a tab the console opened ends that tab only; the sign-in saved on the device stays",
+      "Not offered through the console yet: pausing a game, starting from an earlier game, invitations to players by e-mail, Host / Co-host invitations by e-mail"
+    ]
+  },
+  {
     "version": "1.6.2",
     "date": "2026-12-02",
     "commit": "this release",

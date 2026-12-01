@@ -49,7 +49,7 @@ describe("a settings save never re-opens a closed game (audit 23 Nov, Medium 1)"
 describe("payInfo: a size limit on the body (audit Low 2) and a rate limit on requests that cannot be checked (audit Low 3)", () => {
   const sign = async (email: string) => { const nowS = Math.floor(T / 1000); return signAssertion({ v: 1, kid: "k1", aud: "https://bingo.test", sub: await sha("email|" + email.toLowerCase()), act: "games", jti: "pl" + (++n) + "x".repeat(20), iat: nowS, exp: nowS + 60 }, kp.privateKey); };
   const ask = (body: unknown, headers: Record<string, string> = {}) => call("POST", "/api/console/payinfo", body, headers, T);
-  beforeEach(() => { (W.env as any).CONSOLE_PUBKEYS = "k1:" + kp.publicB64u; });
+  beforeEach(() => { (W.env as any).CONSOLE_PUBKEYS = "k1:" + kp.publicB64u; (W.env as any).PAY_VIA_CONSOLE = "1"; /* payable needs exactly "1" */ });
 
   test("a request with a good signature but a huge body is refused (413) and a normal one still works", async () => {
     const g = await closedGame();
