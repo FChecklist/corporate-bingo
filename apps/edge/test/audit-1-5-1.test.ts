@@ -44,7 +44,7 @@ describe("payInfo: what must be paid for this game, asked before any money is ta
   };
   const ask = (body: unknown, now = T) => call("POST", "/api/console/payinfo", body, {}, now);
   const game = async (cap = 20) => { const o = await organizer(`own${++n}@acme.com`), id = uid("PI"); expect((await create(o.key, id, { cap })).status).toBe(200); expect((await publish(o.key, id)).status).toBe(200); return { ...o, id }; };
-  beforeEach(() => { (W.env as any).CONSOLE_PUBKEYS = "k1:" + kp.publicB64u; });
+  beforeEach(() => { (W.env as any).CONSOLE_PUBKEYS = "k1:" + kp.publicB64u; (W.env as any).PAY_VIA_CONSOLE = "1"; /* payable needs exactly "1" */ });
 
   test("dark without CONSOLE_PUBKEYS: the normal 404", async () => {
     (W.env as any).CONSOLE_PUBKEYS = undefined; const g = await game();

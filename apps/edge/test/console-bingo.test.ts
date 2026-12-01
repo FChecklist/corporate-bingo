@@ -7,7 +7,9 @@ import { readFileSync } from "node:fs";
 import { endBoundMs, lifecycleTick, REPORT_LINK_MS } from "../src/lifecycle";
 import { lazyTickReset } from "../src/worker";
 import { BRAND } from "../src/brand";
-import { consoleAuthOfKey, consoleMade, reportKeyMayCall, scopedKeyMayCall, FREE_DEMO } from "../src/console-adapter";
+import { consoleAuthOfKey, consoleEngagement, consoleMade, keyGameEnded, reportKeyMayCall, scopedKeyMayCall, FREE_DEMO } from "../src/console-adapter";
+import { consoleMarkPaid, consolePayable, INVITE_LIMITS } from "../src/console-pay";
+import { erasePersonal } from "../src/lifecycle";
 import { goLiveState } from "../src/console-origin";
 import { HOUR, MIN, T, W, call, callRaw, create, j, join, one, organizer, publish, q, reset, restore, startIn, uid } from "./param-harness";
 import { makeKeyPair, signAssertion, type Payload } from "../src/console-bridge/assertion";
@@ -314,5 +316,105 @@ describe("the game's own sign-in, checkout and keys are untouched", () => {
     expect((await create(o.key, "LEG-A", { cap: 10 })).status).toBe(200);
     expect((await call("GET", "/api/history", undefined, key(o.key))).status).toBe(200);
     expect((await call("GET", "/api/z/LEG-A/info", undefined, key(o.key))).status).toBe(200);
+  });
+});
+
+// ---- audit A of PR 17 ----
+/** invite someone as a Host of a game (the Organizer's step-up proof included) */
+const invite = async (a: { key: string; email: string }, eid: string, email: string, role = "host") =>
+  post("/api/console/role", { op: "invite", eid, role, email }, { ...key(a.key), "x-console-step": await asr(a.email, { act: "stepup", eid, sa: "role-add" }) });
+const decline = async (eid: string, roleId: string, email: string) => post("/api/console/role", { op: "decline", eid, roleId, assertion: await asr(email, { act: "role", eid, em: true }) });
+
+describe("audit A 1: a key tied to one game cannot start a payment for another game of the account", () => {
+  test("checkout and proforma: a console Host key and a hand-off master key are refused for the OTHER game, not for their own", async () => {
+    const a = await person("pay-own@acme.com");
+    for (const id of ["XG-A", "XG-B"]) { expect((await create(a.key, id, { cap: 20 })).status).toBe(200); expect((await publish(a.key, id)).status).toBe(200); }
+    const hostKey = (await j(await post("/api/console/role", { op: "accept", eid: "XG-A", roleId: (await j(await invite(a, "XG-A", "xg.host@acme.com"))).roleId, assertion: await asr("xg.host@acme.com", { act: "role", eid: "XG-A", em: true }) }))).scoped.key as string;
+    const handKey = (await j(await post("/api/console/handoff/redeem", { t: /t=([0-9a-f]{48})/.exec((await j(await post("/api/console/handoff", { eid: "XG-A", target: "organizer" }, key(a.key)))).url)![1] }))).key as string;
+    for (const [who, k] of [["host", hostKey], ["hand-off", handKey]] as const) for (const path of ["/api/checkout", "/api/proforma"]) {
+      const other = await call("POST", path, { eid: "XG-B", currency: "INR" }, key(k));
+      expect([who, path, other.status]).toEqual([who, path, 403]);
+      const own = await call("POST", path, { eid: "XG-A", currency: "INR" }, key(k));
+      expect([who, path, own.status === 403]).toEqual([who, path, false]); // its own game: the ordinary payment rules decide
+    }
+    expect(one("SELECT COUNT(*) c FROM payment WHERE eid='XG-B'").c).toBe(0);
+  });
+});
+
+describe("audit A 2: role invitations are capped", () => {
+  test("at most 5 live Hosts per game", async () => {
+    const a = await person("cap1@acme.com"); await game(a.key, "CAP-1");
+    for (let i = 1; i <= INVITE_LIMITS.activePerRole; i++) expect((await invite(a, "CAP-1", `h${i}@acme.com`)).status).toBe(200);
+    const r = await invite(a, "CAP-1", "h99@acme.com"); expect([r.status, (await j(r)).error]).toEqual([429, "too_many"]);
+    expect(q("SELECT to_addr FROM outbox WHERE subject LIKE '%invited%'").length).toBe(INVITE_LIMITS.activePerRole); // the refused one sent no mail
+  });
+  test("one address is invited only a few times a day, and decline then re-invite does not loop round the cap", async () => {
+    const a = await person("cap2@acme.com"); await game(a.key, "CAP-2");
+    for (let i = 0; i < INVITE_LIMITS.perRecipientDay; i++) {
+      const r = await invite(a, "CAP-2", "same@acme.com"); expect(r.status).toBe(200);
+      expect((await decline("CAP-2", (await j(r)).roleId, "same@acme.com")).status).toBe(200);
+    }
+    expect((await invite(a, "CAP-2", "same@acme.com")).status).toBe(429);
+    expect(q("SELECT to_addr FROM outbox WHERE subject LIKE '%invited%'").length).toBe(INVITE_LIMITS.perRecipientDay);
+    // tomorrow the allowance is back
+    const next = T + 25 * HOUR, b = await person("cap2@acme.com", next);
+    expect((await post("/api/console/role", { op: "invite", eid: "CAP-2", role: "host", email: "same@acme.com" }, { ...key(b.key), "x-console-step": await asr(b.email, { act: "stepup", eid: "CAP-2", sa: "role-add", at: next }) }, next)).status).toBe(200);
+  });
+  test("one game and one organizer have their own limits too (declined invitations still count)", async () => {
+    const a = await person("cap3@acme.com"); await game(a.key, "CAP-3");
+    let sent = 0;
+    for (let i = 0; i < INVITE_LIMITS.perGame + 3; i++) {
+      const r = await invite(a, "CAP-3", `p${i}@acme.com`);
+      if (r.status !== 200) { expect(r.status).toBe(429); break; }
+      sent++; await decline("CAP-3", (await j(r)).roleId, `p${i}@acme.com`);
+    }
+    expect(sent).toBe(INVITE_LIMITS.perGame);
+    for (let g = 0; g < 3; g++) await game(a.key, `CAP-O${g}`);
+    let n2 = 0, hit = false;
+    for (let g = 0; g < 3 && !hit; g++) for (let i = 0; i < 15; i++) {
+      const r = await invite(a, `CAP-O${g}`, `o${g}x${i}@acme.com`);
+      if (r.status !== 200) { hit = true; expect((await j(r)).message).toMatch(/today/); break; }
+      n2++; await decline(`CAP-O${g}`, (await j(r)).roleId, `o${g}x${i}@acme.com`);
+    }
+    expect(hit).toBe(true); expect(sent + n2).toBe(INVITE_LIMITS.perOrganizerDay);
+  });
+});
+
+describe("audit A 3: payment through the console only when PAY_VIA_CONSOLE is exactly \"1\"", () => {
+  test("unset, empty or any other value: nothing payable, a paid notice refused; \"1\" works", async () => {
+    const a = await person("fc@acme.com");
+    expect((await create(a.key, "FC-A", { cap: 20 })).status).toBe(200); expect((await publish(a.key, "FC-A")).status).toBe(200);
+    for (const v of [undefined, "", "0", "true", "yes", " 1", "01", "1 "]) {
+      const env = { ...(W.env as any), PAY_VIA_CONSOLE: v };
+      expect([v, (await consolePayable(env, { eid: "FC-A", sub: a.sub })).item]).toEqual([v, null]);
+      await expect(consoleMarkPaid(env, { eid: "FC-A", sub: a.sub, item: "100", orderRef: "ORD-FC-0001", nowMs: T })).rejects.toThrow("not switched on");
+    }
+    expect((await consolePayable({ ...(W.env as any), PAY_VIA_CONSOLE: "1" }, { eid: "FC-A", sub: a.sub })).item).toBe("100");
+    expect(goLiveState({ CONSOLE_PUBKEYS: "k1:x" } as any).problems.length).toBeGreaterThan(0); // the health report still names a half switch
+  });
+});
+
+describe("audit A 4: a game's Host / Co-host rows leave with the game's personal data", () => {
+  test("erasure deletes the sealed e-mail rows and ends their keys", async () => {
+    const a = await person("er@acme.com"); await game(a.key, "ER-A");
+    const roleId = (await j(await invite(a, "ER-A", "er.host@acme.com"))).roleId;
+    const hk = (await j(await post("/api/console/role", { op: "accept", eid: "ER-A", roleId, assertion: await asr("er.host@acme.com", { act: "role", eid: "ER-A", em: true }) }))).scoped.key as string;
+    expect(one("SELECT COUNT(*) c FROM game_role WHERE eid='ER-A'").c).toBe(1);
+    expect((await call("GET", "/api/z/ER-A/summary", undefined, key(hk))).status).toBe(200);
+    await erasePersonal(W.env as any, "ER-A", T + HOUR, "organizer");
+    expect(one("SELECT COUNT(*) c FROM game_role WHERE eid='ER-A'").c).toBe(0);
+    expect([401, 403]).toContain((await call("GET", "/api/z/ER-A/summary", undefined, key(hk))).status);
+  });
+});
+
+describe("audit A 5: a key and the console's own list agree on when a game is over", () => {
+  test("a game that did not start (unplayed) ends its keys, as the list says", async () => {
+    const a = await person("un@acme.com"); await game(a.key, "UN-A");
+    const k = (await j(await post("/api/console/handoff/redeem", { t: /t=([0-9a-f]{48})/.exec((await j(await post("/api/console/handoff", { eid: "UN-A", target: "organizer" }, key(a.key)))).url)![1] }))).key as string;
+    expect((await call("GET", "/api/z/UN-A/summary", undefined, key(k))).status).toBe(200);
+    W.raw.run("UPDATE engagement SET unplayed_ms=? WHERE id=?", [T - 1000, "UN-A"]);
+    expect(await keyGameEnded(W.env as any, "UN-A", T)).toBe(true);
+    expect((await consoleEngagement(W.env as any, "UN-A", T))?.ended).toBe(true);
+    expect([401, 403]).toContain((await call("GET", "/api/z/UN-A/summary", undefined, key(k))).status);
   });
 });

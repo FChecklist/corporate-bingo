@@ -12,6 +12,8 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - Role invitations (Host, Co-host) by e-mail work through the console; removing a person ends their key at once.
 - Signing out in a tab the console opened ends that tab only; the sign-in saved on the device stays.
 - **Payment through the console stays OFF** (`PAY_VIA_CONSOLE` is `"0"`): nothing is payable there and a paid notice is refused. Bingo's own sign-in, checkout, pay links, co-hosts and credits are unchanged. `DEMO_GAME` is not set.
+- A sign-in tied to one game can start a payment for that game only; for any other game of the account the payment routes answer 403.
+- Invitations by e-mail are limited: at most 5 Hosts and 5 Co-hosts per game, 20 invitations per game, 30 per organizer per day and 3 per e-mail address per day (a declined invitation still counts). Payment through the console is allowed only when `PAY_VIA_CONSOLE` is exactly `1`; unset, empty or anything else refuses it. A game's Host and Co-host invitation rows (with their sealed e-mail address) are deleted when the game's personal data is erased.
 - Not offered through the console yet: pausing and resuming a game, starting from an earlier game, invitations to players by e-mail. The console is told so in the game's capabilities.
 
 **For the team**

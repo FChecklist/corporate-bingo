@@ -71,11 +71,11 @@ export function reportKeyMayCall(eid: string, method: string, path: string): boo
 
 /** true when the game a console key is tied to is over or cancelled: such a key stops at its very next request */
 export async function keyGameEnded(env: Env, eid: string, now: number): Promise<boolean> {
-  const r = await env.DB.prepare("SELECT cancelled_ms, (SELECT end_ms FROM life WHERE eid=engagement.id) AS end_ms FROM engagement WHERE id=?").bind(eid).first<{ cancelled_ms: number | null; end_ms: number | null }>();
-  return !r || !!r.cancelled_ms || (!!r.end_ms && Number(r.end_ms) <= now);
+  const r = await env.DB.prepare("SELECT cancelled_ms, unplayed_ms, (SELECT end_ms FROM life WHERE eid=engagement.id) AS end_ms FROM engagement WHERE id=?").bind(eid).first<{ cancelled_ms: number | null; unplayed_ms: number | null; end_ms: number | null }>();
+  return !r || !!r.cancelled_ms || !!r.unplayed_ms || (!!r.end_ms && Number(r.end_ms) <= now); // the same three endings consoleEngagement(...).ended names
 }
 
-/** What a console key that is tied to ONE game may call: that game's own addresses, who-am-I, and the game's existing payment steps. Everything account-wide (history, team, keys, credit list, new games, owner tools) is refused. */
+/** What a console key that is tied to ONE game may call: that game's own addresses, who-am-I, and the game's existing payment steps (pay.ts itself refuses an order or proforma for any OTHER game of the account when the key is tied to a game). Everything account-wide (history, team, keys, credit list, new games, owner tools) is refused. */
 export function scopedKeyMayCall(eid: string, method: string, path: string): boolean {
   if (path === "/api/whoami") return true;
   if (path.startsWith("/api/invoice/") || path.startsWith("/api/paylink/")) return true;

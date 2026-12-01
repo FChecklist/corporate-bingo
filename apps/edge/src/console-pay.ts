@@ -6,7 +6,7 @@
 //     The rest of the adapter (keys, games list, billing, results key) is in console-adapter.ts; this file keeps the money part, which 1.7.0 did not change.
 //   * PAY_VIA_CONSOLE = "1": the old pay pages and routes answer with a redirect to the console (pages) or a plain refusal (API, HTTP 410 Gone). Nothing is deleted: the code and the data stay behind the flag.
 //     Razorpay's own notice to this game (/api/payments/webhook) is never redirected: money that was already paid must still be recorded.
-import { handleConsole, legacyPayRedirect, type Adapter, type KeyAuth } from "./console-bridge/bridge";
+import { endRoles, handleConsole, legacyPayRedirect, type Adapter, type KeyAuth } from "./console-bridge/bridge";
 import { parseKeyList, verifyAssertion } from "./console-bridge/assertion";
 import { ensureBridgeSchema } from "./console-bridge/schema";
 import type { D1 as BridgeD1 } from "./console-bridge/d1";
@@ -16,6 +16,7 @@ import { ipGroup } from "./ipkey";
 import { LATE_PAY_LEAD_ROUNDS, MAX_DRAFTS, sendMail, type PayEnv } from "./pay";
 import { openText, sealText } from "./pii";
 import { BRAND } from "./brand";
+import { emailKey } from "./emailkey";
 import RELEASES from "./releases.json";
 import { consoleAuthOfKey, consoleBilling, consoleCreateOrganizer, consoleEngagement, consoleListGames, consoleLive, consoleMintKey, consoleRevokeKeys, consoleSizes, FREE_DEMO } from "./console-adapter";
 import type { Env } from "./worker";
@@ -42,8 +43,8 @@ export const MARK_PAID_WORDS = {
   off: "Payment through the console is not switched on. Nothing was changed.",
 };
 
-/** Payment through the console is switched off when PAY_VIA_CONSOLE is written and is not "1": then nothing is payable and no paid notice is taken. */
-export const consolePayOff = (env: unknown): boolean => { const f = (env as { PAY_VIA_CONSOLE?: string }).PAY_VIA_CONSOLE; return f !== undefined && f !== "1"; };
+/** Payment through the console is allowed ONLY when PAY_VIA_CONSOLE is exactly "1" (fail closed, 1.7.0): unset, empty or anything else means nothing is payable and no paid notice is taken. */
+export const consolePayOff = (env: unknown): boolean => (env as { PAY_VIA_CONSOLE?: string }).PAY_VIA_CONSOLE !== "1";
 
 /**
  * Marks ONE game paid because the console says a Moneypenny order for it is paid. The bridge has already checked the signature, the audience (this game), the purpose ("paid"), the
@@ -140,7 +141,53 @@ export async function consolePaidRoute(req: Request, env: ConsoleEnv, now: numbe
 
 /** Every other /api/console/ address (session, games, billing, hand-off, roles, sign-out, capabilities, live): the bridge answers, or null (the normal 404) while CONSOLE_PUBKEYS is not set. */
 export async function consoleBridgeRoute(req: Request, env: ConsoleEnv, now: number): Promise<Response | null> {
+  const path = new URL(req.url).pathname;
+  if (req.method === "POST" && path === "/api/console/role" && String(env.CONSOLE_PUBKEYS ?? "") !== "") { // role invitations send an e-mail to a typed address: capped (below) before the bridge sends anything
+    let b: any = null; try { b = await req.clone().json(); } catch { /* the bridge answers the bad request */ }
+    if (b && b.op === "invite" && typeof b.eid === "string" && typeof b.email === "string") {
+      const refused = await inviteLimit(env, req.headers.get("x-organizer") ?? "", b.eid, String(b.role), b.email, now);
+      if (refused) return new Response(JSON.stringify({ ok: false, error: TOO_MANY, message: refused }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      const res = await handleConsole(consoleAdapter(now), req, env);
+      if (res && res.status === 200) await inviteCount(env, req.headers.get("x-organizer") ?? "", b.eid, b.email, now);
+      return res;
+    }
+  }
   return handleConsole(consoleAdapter(now), req, env);
+}
+
+// ---- role invitation limits (1.7.0 audit): the counters only go up, so a person who is invited, declines and is invited again still uses the allowance
+const TOO_MANY = "too_many"; // the bridge's own error-code style (a code the console shows with the message)
+export const INVITE_LIMITS = { activePerRole: 5, perGame: 20, perOrganizerDay: 30, perRecipientDay: 3 } as const;
+const shaHex = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, "0")).join("");
+const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10);
+async function inviteKeys(env: ConsoleEnv, key: string, eid: string, email: string, now: number) {
+  const a = key ? await consoleAuthOfKey(env as any, key, now) : null;
+  const eh = await shaHex("email|" + emailKey(email));
+  return { org: a?.org ?? "", game: `rinv/g/${eid}`, orgDay: `rinv/o/${dayOf(now)}/${a?.org ?? ""}`, recDay: `rinv/r/${dayOf(now)}/${eh}` };
+}
+const kvNum = async (env: ConsoleEnv, k: string) => Number((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first<{ v: string }>())?.v ?? 0);
+async function inviteLimit(env: ConsoleEnv, key: string, eid: string, role: string, email: string, now: number): Promise<string | null> {
+  const k = await inviteKeys(env, key, eid, email, now);
+  if (!k.org) return null; // not a console key: the bridge refuses it itself
+  await ensureBridgeSchema(env.DB as unknown as BridgeD1);
+  const active = await env.DB.prepare("SELECT COUNT(*) c FROM game_role WHERE eid=? AND role=? AND state IN ('invited','accepted')").bind(eid, role === "cohost" ? "cohost" : "host").first<{ c: number }>();
+  if (Number(active?.c ?? 0) >= INVITE_LIMITS.activePerRole) return `This game already has ${INVITE_LIMITS.activePerRole} ${role === "cohost" ? "Co-hosts" : "Hosts"}. Remove one first.`;
+  if ((await kvNum(env, k.game)) >= INVITE_LIMITS.perGame) return "This game has sent as many invitations as it may. Please write to us if you need more.";
+  if ((await kvNum(env, k.orgDay)) >= INVITE_LIMITS.perOrganizerDay) return "You have sent as many invitations as are allowed today. Please try again tomorrow.";
+  if ((await kvNum(env, k.recDay)) >= INVITE_LIMITS.perRecipientDay) return "That e-mail address has already been invited as many times as is allowed today.";
+  return null;
+}
+async function inviteCount(env: ConsoleEnv, key: string, eid: string, email: string, now: number): Promise<void> {
+  const k = await inviteKeys(env, key, eid, email, now);
+  for (const x of [k.game, k.orgDay, k.recDay]) await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,'1') ON CONFLICT(k) DO UPDATE SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT)").bind(x).run();
+}
+
+/** The game's Host / Co-host invitations leave with the game's personal data: their keys stop and the rows (which hold a sealed e-mail address) are deleted. */
+export async function eraseConsoleRoles(env: Env, eid: string, now: number): Promise<void> {
+  const db = env.DB as unknown as BridgeD1; await ensureBridgeSchema(db);
+  await endRoles(consoleAdapter(now), env as ConsoleEnv, eid);
+  await db.prepare("DELETE FROM game_role WHERE eid=?").bind(eid).run();
+  await db.prepare("DELETE FROM console_handoff WHERE eid=?").bind(eid).run();
 }
 
 /**

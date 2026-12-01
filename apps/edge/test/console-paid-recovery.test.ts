@@ -8,7 +8,7 @@ import { MARKING_STUCK_MS, legacyPayGate } from "../src/console-pay";
 
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 let kp: Awaited<ReturnType<typeof makeKeyPair>>, n = 0;
-beforeEach(async () => { reset(); kp = await makeKeyPair(); W.env.PUBLIC_ORIGIN = "https://bingo.test"; (W.env as any).CONSOLE_PUBKEYS = "k1:" + kp.publicB64u; });
+beforeEach(async () => { reset(); kp = await makeKeyPair(); W.env.PUBLIC_ORIGIN = "https://bingo.test"; (W.env as any).CONSOLE_PUBKEYS = "k1:" + kp.publicB64u; (W.env as any).PAY_VIA_CONSOLE = "1"; /* payment through the console is allowed only when this is exactly "1" */ });
 afterEach(restore);
 
 const notice = async (email: string, eid: string, now: number) => {

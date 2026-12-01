@@ -9,7 +9,7 @@ import { legacyPayGate, loginGate } from "../src/console-pay";
 
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 let kp: Awaited<ReturnType<typeof makeKeyPair>>, other: Awaited<ReturnType<typeof makeKeyPair>>, n = 0;
-beforeEach(async () => { reset(); kp = await makeKeyPair(); other = await makeKeyPair(); W.env.PUBLIC_ORIGIN = "https://bingo.test"; (W.env as any).CONSOLE_PUBKEYS = "k1:" + kp.publicB64u; });
+beforeEach(async () => { reset(); kp = await makeKeyPair(); other = await makeKeyPair(); W.env.PUBLIC_ORIGIN = "https://bingo.test"; (W.env as any).CONSOLE_PUBKEYS = "k1:" + kp.publicB64u; (W.env as any).PAY_VIA_CONSOLE = "1"; /* payment through the console is allowed only when this is exactly "1" */ });
 afterEach(restore);
 
 const notice = async (email: string, eid: string, o: { key?: CryptoKey; act?: Payload["act"]; aud?: string; iatOffsetS?: number; assertEid?: string } = {}) => {
@@ -111,6 +111,7 @@ describe("the console's paid notice", () => {
 describe("the old pay and sign-in routes behind flags (off until the owner says go)", () => {
   const req = (path: string, method = "GET") => new Request("https://bingo.test" + path, { method });
   test("flags off: nothing changes", () => {
+    delete (W.env as any).PAY_VIA_CONSOLE; // this file's beforeEach sets "1" (payment through the console needs exactly "1"); "flags off" means the flag is not written
     expect(legacyPayGate(req("/pay.html"), W.env as any)).toBeNull(); expect(loginGate(req("/signin.html"), W.env as any)).toBeNull();
   });
   test("PAY_VIA_CONSOLE=1: the pay pages go to the console, the pay routes are refused with a plain sentence, Razorpay's own notice is not touched", async () => {

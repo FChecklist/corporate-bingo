@@ -473,7 +473,7 @@ export async function payRoute(req: Request, env: PayEnv, now: number, spend: (n
       paidBy = PAYER[k.kind]!;
       const eg = await db.prepare("SELECT org, cap, pack, cancelled_ms, unplayed_ms FROM engagement WHERE id=?").bind(b.eid).first<{ org: string | null; cap: number; pack: number | null; cancelled_ms: number | null; unplayed_ms: number | null }>();
       if (!eg || eg.org !== k.org) return json({ error: "No such engagement." }, 404);
-      if (k.kind === "cohost" && k.eid && k.eid !== b.eid) return json({ error: "Your Co-host link is for a different game." }, 403); // a Co-host belongs to one game
+      if (k.eid && k.eid !== b.eid) return json({ error: k.kind === "cohost" ? "Your Co-host link is for a different game." : "This sign-in is for one game only. Open the console to see your other games." }, 403); // a key tied to one game (a Co-host, a console Host, a hand-off key) pays for that game only
       if (eg.cancelled_ms) return json({ error: "This game was cancelled by the organizer. It cannot be paid for." }, 409);
       if (eg.unplayed_ms) return json({ error: "This game did not start and is closed. It cannot be paid for.", code: "did-not-start" }, 409);
       if (eg.pack !== 0) return json({ error: "This engagement is already published." }, 409);
@@ -664,7 +664,7 @@ export async function payRoute(req: Request, env: PayEnv, now: number, spend: (n
     else if (presented && typeof b.eid === "string") {
       const k = await db.prepare("SELECT org, kind, eid FROM organizer_key WHERE hash=? AND revoked=0 AND (expires_ms IS NULL OR expires_ms>?)").bind(await sha("key|" + presented), now).first<{ org: string; kind: string; eid: string | null }>();
       const eg = k && (k.kind in PAYER) ? await db.prepare("SELECT org FROM engagement WHERE id=?").bind(b.eid).first<{ org: string | null }>() : null;
-      if (!k || !eg || eg.org !== k.org || (k.kind === "cohost" && k.eid && k.eid !== b.eid)) return json({ error: "Please sign in again." }, 403);
+      if (!k || !eg || eg.org !== k.org || (k.eid && k.eid !== b.eid)) return json({ error: "Please sign in again." }, 403); // a key tied to one game works for that game only
       eid = b.eid;
     }
     if (!eid) return json({ error: "Not found" }, 404);
