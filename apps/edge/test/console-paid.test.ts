@@ -102,7 +102,8 @@ describe("the console's paid notice", () => {
     expect(roundMs(sr)).toBeGreaterThan(late - 1000); expect(roundMs(sr)).toBeLessThan(late + 3 * 60_000);
   });
 
-  test("only the paid notice is open: every other console route is the normal 404", async () => {
+  test("while CONSOLE_PUBKEYS is not set no console route exists: every one is the normal 404 (1.7.0: with it set, the whole bridge answers; see console-bingo.test.ts)", async () => {
+    (W.env as any).CONSOLE_PUBKEYS = undefined;
     for (const p of ["/api/console/session", "/api/console/games", "/api/console/handoff", "/api/console/role", "/api/console/capabilities"]) expect([p, (await callRaw(p.endsWith("capabilities") ? "GET" : "POST", p, {}, {}, T)).status]).toEqual([p, 404]);
   });
 });

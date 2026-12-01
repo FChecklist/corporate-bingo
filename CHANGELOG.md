@@ -2,6 +2,25 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.7.0 (2 Dec 2026) - Corporate Bingo opens through the console: sign in, see your games, open one, try a free game of up to 10 people.
+
+**What changed for you**
+- With the console's public key set (`CONSOLE_PUBKEYS` in `pages/wrangler.toml`, the key the console shows at `/auth/pubkey`; it is public), the console's sign-in, games list, billing list, hand-off, role invitations by e-mail, and the paid and payable routes answer. Without it, none of them exist (the normal 404), as before. If the settings are deployed, invitations and the payment routes go live with them.
+- Open one of your games from the console: it opens that game's own screen. The key made for that is tied to that one game, lives for a short time, stays in that browser tab only, and stops when the game is over.
+- Try a free game for up to 10 people from the console: the game stays free, also after a reload.
+- After a game has ended, the console still opens its results: read-only, only that game, until the report period ends; it cannot change anything and cannot make another key.
+- Role invitations (Host, Co-host) by e-mail work through the console; removing a person ends their key at once.
+- Signing out in a tab the console opened ends that tab only; the sign-in saved on the device stays.
+- **Payment through the console stays OFF** (`PAY_VIA_CONSOLE` is `"0"`): nothing is payable there and a paid notice is refused. Bingo's own sign-in, checkout, pay links, co-hosts and credits are unchanged. `DEMO_GAME` is not set.
+- Not offered through the console yet: pausing and resuming a game, starting from an earlier game, invitations to players by e-mail. The console is told so in the game's capabilities.
+
+**For the team**
+- New: `apps/edge/src/console-adapter.ts` (the adapter parts: keys, games list, billing list, results key), `apps/edge/src/console-origin.ts` (`goLiveState`, shown by `/api/status/health` as `go_live`; a half switch fails the check). `console-pay.ts` keeps the money part and mounts the whole bridge. The vendored bridge was not touched.
+- Only a key the console itself made (label `console`, creator `c:<person>` or `r:<role>`, never `c:<account>`) is a console key; a Host, Co-host, Help Desk or ordinary organizer key is refused for hand-off and never becomes one.
+- Front end: `keep.js` and `zc.js` use a tab-only key marker (`cbz-tab`, listed in the storage notice); `signin.js` redeems the hand-off; `zc-mode.js` keeps a free draft on the previous screens.
+- Tests: `apps/edge/test/console-bingo.test.ts`, `apps/web/test/console-bingo.test.ts` (one test per audit lesson from Housie). `console-paid.test.ts`: the old "only the paid notice is open" test now states the dark case (no key set), since with the key set the rest of the bridge answers.
+- Known and left as it was: `markPaid` keeps Bingo's recoverable step-by-step sequence (tested by `console-paid-recovery.test.ts`), not one batch, because payment was not to change. The browser journey (real console to real game) was not run in this change.
+
 ## 1.6.2 (2 Dec 2026) - Tighter limits on the helper key, and nothing is payable while console payment is switched off.
 
 **What changed for you**

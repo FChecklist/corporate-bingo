@@ -2,7 +2,8 @@
 // The console tells this game, with a SIGNED assertion (act "paid", 60 seconds, one use), that a Moneypenny order for ONE game is paid. The game marks itself PAID once per order id
 // and only then can the game start (an unpaid game stays locked at its start time: worker.ts `locked`). The signed-notice machinery is the bridge copied byte for byte from the
 // console repo (console-bridge/, contract v1, docs/PAY_STEP.md). This file is the game's side of it: the adapter's `markPaid`, and the old pay screens behind a flag.
-//   * DARK: without CONSOLE_PUBKEYS the route does not exist (the normal 404). Only /api/console/paid is open here; the rest of the bridge (session, games, hand-off) is not built into this game yet.
+//   * DARK: without CONSOLE_PUBKEYS every /api/console/ route does not exist (the normal 404). With it, the whole bridge answers (1.7.0): console sign-in, the games list, hand-off, roles, and the paid notice below.
+//     The rest of the adapter (keys, games list, billing, results key) is in console-adapter.ts; this file keeps the money part, which 1.7.0 did not change.
 //   * PAY_VIA_CONSOLE = "1": the old pay pages and routes answer with a redirect to the console (pages) or a plain refusal (API, HTTP 410 Gone). Nothing is deleted: the code and the data stay behind the flag.
 //     Razorpay's own notice to this game (/api/payments/webhook) is never redirected: money that was already paid must still be recorded.
 import { handleConsole, legacyPayRedirect, type Adapter, type KeyAuth } from "./console-bridge/bridge";
@@ -12,7 +13,11 @@ import type { D1 as BridgeD1 } from "./console-bridge/d1";
 import { DEMO_CAP, GRACE_ROUNDS } from "../../../packages/beacon/src/config";
 import { packFor } from "./paylink";
 import { ipGroup } from "./ipkey";
-import { LATE_PAY_LEAD_ROUNDS } from "./pay";
+import { LATE_PAY_LEAD_ROUNDS, MAX_DRAFTS, sendMail, type PayEnv } from "./pay";
+import { openText, sealText } from "./pii";
+import { BRAND } from "./brand";
+import RELEASES from "./releases.json";
+import { consoleAuthOfKey, consoleBilling, consoleCreateOrganizer, consoleEngagement, consoleListGames, consoleLive, consoleMintKey, consoleRevokeKeys, consoleSizes, FREE_DEMO } from "./console-adapter";
 import type { Env } from "./worker";
 
 export interface ConsoleEnv extends Env { LEGACY_OPEN_GAMES?: string; CONSOLE_PUBKEYS?: string; PAY_VIA_CONSOLE?: string; LOGIN_VIA_CONSOLE?: string; CONSOLE_ORIGIN?: string; HOME_ORIGIN?: string; PUBLIC_ORIGIN?: string }
@@ -26,7 +31,6 @@ export const consoleOrigin = (env: { CONSOLE_ORIGIN?: string }) => (env.CONSOLE_
 export const homeOrigin = (env: { HOME_ORIGIN?: string }) => (env.HOME_ORIGIN || HOME_ORIGIN_DEFAULT).replace(/\/$/, "");
 
 const refuse = (m: string) => Object.assign(new Error(m), { definite: true });
-const notOpen = () => { throw new Error("This part of the console link is not open in this game yet."); };
 
 /** The words the organizer may see when the game cannot take a payment. Soft, no blame, no jargon. */
 export const MARK_PAID_WORDS = {
@@ -88,29 +92,37 @@ export async function consolePayable(env: Env, o: { eid: string; sub: string }):
   return { owner: true, paid, item: consolePayOff(env) ? null : paid ? String(e.pack) : closed || Number(e.cap) <= DEMO_CAP || !size ? null : String(size) };
 }
 
-/** The adapter the bridge needs. Only `markPaid` and `payInfo` are used (the routes are /api/console/paid and /api/console/payable); every other method refuses, so nothing else of the bridge can be reached by mistake. */
+/** The adapter the bridge needs. The money part (`markPaid`, `payInfo`) is this file's; everything else is console-adapter.ts. */
 export function consoleAdapter(now: number): Adapter<ConsoleEnv> {
   return {
-    game: "bingo", gameName: "Corporate Bingo", gameVersion: "1.6.2",
+    game: "bingo", gameName: "Corporate Bingo", gameVersion: String((RELEASES as Array<{ version: string }>)[0]?.version ?? "0.0.0"),
     nowMs: () => now,
-    origin: (env) => (env.PUBLIC_ORIGIN || "").replace(/\/$/, ""),
+    origin: (env) => (env.PUBLIC_ORIGIN || BRAND.defaultOrigin).replace(/\/$/, ""), // what every console assertion must be addressed to (the paid and payinfo routes below still refuse to answer while PUBLIC_ORIGIN is empty)
     pubkeys: (env) => env.CONSOLE_PUBKEYS,
     db: (env) => env.DB as unknown as BridgeD1,
     organizerOf: async (env, h) => { const r = await env.DB.prepare("SELECT org FROM organizer_email WHERE email_hash=?").bind(h).first<{ org: string }>(); return r ? { org: r.org } : null; },
-    createOrganizer: async () => notOpen(),
-    mintKey: async () => notOpen(),
-    revokeKeys: async () => notOpen(),
-    authOfKey: async (): Promise<KeyAuth | null> => null,
-    engagement: async (env, eid) => { const r = await env.DB.prepare("SELECT org, config, cancelled_ms, unplayed_ms FROM engagement WHERE id=?").bind(eid).first<any>(); if (!r) return null; let name = eid; try { name = JSON.parse(r.config || "{}").name || eid; } catch { /* keep the id */ } return { org: r.org, name, ended: !!(r.cancelled_ms || r.unplayed_ms) }; },
-    listGames: async () => notOpen(),
-    billing: async () => notOpen(),
-    invitedCards: async () => notOpen(),
-    purgePerson: async () => notOpen(),
-    live: async () => notOpen(),
-    capabilities: async () => notOpen(),
-    sendRoleInvite: async () => notOpen(),
-    seal: async () => notOpen(),
-    unseal: async () => notOpen(),
+    createOrganizer: (env, email, eh) => consoleCreateOrganizer(env, email, eh, now),
+    mintKey: (env, k) => consoleMintKey(env, now, k),
+    revokeKeys: (env, createdBy) => consoleRevokeKeys(env, createdBy),
+    authOfKey: (env, key, at): Promise<KeyAuth | null> => consoleAuthOfKey(env, key, at),
+    engagement: (env, eid) => consoleEngagement(env, eid, now),
+    listGames: (env, a) => consoleListGames(env, now, a),
+    billing: (env, a) => consoleBilling(env, now, consolePayOff(env), a),
+    invitedCards: async () => [], // participant e-mail invitations come with a later release
+    purgePerson: async () => 0,
+    live: (env) => consoleLive(env, now),
+    capabilities: async () => ({
+      sizes: consoleSizes(), freeDemoCap: FREE_DEMO, currencies: ["INR", "USD"],
+      features: { roles: true, log: false, upgrade: false, preview: false, trail: false, invited: false }, // the contract has no flag for pause or "from an earlier game": there is no /api/console/control or /api/console/earlier here, and the console decides those buttons from its own list
+      limits: { drafts: MAX_DRAFTS }, options: {},
+    }),
+    sendRoleInvite: async (env, m) => {
+      const console_ = consoleOrigin(env), role = m.role === "host" ? "Host" : "Co-host";
+      const text = `You have been invited to be a ${role} of the Corporate Bingo game "${m.gameName}".\n\nTo accept: open ${console_} , sign in with THIS e-mail address (a code is sent to it), and press Accept under "Needs your attention".\n\nIf this was not meant for you, ignore this e-mail: nothing happens until you accept.`;
+      await sendMail(env as PayEnv, env.DB, m.to, `You are invited as ${role}: ${m.gameName}`, text, now);
+    },
+    seal: async (env, t) => sealText(env as any, t),
+    unseal: async (env, sealed) => (await openText(env as any, sealed)) ?? "",
     markPaid: (env, o) => consoleMarkPaid(env, o),
     payInfo: (env, o) => consolePayable(env, o),
   };
@@ -123,6 +135,11 @@ export async function consolePaidRoute(req: Request, env: ConsoleEnv, now: numbe
   if (req.method !== "POST" && req.method !== "OPTIONS") return null;
   if (env.CONSOLE_PUBKEYS && !env.PUBLIC_ORIGIN) return new Response(JSON.stringify({ ok: false, code: "not_set_up", error: "This game's public address (PUBLIC_ORIGIN) is not set, so it cannot take the console's paid notice yet." }), { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store" } }); // fails closed AND says why (an empty address would refuse every real notice as "wrong game")
   if (req.method === "POST" && path === "/api/console/paid" && env.CONSOLE_PUBKEYS) await releaseStaleMarking(req.clone(), env, now); // never for a dark route: an unsigned request cannot cause a database write there
+  return handleConsole(consoleAdapter(now), req, env);
+}
+
+/** Every other /api/console/ address (session, games, billing, hand-off, roles, sign-out, capabilities, live): the bridge answers, or null (the normal 404) while CONSOLE_PUBKEYS is not set. */
+export async function consoleBridgeRoute(req: Request, env: ConsoleEnv, now: number): Promise<Response | null> {
   return handleConsole(consoleAdapter(now), req, env);
 }
 
