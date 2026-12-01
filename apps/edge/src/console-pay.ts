@@ -35,7 +35,11 @@ export const MARK_PAID_WORDS = {
   closed: "This game was cancelled or did not start, so it cannot take a payment.",
   already: "This game is already paid.",
   unknown: "This game could not be found.",
+  off: "Payment through the console is not switched on. Nothing was changed.",
 };
+
+/** Payment through the console is switched off when PAY_VIA_CONSOLE is written and is not "1": then nothing is payable and no paid notice is taken. */
+export const consolePayOff = (env: unknown): boolean => { const f = (env as { PAY_VIA_CONSOLE?: string }).PAY_VIA_CONSOLE; return f !== undefined && f !== "1"; };
 
 /**
  * Marks ONE game paid because the console says a Moneypenny order for it is paid. The bridge has already checked the signature, the audience (this game), the purpose ("paid"), the
@@ -44,6 +48,7 @@ export const MARK_PAID_WORDS = {
  * (nothing was changed). The same effects as a payment made here, minus the invoice: the console side (Moneypenny, IT Services) keeps the money record and the invoice.
  */
 export async function consoleMarkPaid(env: Env, o: { eid: string; sub: string; item: string; orderRef: string; nowMs: number }): Promise<void> {
+  if (consolePayOff(env)) throw refuse(MARK_PAID_WORDS.off);
   const db = env.DB;
   const e = await db.prepare("SELECT id, org, cap, pack, start_round, cancelled_ms, unplayed_ms FROM engagement WHERE id=?").bind(o.eid).first<any>();
   if (!e) throw refuse(MARK_PAID_WORDS.unknown);
@@ -80,13 +85,13 @@ export async function consolePayable(env: Env, o: { eid: string; sub: string }):
   if (!e || !who || !e.org || who.org !== e.org) return { owner: false, item: null, paid: false };
   const paid = Number(e.pack) > 0, closed = !!(e.cancelled_ms || e.unplayed_ms);
   const size = packFor(Number(e.cap));
-  return { owner: true, paid, item: paid ? String(e.pack) : closed || Number(e.cap) <= DEMO_CAP || !size ? null : String(size) };
+  return { owner: true, paid, item: consolePayOff(env) ? null : paid ? String(e.pack) : closed || Number(e.cap) <= DEMO_CAP || !size ? null : String(size) };
 }
 
 /** The adapter the bridge needs. Only `markPaid` and `payInfo` are used (the routes are /api/console/paid and /api/console/payable); every other method refuses, so nothing else of the bridge can be reached by mistake. */
 export function consoleAdapter(now: number): Adapter<ConsoleEnv> {
   return {
-    game: "bingo", gameName: "Corporate Bingo", gameVersion: "1.6.1",
+    game: "bingo", gameName: "Corporate Bingo", gameVersion: "1.6.2",
     nowMs: () => now,
     origin: (env) => (env.PUBLIC_ORIGIN || "").replace(/\/$/, ""),
     pubkeys: (env) => env.CONSOLE_PUBKEYS,
@@ -153,9 +158,9 @@ export async function consolePayInfoRoute(req: Request, env: ConsoleEnv, now: nu
   const who = await env.DB.prepare("SELECT org FROM organizer_email WHERE email_hash=?").bind(v.payload.sub).first<{ org: string }>();
   if (!e || !who || !e.org || who.org !== e.org) return out(404, { ok: false, code: "not_found", message: "That game could not be found." });
   const pack = packFor(Number(e.cap)), paid = Number(e.pack) > 0, closed = !!(e.cancelled_ms || e.unplayed_ms);
-  const reason = closed ? "closed" : paid ? "already_paid" : !pack ? "too_big" : null; // too_big: more people than the biggest pack; it needs a custom arrangement, not a console payment
+  const off = consolePayOff(env), reason = off ? "payment_off" : closed ? "closed" : paid ? "already_paid" : !pack ? "too_big" : null; // too_big: more people than the biggest pack; it needs a custom arrangement, not a console payment
   let name = body.eid; try { name = JSON.parse(e.config || "{}").name || name; } catch { /* keep the id */ }
-  return out(200, { ok: true, eid: body.eid, name, startMs: (1692803367 + (Number(e.start_round) - 1) * 3) * 1000, cap: Number(e.cap), paid, payable: reason === null, item: pack ? String(pack) : null, reason });
+  return out(200, { ok: true, eid: body.eid, name, startMs: (1692803367 + (Number(e.start_round) - 1) * 3) * 1000, cap: Number(e.cap), paid, payable: reason === null, item: !off && pack ? String(pack) : null, reason });
 }
 
 /** payInfo: the biggest body the route reads (bytes). The assertion plus the game id are a few hundred bytes. */

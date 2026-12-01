@@ -2,6 +2,13 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.6.2 (2 Dec 2026) - Tighter limits on the helper key, and nothing is payable while console payment is switched off.
+
+**What changed for you**
+- The short-lived key used by the one-tap publish approval is now limited to publishing the game it was made for.
+- While payment through the console is switched off (PAY_VIA_CONSOLE written and not 1), no game is reported as payable and a paid notice is not taken.
+- Sign-in, selling pages, prices and the game itself are as before.
+
 ## 1.6.1 (1 Dec 2026) - Bingo for companies in the USA: US English, US business words, US$ first on the selling pages. Not deployed.
 
 **What changed for you**
