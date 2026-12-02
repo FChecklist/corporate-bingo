@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.7.1",
+    "date": "2026-12-02",
+    "commit": "this release",
+    "title": "The games strip at the top of every page now takes Tambola and Lucky Draw through the console",
+    "changes": [
+      "In the Corporate Games strip at the top of every public page, Tambola now opens the console (with a free try of Tambola) instead of Housie's own site",
+      "Lucky Draw in the strip is now a normal link to the console (with a free try of Lucky Draw); before it led to the contact page with the note 'Tell us you want it'",
+      "Bingo in the strip still shows where you are. Tic Tac Toe, Snakes and Ladders and Luck by Chance keep their own links. Payment is not changed"
+    ]
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-02",
     "commit": "this release",
