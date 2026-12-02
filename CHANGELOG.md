@@ -2,6 +2,13 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.7.1 (2 Dec 2026) - The games strip sends Tambola and Lucky Draw through the console.
+
+**What changed for you**
+- In the games strip at the top of every public page, Tambola opens `https://console.corporatetambola.com/?from=bingo&visit=first&demo=tambola` and Lucky Draw opens `...?from=bingo&visit=first&demo=luckydraw` (before: Housie's own site, and the contact page with "Tell us you want it"). Bingo (this site) stays as "you are here"; Tic Tac Toe, Snakes and Ladders and Luck by Chance are unchanged.
+- Only `apps/web/public/gamesbar.js` changed in the product; its pinned checksum in `brand-site.test.ts` and the link list in `gamesbar.test.ts` were updated to the new exact bar. No payment, console or server change.
+- Not verified: the bar on the live site (not deployed); the footer "The games" list in the page shell still links the old addresses (outside this change).
+
 ## 1.7.0 (2 Dec 2026) - Corporate Bingo opens through the console: sign in, see your games, open one, try a free game of up to 10 people.
 
 **What changed for you**
