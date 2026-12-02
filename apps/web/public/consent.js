@@ -17,7 +17,7 @@
     K5: { A: "I will not charge any player. I will hand over prizes as the organizer decides. I follow the Terms." },
     K6: { A: "I am allowed to use these names and numbers for this game. The people have been told." },
   };
-  const DOC = "https://home.corporatetambola.com/terms";
+  const DOC = "https://bingo.corporatetambola.com"; // Bingo's own legal addresses (they redirect to the one document on the home site, so they keep working)
   C.notice = "By continuing, you agree to the Terms and Conditions, Privacy and Data, and Game rules.";
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const style = () => {
@@ -29,7 +29,7 @@
   /** The notice, as HTML: one small line with three links. Nothing to tick. */
   C.html = (kind) => {
     style();
-    return `<div class="cbc" data-cbc="${esc(kind)}" role="note"><p class="cbc-note">By continuing, you agree to the <a href="${DOC}#terms" target="_blank" rel="noopener">Terms and Conditions</a>, <a href="${DOC}#privacy" target="_blank" rel="noopener">Privacy and Data</a>, and <a href="${DOC}#game-rules" target="_blank" rel="noopener">Game rules</a>.</p></div>`;
+    return `<div class="cbc" data-cbc="${esc(kind)}" role="note"><p class="cbc-note">By continuing, you agree to the <a href="${DOC}/terms#terms" target="_blank" rel="noopener">Terms and Conditions</a>, <a href="${DOC}/privacy#privacy" target="_blank" rel="noopener">Privacy and Data</a>, and <a href="${DOC}/terms#game-rules" target="_blank" rel="noopener">Game rules</a>.</p></div>`;
   };
   /** Going ahead is the agreement: every point counts as agreed. */
   C.ticked = (root, kind) => Object.keys(C.text[kind] || {});

@@ -32,14 +32,14 @@ a{color:var(--pri)}
 
 /* ---------- common UI ---------- */
 .wrap{max-width:1120px;margin:0 auto;padding:18px 16px 70px}
-.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--pri);color:#fff;text-decoration:none;line-height:1.2;min-height:40px}
+.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--pri);color:#fff;text-decoration:none;line-height:1.2;min-height:44px}
 .btn:hover{background:var(--pri2)}
 .btn.gold{background:linear-gradient(180deg,#FFE08A,#FFC93C);color:var(--deep)}
 .btn.line{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
 .btn.line:hover{border-color:var(--ink)}
 .btn.danger{background:var(--surface);color:var(--bad);border:1px solid #E8B4AE}
-.btn.ghost{background:transparent;color:var(--pri);padding:6px 8px;min-height:32px}
-.btn.sm{padding:7px 11px;font-size:13px;min-height:34px;border-radius:8px}
+.btn.ghost{background:transparent;color:var(--pri);padding:6px 8px;min-height:44px}
+.btn.sm{padding:7px 11px;font-size:13px;min-height:44px;border-radius:8px}
 .btn.block{width:100%}
 .btn:disabled,.btn[disabled]{opacity:.45;cursor:not-allowed}
 .linkbtn{border:0;background:none;color:var(--pri);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:2px 0;font-size:inherit}
@@ -368,3 +368,5 @@ html[data-theme] .chip.on{background:#fff}
 .optbox .optn{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#8A5A00}
 .optbox .optt{margin:2px 0 4px;font-size:16px;font-weight:700;color:var(--ink)}
 .optbox .opts{margin:0;font-size:14px;line-height:1.5;color:var(--ink)}
+/* Gentle motion: people who ask their device for less movement get none (Corporate Games standard, rule U5) */
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

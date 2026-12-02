@@ -2,6 +2,22 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.0 (2 Dec 2026) - Corporate Games standard: one free button, the three prices, own legal links, the games lists through the console, plain wording, the 139 mark.
+
+**What changed for you**
+- One free button on every page: **Free up to 10 people**. It opens the console (`https://console.corporatetambola.com/?from=bingo&visit=first&demo=bingo`). The old wordings (Try a free game with 10 people, Free demo game, A free Bingo demo for 10 people) are gone. (ops-register G-3)
+- The consent line links to Bingo's own `/terms`, `/privacy` and `/terms#game-rules` addresses instead of `home.corporatetambola.com/terms` (a 404 today). Those addresses keep answering a permanent redirect to the one legal document on the home site, so nothing that worked stops working. `terms.html` got anchors for its sections. (G-1)
+- The footer "The games" list names Corporate Housie (Tambola), Corporate Bingo and Corporate Lucky Draw, each through the console. The old game sites and "Lucky Draw: ask for it" are gone. The shared games bar is the canonical v6 (same bytes as Housie and Lucky Draw) and is loaded with `?v=6`. (G-2, B-F2)
+- Prices on the pages are the owner's three cups: Small 2,872, Medium 4,872 (Most chosen), Large 7,882, in rupees; a buyer outside India is billed in US dollars, shown before paying. The festive banner text and the old pack list on the pricing page are gone. (G-10)
+- Page text no longer says we, our or us, no longer says erased or engagement, and has no "100,000 people" line (G-4, G-8). The Trust page, `llms.txt` and the AI facts say the same.
+- The footer version now follows `apps/edge/src/releases.json`: it said 1.4.0 because the pages had not been rebuilt. A new test keeps it right. Buttons are at least 44 px high; movement stops for people who ask for less motion. (G-9)
+- The small mark 139 is at the top centre of every page, 6 px bold (owner order of 25 Nov 2026). It reuses the markup, CSS and checks of the open mark-139 change (PR 12 of this repository), which this release makes redundant.
+
+**Not done, on purpose**
+- Payment code, the price table in `packages/shared` and the console are untouched, so the pay screen still shows the old US-dollar packs while the pages show the three cups. Payment stays off.
+- Words inside the organizer and player screens drawn by script (`zc.js`, `z.js`, `pay.js`, `partner.js` and others) and in the PDFs and e-mails still say we or our. The same for the old sections of the shared legal text that describe other games.
+- Not deployed, not verified on the live site.
+
 ## 1.7.1 (2 Dec 2026) - The games strip sends Tambola and Lucky Draw through the console.
 
 **What changed for you**
