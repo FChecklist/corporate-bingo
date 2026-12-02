@@ -11,7 +11,8 @@
       "Prices show the owner's three cups: Small 2,872, Medium 4,872 (Most chosen) and Large 7,882. The festive banner is gone from the page text. Payment is not changed and stays off",
       "Page text no longer says we, our or us, no longer says erased or engagement, and the 100,000 people line is gone; the Trust page and the AI facts say the same",
       "The footer version now follows the release list, and a test keeps it so. Buttons are at least 44 px high and movement stops for people who ask for less motion",
-      "The small mark 139 sits at the top centre of every page (owner order of 25 Nov 2026, 6 px bold); a test checks every built page. This replaces the open mark-139 change"
+      "The small mark 139 sits at the top centre of every page (owner order of 25 Nov 2026, 6 px bold); a test checks every built page. This replaces the open mark-139 change",
+      "Owner ruling X8: no page, script, style sheet, Trust page, AI file or mail text shows a street, building, town, state or pin code; the footer, terms, privacy and the not-found page say only India. A test reads every built page and fails if one comes back"
     ]
   },
   {

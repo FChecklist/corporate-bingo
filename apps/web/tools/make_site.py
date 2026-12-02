@@ -60,15 +60,15 @@ def landing():
         '<h2 id="aih">You choose the prizes. The software keeps it fair.</h2>'
         '<p class="ck-lead">Choose patterns like Line, Four Corners, X, Frame or Blackout. If two cards finish on the same number, a fixed public rule puts them in order and each prize goes to one card. You provide the prizes.</p></div></div></section>')
     faq_items = [
-        ("How do I set up a game?", "Sign in with your e-mail and use the organizer console to build the draft. Building and publishing are free."),
+        ("How do you set up a game?", "Sign in with your e-mail and use the organizer console to build the draft. Building and publishing are free."),
         ("Do players pay or install anything?", "No. Players never pay and there is no app. They open your link, type their name and get a Bingo card."),
-        ("Who gives the prizes?", "You do, the organizer. Corporate Bingo is software only and never holds or pays prize money."),
-        ("Who decides the winners?", "The software only. Phones work out winners from public random numbers, and a win counts only when enough phones agree. Nobody can choose or change a winner."),
+        ("Who gives the prizes?", "You do, the organizer. Corporate Bingo is software only. Prize money always stays with the organizer; Corporate Bingo handles none of it."),
+        ("Who decides the winners?", "The software only. Phones work out winners from public random numbers, and a win counts only when enough phones agree. No one knows the next number: not the organizer, not the host, not even the software. Nobody can choose or change a winner."),
         ("How does the game play?", "You pick the prizes, such as Line, Four Corners, X or Blackout. A number is shown and spoken every few seconds, like G 52. The center square is FREE. The game ends when every prize is won or all 75 numbers are called."),
-        ("What happens to the data?", "Player names are auto-deleted within 24 hours after the game ends. The winners record and the organizer’s details are kept for 365 days. Designed to follow the EU GDPR, US privacy laws and India’s DPDP Act."),
+        ("What happens to the data?", "Player names are auto-deleted within 24 hours after the game ends. The winners record and the organizer’s details are kept for 365 days. Corporate Bingo is designed to follow US privacy laws, the EU GDPR and India&rsquo;s DPDP."),
     ]
     faq = ('<section class="ck-sec" id="faq" aria-labelledby="fh"><div class="ck-wrap"><div class="ck-sec-head"><span class="ck-kicker">Questions</span><h2 id="fh">Good to know</h2></div><div class="faq">'
-           + "".join(f"<details><summary>{esc(q)}</summary><p>{esc(a)}</p></details>" for q, a in faq_items) + '</div></div></section>')
+           + "".join(f"<details><summary>{esc(q)}</summary><p>{esc(a).replace('&amp;rsquo;', '&rsquo;')}</p></details>" for q, a in faq_items) + '</div></div></section>')
     main = "\n".join([hero, trust_block(), gameday_block(DEMO), price, ai, faq])
     ld = json.dumps([
         {"@context": "https://schema.org", "@type": "Organization", "name": "Corporate Bingo", "url": ORIGIN + "/", "logo": ORIGIN + "/logo-1024.png"},
@@ -76,7 +76,7 @@ def landing():
         {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Corporate Bingo", "applicationCategory": "BusinessApplication", "operatingSystem": "Web",
          "description": DESC_HOME, "url": ORIGIN + "/", "publisher": {"@type": "Organization", "name": "IT Services by Rajat Agarwal"},
          "offers": {"@type": "AggregateOffer", "priceCurrency": "INR", "lowPrice": "2872", "highPrice": "7882", "offerCount": "3"}},
-        {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faq_items]},
+        {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a.replace("&rsquo;", "’")}} for q, a in faq_items]},
     ], ensure_ascii=False, separators=(",", ":"))
     scripts = '<script src="/consent.js"></script><script src="/common.js"></script><script src="/google.js"></script><script src="/site.js"></script>'
     return page(TITLE_HOME, DESC_HOME, "/", main, ld=ld, tail_scripts=scripts, legacy_icons=True)
@@ -118,7 +118,7 @@ def how():
 # ---------------------------------------------------------------- guide (the organizer guide) and the old address
 GUIDE_SECTIONS = [
     ("invite", "Invite your close group", ["Invite people you know: colleagues, families, customers, partners.", "Never ask for a fee, a purchase or a donation to take part.", "Taking part must be voluntary."]),
-    ("law", "Check the law", ["Some countries and states restrict games with prizes. Please check the rules of your country or state first.", "In the United States, prize promotions above a certain value may need registration. Check your state.", "In India, prizes above INR 10,000 may carry tax deducted at source. Check with your tax adviser.", "You are responsible for tax on the prizes you give."]),
+    ("law", "Check the law", ["Some countries and states restrict games with prizes. Please check the rules of your country or state first.", "In the United States, prize promotions above a certain value may need registration. Check your state.", "In India, prizes above ₹10,000 may carry tax deducted at source. Check with your tax adviser.", "You are responsible for tax on the prizes you give."]),
     ("run", "Running the game", ["Share one link in Slack, Teams, Zoom chat, e-mail or WhatsApp.", "Pick the gap between calls: 6, 9, 12 or 15 seconds.", "Show the big-screen page on a projector or in a shared video call."]),
     ("prizes", "Prizes", ["You provide the prizes and hand them over.", "Corporate Bingo is software only. It never holds or pays prize money.", "Winners confirm their details on their own phone. Tick “Prize given” in your console."]),
     ("data", "Your players’ data", ["Tell your players what you do with their details.", "Names and numbers are deleted within 24 hours after the game. Your report link works for 19 hours, so open it before then.", "To delete earlier, use your console."]),
@@ -173,7 +173,7 @@ def not_found():
 
 def offline():
     body = (slim_hero("Offline", "You are offline", "This page needs the internet. Your game is safe: if you were playing, open it again from your link when you are back online.",
-                      '<div class="ck-btn-row"><button class="ck-btn main" type="button" id="again">Try again</button><a class="ck-btn" href="/z.html">Open my last game</a></div>'))
+                      '<div class="ck-btn-row"><button class="ck-btn main" type="button" id="again">Try again</button><a class="ck-btn" href="/z.html">Open your last game</a></div>'))
     return page("You are offline | Corporate Bingo", "You are offline. Your game is safe.", "/offline", body, index=False, legacy=False, canonical=False, bar=False,
                 scripts=["autoupdate.js"], tail_scripts='<script src="/offline.js"></script>')
 

@@ -16,7 +16,7 @@ const sha = (f: string, text = true) => {
 
 // every public page that carries the website header (the work pages and the console have their own shells)
 const SITE_PAGES = ["index", "how-it-works", "guide", "brochure", "organizer-guide", "404", "offline", "about", "contact", "pricing", "legal", "terms", "privacy", "legal-position", "dpa", "subprocessors", "refund-policy", "partner-terms", "partner", "helpdesk", "signin"];
-const SIX = ["How it works", "Free demo game", "Guide", "Brochure", "Refer & earn", "Log in"];
+const SIX = ["How it works", "Free up to 10 people", "Guide", "Brochure", "Refer & earn", "Log in"];
 const navLabels = (html: string) => {
   const nav = /<nav class="ck-nav"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
   return [...nav.replace(/<span class="ck-dots"[\s\S]*?<\/span>/, "").matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => m[1]!.replace(/&amp;/g, "&").trim());
@@ -39,8 +39,8 @@ describe("the shared Corporate Games brand kit", () => {
     expect(f).not.toMatch(/https?:\/\//); // no font is loaded from another site
   });
   test("the games bar is identical to the canonical copy", () => {
-    expect(sha("gamesbar.js")).toBe("2b816aaae8a0dbed9466376ad7c54e0ea9f220ce7a2fa46586d47a00d2d767ee");
-    expect(sha("gamesbar.css")).toBe("6b0311de98525de646e637a28102163dfecf9fde35b8befe0344a5e16fff8b5b");
+    expect(sha("gamesbar.js")).toBe("bb18b686ffe41feab374b94c472ed1de45790d5de55ce5404ac29114e20cc8a5");
+    expect(sha("gamesbar.css")).toBe("d65bc37004de56b0bc1511b21116ccadf36bff27e0fcdb4f0301623d66976355");
   });
   test("every site page links the kit styles, the fonts and the games bar, with a version number, and the build ships them all", () => {
     const build = readFileSync(new URL("../../../pages/build.mjs", import.meta.url), "utf8");
@@ -56,13 +56,13 @@ describe("the shared Corporate Games brand kit", () => {
 });
 
 describe("the header menu: exactly six items, in the owner's order", () => {
-  for (const p of SITE_PAGES) test(`${p}.html: How it works | Free demo game | Guide | Brochure | Refer & earn | Log in`, () => {
+  for (const p of SITE_PAGES) test(`${p}.html: How it works | Free up to 10 people | Guide | Brochure | Refer & earn | Log in`, () => {
     expect(navLabels(rd(p + ".html"))).toEqual(SIX);
   });
-  test("the menu points at pages that exist, and the free demo game is the 10-person demo", () => {
+  test("the menu points at pages that exist, and the free-up-to-10-people entry goes to the console", () => {
     const h = rd("index.html"), nav = /<nav class="ck-nav"[^>]*>([\s\S]*?)<\/nav>/.exec(h)![1]!;
     const hrefs = [...nav.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]);
-    expect(hrefs).toEqual(["/how-it-works", "/zc.html?demo=1", "/guide", "/brochure", "/partner", "https://console.corporatetambola.com/"]);
+    expect(hrefs).toEqual(["/how-it-works", "https://console.corporatetambola.com/?from=bingo&amp;visit=first&amp;demo=bingo", "/guide", "/brochure", "/partner", "https://console.corporatetambola.com/"]);
     for (const f of ["how-it-works.html", "guide.html", "brochure.html", "partner.html", "zc.html", "brochure.pdf"]) expect([f, existsSync(new URL(f, PUB))]).toEqual([f, true]);
     expect(readFileSync(new URL("../../../packages/beacon/src/config.ts", import.meta.url), "utf8")).toMatch(/DEMO_CAP\s*=\s*10/);
     for (const banned of ["Free AI assistant", "WhatsApp us", "Pricing</a>", ">Video<"]) expect(nav).not.toContain(banned);
@@ -103,8 +103,8 @@ describe("plain wording", () => {
     }
   });
   test("the strapline and the games are named the way the brand kit says, and only English is used", () => {
-    const h = rd("index.html"); expect(h).toContain("Online games for company events"); expect(h).toMatch(/close group/i); expect(h).toContain("This week, which teams will you engage with");
-    for (const f of TEXT_FILES()) expect([f, /[\u0900-\u097F\u4E00-\u9FFF\u0600-\u06FF]/.test(rd(f))]).toEqual([f, false]);
+    const h = rd("index.html"); expect(h).toContain("Online games for company events"); expect(h).toMatch(/close group/i); expect(h).toContain("This week, which teams will you invite to a");
+    for (const f of TEXT_FILES()) expect([f, /[\u0900-\u097F\u4E00-\u9FFF\u0600-\u06FF]/.test(rd(f).replace('<div class="mark139" lang="hi" aria-hidden="true"><span>१३९</span></div>', ""))]).toEqual([f, false]); // the owner-approved mark १३९ (25 Nov 2026) is the one allowed exception
   });
 });
 

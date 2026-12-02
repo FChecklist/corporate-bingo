@@ -189,7 +189,7 @@ describe("5. the wording on the pages is the agreed wording", () => {
     const win = pageWindow();
     const host = win.document.createElement("div"); host.innerHTML = win.CBConsent.html("K1"); win.document.body.appendChild(host);
     const hrefs = Array.from(host.querySelectorAll("a")).map((a: any) => [a.textContent, a.getAttribute("href"), a.getAttribute("target"), a.getAttribute("rel")]);
-    expect(hrefs).toEqual([["Terms and Conditions", "https://home.corporatetambola.com/terms#terms", "_blank", "noopener"], ["Privacy and Data", "https://home.corporatetambola.com/terms#privacy", "_blank", "noopener"], ["Game rules", "https://home.corporatetambola.com/terms#game-rules", "_blank", "noopener"]]);
+    expect(hrefs).toEqual([["Terms and Conditions", "https://bingo.corporatetambola.com/terms#terms", "_blank", "noopener"], ["Privacy and Data", "https://bingo.corporatetambola.com/privacy#privacy", "_blank", "noopener"], ["Game rules", "https://bingo.corporatetambola.com/terms#game-rules", "_blank", "noopener"]]);
   });
   test("the button is never held back by a box; the request still carries the version and the points, so the server keeps its proof", () => {
     const win = pageWindow();

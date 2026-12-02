@@ -170,7 +170,7 @@ def trust_block():
 def gameday_block(demo="/zc.html?demo=1"):
     t = read(KIT + "/snippets/gameday.html").rstrip("\n")
     # the shared kit text is edited here, not in the kit (Corporate Games wording rulings, 2 Dec 2026)
-    for a, b in (("Player details are erased within 24 hours.", "Player details are auto-deleted within 24 hours."), ("Try a free game with 10 people", "Free up to 10 people")):
+    for a, b in (("A clock shows player details are erased within 24 hours.", "A clock shows player details are auto-deleted within 24 hours."), ("Player details are erased within 24 hours.", "Player details are auto-deleted within 24 hours."), ("Try a free game with 10 people", "Free up to 10 people"), ("the organiser shares", "the organizer shares")):
         assert a in t, a
         t = t.replace(a, b)
     return t.replace('href="/zc?demo=1"', f'href="{demo}"')
