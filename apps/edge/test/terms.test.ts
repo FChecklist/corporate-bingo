@@ -22,7 +22,7 @@ const LEGAL_PAGES = ["terms.html", "legal.html", "refund-policy.html", "about.ht
 
 describe("the document pages", () => {
   const DOCS: Record<string, string[]> = {
-    "terms.html": ["Terms, Policies and Game Rules", "IT Services by Rajat Agarwal", `Version ${TERMS_VERSION}`, "Players pay nothing", "deleted within 24 hours after the game", "Credit instead of a refund", "Grievance Officer", "Digital Personal Data Protection Act, 2023"],
+    "terms.html": ["Terms, Policies and Game Rules", "IT Services by Rajat Agarwal", `Version ${TERMS_VERSION}`, "Participants pay nothing", "deleted within 24 hours after the game", "Credit instead of a refund", "Grievance Officer", "Digital Personal Data Protection Act, 2023"],
     "legal-position.html": ["Acceptable use and Legal Disclaimer", 'href="/terms#acceptable-use"'], // only points to the one document
     "dpa.html": ["Companies that help run the service", 'href="/terms#processors"'],
     "subprocessors.html": ["Companies that help run the service", 'href="/terms#processors"'],
@@ -59,7 +59,10 @@ describe("the document pages", () => {
       if (f === "terms.html" || f === "legal-position.html") t = t.replace(/lottery tickets?|purchase of a ticket|purchasing tickets|purchases any ticket|selling of tickets|sells no ticket|game card\/board or ticket|ticket or chance|a ticket/gi, ""); // the legal text names the thing it says nobody buys
       expect([f, /tambola|housie|early five|full house|top line|\bIST\b|90 numbers|\bticket/i.test(t)]).toEqual([f, false]);
     }
-    for (const f of ["index.html", "guide.html"]) expect([f, /prize money always stays with the organizer/i.test(rd(f))]).toEqual([f, true]);
+    // the home page says "Prize money always stays with the organizer"; the guide says it the 1.8.0 way ("Corporate Bingo is software only. It never holds or pays prize money." and the organizer gives the prizes). Both say the same thing: the money for prizes never passes through Bingo.
+    expect(/prize money always stays with the organizer/i.test(rd("index.html"))).toBe(true);
+    expect(/software only\. It never holds or pays prize money/i.test(rd("guide.html"))).toBe(true);
+    expect(/(You give|You provide|Prizes come from) (the prizes|you)/i.test(rd("guide.html"))).toBe(true);
     expect(rd("terms.html")).toMatch(/IT Services does not collect, hold or give any money or prize/);
   });
   test("the legal pages carry no draft or review language", () => {

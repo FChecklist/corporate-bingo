@@ -72,7 +72,7 @@ describe("B07: a big game says before it is bought that it cannot be paused", ()
     const chip = (n: number) => String((p.$(`[data-ck="cap"][data-v="${n}"]`) as any)?.textContent ?? "");
     expect(chip(1000)).not.toMatch(/no Pause/); expect(chip(2500)).toMatch(/no Pause/); expect(chip(5000)).toMatch(/no Pause/); expect(chip(10000)).toMatch(/no Pause/);
     const PUB = join(import.meta.dir, "../public");
-    expect(readFileSync(join(PUB, "pricing.html"), "utf8")).toMatch(/more than 2,000 players cannot be paused/);
+    expect(readFileSync(join(PUB, "pricing.html"), "utf8")).toMatch(/up to 2,000 participants[\s\S]*A bigger game cannot be paused/);
     expect(Number(/const PAUSE_MAX = (\d+);/.exec(readFileSync(join(PUB, "zc.js"), "utf8"))![1])).toBe(PAUSE_MAX_PARTICIPANTS);
   });
 });

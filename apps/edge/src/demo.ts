@@ -44,6 +44,6 @@ export async function takeDemoPlace(env: { DB: D1; DATA_KEY?: string }, org: str
   if (!(await take(env.DB, ki))) { await env.DB.prepare("UPDATE kv SET v=CAST(CAST(v AS INTEGER)-1 AS TEXT) WHERE k=?").bind(ko).run(); return false; }
   return true;
 }
-export const DEMO_LIMIT_MSG = `A free demo is limited to ${DEMO_PER_DAY} a day for each organizer and each internet connection. Please try again tomorrow, or buy a game.`;
-export const DEMO_OFF_MSG = "The free demo game is not switched on yet.";
+export const DEMO_LIMIT_MSG = `A game for up to 10 people is limited to ${DEMO_PER_DAY} a day for each organizer and each internet connection. Please try again tomorrow, or buy a game.`;
+export const DEMO_OFF_MSG = "The game for up to 10 people is not switched on yet.";
 export const DEMO_CAP_MSG = `A demo game is for up to ${DEMO_CAP} people.`;

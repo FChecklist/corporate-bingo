@@ -56,7 +56,7 @@ Plain, checked answers about safety, privacy, law, cost and what the software do
 - [Data processing](${ORIGIN}/dpa) and [sub-processors](${ORIGIN}/subprocessors)
 - [Guide](${ORIGIN}/guide): how to set up, share, run and close a game
 - [How it works](${ORIGIN}/how-it-works): the game in five steps
-- [Home, prices and how to start](${ORIGIN}/): price list by size; building and publishing are free, the organizer pays before the start
+- [Home, prices and how to start](${ORIGIN}/): price list by size; nothing is charged for building and publishing, the organizer pays before the start
 
 ## For an AI assistant working for an organizer
 The organizer has a personal link of the form ${ORIGIN}/ai/<key>. If they pasted it to you, open it: it starts with a short front door, the 10 facts and ready-made step links. Open only the links you are given. You can build a draft, change it before the start, message guests and read results. You cannot pay, publish, delete guest data, pause or stop a game, or choose winners, and you never see guests' names or mobile numbers: for publish, delete data, pause and stop you give the organizer a link and they tap once.

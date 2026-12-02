@@ -65,7 +65,7 @@ describe("the player page offers the player's rights", () => {
     expect(body(p)).toMatch(/within 7 days/);
     expect(Array.from(p.win.document.querySelectorAll('input[name="rt-kind"]')).map((i: any) => i.value)).toEqual(["access", "correction", "erasure", "nomination"]);
     p.click("#rt-send");
-    await until(p, () => /We have your request/.test(body(p)));
+    await until(p, () => /Your request has been received/.test(body(p)));
     expect(body(p)).toMatch(/Maya Lopez/); expect(body(p)).toMatch(/within 7 days/); expect(body(p)).toMatch(/Your \w+ number/);
     expect(o.world.raw.query("SELECT kind, status FROM data_request").all()).toEqual([{ kind: "access", status: "open" }]);
     expect(count(o, "SELECT COUNT(*) c FROM seat WHERE eid='RP-3'")).toBe(1); // asking to see is not deleting
@@ -79,7 +79,7 @@ describe("the player page offers the player's rights", () => {
     expect((p.$("#rt-nom") as any).hidden).toBe(false); expect(body(p)).toContain("hello@corporatetambola.com"); expect(p.$("#rt-nom a")!.getAttribute("href")).toBe("mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20");
     expect(p.$("#rt-send").textContent).toBe("Send"); expect((p.$("#rt-warn") as any).hidden).toBe(true);
     p.click("#rt-send");
-    await until(p, () => /We have your request/.test(body(p)));
+    await until(p, () => /Your request has been received/.test(body(p)));
     expect(o.world.raw.query("SELECT kind, status FROM data_request").all()).toEqual([{ kind: "nomination", status: "open" }]);
     expect(count(o, "SELECT COUNT(*) c FROM seat WHERE eid='RP-N'")).toBe(1); // nothing is deleted
   });

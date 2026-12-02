@@ -128,7 +128,7 @@
   PK.trust = () => `<section class="pk-card pk-trustcard" aria-label="Why this payment is safe"><ul class="pk-trust">
     <li>${I.lock}<div><b>Secure payment by Razorpay</b><span>Your card, UPI or bank details go to Razorpay only.</span></div></li>
     <li>${I.shield}<div><b>RBI-regulated payment gateway</b><span>Trusted by businesses across the world.</span></div></li>
-    <li>${I.card}<div><b>Your card and UPI details are never seen by us</b><span>${esc(PK.BRAND.name)} never sees or stores them.</span></div></li>
+    <li>${I.card}<div><b>Your card and UPI details are never seen or kept</b><span>${esc(PK.BRAND.name)} never sees or stores them.</span></div></li>
     <li>${I.receipt}<div><b>Tax invoice by e-mail</b><span>Sent to the e-mail you give Razorpay.</span></div></li></ul>
     <p class="pk-fine">All data is handled as required by India's DPDP Act, US privacy laws and the EU GDPR.</p></section>`;
 
@@ -164,7 +164,7 @@
   PK.friendly = (e, kept) => {
     const tail = kept ? " What you typed is kept." : "";
     if (e && e.cancelled) return "The payment window was closed, so nothing was charged. Press the button to try again.";
-    if (e && e.status === 0) return "We could not reach the service. Please check your internet connection and try again." + tail;
+    if (e && e.status === 0) return "The service could not be reached. Please check your internet connection and try again." + tail;
     if (e && e.status === 429) return String((e && e.message) || "").trim() || "Please try again later.";
     const m = String((e && e.message) || "").trim() || "Something went wrong.";
     return m + tail;
@@ -269,7 +269,7 @@
     if (d.invoiceNumber) r.push(PK.row("Invoice number", esc(d.invoiceNumber), "mono"));
     for (const x of o.rows || []) r.push(PK.row(x[0], x[1], x[2]));
     const mail = py.email || o.email || "";
-    return `<section class="pk-card done" role="status"><div class="pk-done-head"><span class="tick">${I.check}</span><div><h2>${esc(o.title || "Payment received")}</h2><p>${o.lead || ""}</p></div></div><dl class="pk-dl">${r.join("")}</dl>${d.invoicePending ? (o.form || "") : ""}${PK.invoice(d, mail)}${d.invoiceUrl && py.email ? `<p class="pk-note">We e-mailed your tax invoice to <b>${esc(py.email)}</b>.</p>` : ""}${o.after || ""}</section>`;
+    return `<section class="pk-card done" role="status"><div class="pk-done-head"><span class="tick">${I.check}</span><div><h2>${esc(o.title || "Payment received")}</h2><p>${o.lead || ""}</p></div></div><dl class="pk-dl">${r.join("")}</dl>${d.invoicePending ? (o.form || "") : ""}${PK.invoice(d, mail)}${d.invoiceUrl && py.email ? `<p class="pk-note">Your tax invoice was e-mailed to <b>${esc(py.email)}</b>.</p>` : ""}${o.after || ""}</section>`;
   };
   /** the proforma invoice (not paid), folded away until asked for; same ids as before so TB.proformaWire still works */
   PK.proforma = () => '<details class="pk-pf"><summary>Proforma invoice (not paid)</summary><div class="in"><div class="pk-invbody" id="pfbody">Preparing your proforma invoice...</div><div class="pk-btns"><button class="pk-btn alt" id="pfpay" type="button">Pay now</button></div></div></details>';

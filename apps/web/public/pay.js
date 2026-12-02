@@ -26,28 +26,28 @@
   const when = (ms) => ms ? `${PK.istDate(ms)}, ${PK.istTime(ms)}` : "";
 
   /** calm card while a payment may be on its way: no pay form, no second payment */
-  const waitCard = () => `${back()}${head("We are checking your payment")}<section class="pk-card" id="paywait" role="status"><p class="pk-sub">${S.busy ? "Please keep this page open. This can take a few minutes." : "A payment for this game is still being confirmed. If money left your account, the game starts as soon as the bank confirms. Please do not pay again."}</p>${PK.errBox()}<button class="pk-btn${S.busy ? " is-busy" : ""}" id="chkpay" type="button"${S.busy ? " disabled" : ""}>${S.busy ? "Checking…" : "Check your payment"}</button>${S.wait === "hold" && !S.busy ? '<p class="pk-note"><button type="button" class="pk-link" id="payagain">No money was taken. You can pay again.</button></p>' : ""}</section>${PK.live()}`;
-  const open = (label) => `<a class="pk-btn" href="/zc.html?e=${encodeURIComponent(label)}">Open your engagement</a>`;
+  const waitCard = () => `${back()}${head("Your payment is being checked")}<section class="pk-card" id="paywait" role="status"><p class="pk-sub">${S.busy ? "Please keep this page open. This can take a few minutes." : "A payment for this game is still being confirmed. If money left your account, the game starts as soon as the bank confirms. Please do not pay again."}</p>${PK.errBox()}<button class="pk-btn${S.busy ? " is-busy" : ""}" id="chkpay" type="button"${S.busy ? " disabled" : ""}>${S.busy ? "Checking…" : "Check your payment"}</button>${S.wait === "hold" && !S.busy ? '<p class="pk-note"><button type="button" class="pk-link" id="payagain">No money was taken. You can pay again.</button></p>' : ""}</section>${PK.live()}`;
+  const open = (label) => `<a class="pk-btn" href="/zc.html?e=${encodeURIComponent(label)}">Open your game</a>`;
 
   function view() {
-    if (!secret) return `${head("Please sign in first")}<section class="pk-card"><p class="pk-sub">Open your console from the home page, or sign in with your e-mail: we send you a 6-digit code.</p><a class="pk-btn" href="/#login" id="goLogin">Sign in with email</a></section>`;
+    if (!secret) return `${head("Please sign in first")}<section class="pk-card"><p class="pk-sub">Open your console from the home page, or sign in with your e-mail: a 6-digit code is sent to you.</p><a class="pk-btn" href="/#login" id="goLogin">Sign in with email</a></section>`;
     if (S.done) {
       const d = S.done, gid = d.eid || eid, pack = d.pack || (S.info && packFor(S.info.cap)) || 0;
       return PK.layout({
         title: "Payment received", step: 3, finished: true,
         aside: PK.summary({ game: { id: gid, name: (S.info && S.info.name) || gid, startMs: S.info && S.info.startMs, participants: pack || null }, price: d.total ? { total: d.total, base: d.total, gst: 0, currency: d.currency || cur() } : null, paid: true, totalLabel: "Paid" }) + PK.trust(),
         col: PK.receipt(d, {
-          title: "Payment received. Your engagement will begin on time.", form: PK.invoiceForm(S, d), forHtml: `Game ID <span class="pk-mono">${esc(gid)}</span>`,
-          lead: `${d.paidFromCredit ? "Paid from your credit. " : ""}Thank you. Your engagement for up to <b>${nf(pack)}</b> participants is confirmed.${d.restartedAtMs ? ` It begins at <b>${esc(new Date(d.restartedAtMs).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }))}</b>, for everyone already waiting.` : " Share the link with your participants from your console if you have not already."}`,
-          after: `${d.invoiceUrl ? '<p class="pk-note">We also emailed it to the organizer.</p>' : ""}<div class="pk-btns">${open(gid)}</div>`,
+          title: "Payment received. Your game will begin on time.", form: PK.invoiceForm(S, d), forHtml: `Game ID <span class="pk-mono">${esc(gid)}</span>`,
+          lead: `${d.paidFromCredit ? "Paid from your credit. " : ""}Thank you. Your game for up to <b>${nf(pack)}</b> participants is confirmed.${d.restartedAtMs ? ` It begins at <b>${esc(new Date(d.restartedAtMs).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }))}</b>, for everyone already waiting.` : " Share the link with your participants from your console if you have not already."}`,
+          after: `${d.invoiceUrl ? '<p class="pk-note">It was also e-mailed to the organizer.</p>' : ""}<div class="pk-btns">${open(gid)}</div>`,
         }),
       });
     }
-    if (!S.info) return `${back()}${S.err ? head("We could not open this engagement", esc(S.err)) : PK.layout({ title: "Publish your game", lead: "Loading the game details…", wait: 1, step: 1, aside: PK.summarySkeleton(), col: '<section class="pk-card" aria-busy="true"><div class="pk-skel l1"></div><div class="pk-skel l2"></div><div class="pk-skel l3"></div></section>' })}`;
+    if (!S.info) return `${back()}${S.err ? head("This game could not be opened", esc(S.err)) : PK.layout({ title: "Publish your game", lead: "Loading the game details…", wait: 1, step: 1, aside: PK.summarySkeleton(), col: '<section class="pk-card" aria-busy="true"><div class="pk-skel l1"></div><div class="pk-skel l2"></div><div class="pk-skel l3"></div></section>' })}`;
     if (S.wait) return waitCard();
     const pack = packFor(S.info.cap);
-    if (!S.info.draft && !S.info.unpaid) return `${back()}${head("This engagement is already paid and published")}<section class="pk-card pk-single"><a class="pk-btn" href="/zc.html?e=${encodeURIComponent(eid)}">Open your engagement</a></section>`;
-    if (!pack) return `${back()}${head("A custom arrangement is needed", "An engagement for more than 10,000 participants is arranged with us directly. Please write to us from the contact page.")}`;
+    if (!S.info.draft && !S.info.unpaid) return `${back()}${head("This game is already paid and published")}<section class="pk-card pk-single"><a class="pk-btn" href="/zc.html?e=${encodeURIComponent(eid)}">Open your game</a></section>`;
+    if (!pack) return `${back()}${head("A custom arrangement is needed", "A game for more than 10,000 participants is arranged directly. Please write from the contact page.")}`;
     const c = cur(), known = !!PK.cur(S), x = TB.price(pack, c);
     const applied = c === "INR" ? Math.max(Number(S.credited) || 0, Number(S.info.creditApplied) || 0) : 0; // credit already put on this game (by you, or by a Host); it comes off what you pay
     const toPay = Math.max(0, Math.round((x.total - applied) * 100) / 100);
@@ -60,7 +60,7 @@
       title: "Publish your game", step: S.busy ? 2 : 1,
       lead: `Payment is for Game ID <b class="pk-mono">${esc(eid)}</b>; Amount <b>${known ? esc(TB.money(due, c)) : "to be shown"}</b>;`,
       aside: PK.summary({ game: { id: eid, name: S.info.name || eid, startMs: S.info.startMs, participants: pack }, noPrice: !known, price: { total: due, base: x.base, gst: x.tax, currency: c }, listTotal: applied ? x.total : null, creditUsed: applied || 0, totalLabel: applied ? "To pay now" : "Total to pay" }) + PK.trust(),
-      col: `${off ? '<div class="pk-msg info" role="status">' + PK.icons.info + '<span><b>Online payment opens soon.</b> Your engagement is saved and nothing is lost. Come back to this page when payment is switched on. Until then it stays held at its start time.</span></div>' : ""}
+      col: `${off ? '<div class="pk-msg info" role="status">' + PK.icons.info + '<span><b>Online payment opens soon.</b> Your game is saved and nothing is lost. Come back to this page when payment is switched on. Until then it stays held at its start time.</span></div>' : ""}
         <section class="pk-card"><h2>About this payment</h2><p class="pk-sub">Every participant gets their own ticket on their phone. Participants never pay: you give the rewards. A paid game cancelled before it starts stays with you as credit for your next game, valid for 365 days. Unused credit lapses at the end of day 365. The credit belongs to your organizer account.</p>${pending}</section>
         ${avail ? `<section class="pk-card done"><h2>Use your credit</h2><p class="pk-sub">You have credit of <b>${esc(TB.money(avail, "INR"))}</b>${until ? ` (valid until ${esc(until)})` : ""}. Use it for this game.</p>${S.err && S.creditErr ? `<div class="pk-msg bad" role="alert">${PK.icons.alert}<span>${esc(S.err)}</span></div>` : ""}<button class="pk-btn" id="usecredit" type="button" ${S.busy ? "disabled" : ""}>Use your credit</button></section>` : ""}
         ${PK.countryLine(S)}
@@ -82,7 +82,7 @@
       try { st = (await call("GET", `/api/z/${eid}/summary`)).payment; } catch { try { st = (await call("GET", `/api/z/${eid}/cohost`)).payment; } catch { /* keep asking */ } }
       if (st && st.status === "paid") return { ok: true, eid, pack: (S.info && packFor(S.info.cap)) || 0, total: 0, currency: cur() };
     }
-    throw new Error("We are still waiting for Razorpay to confirm your payment. Nothing is lost: your game starts as soon as it is confirmed. You can close this page and open your game to see the status.");
+    throw new Error("Still waiting for Razorpay to confirm your payment. Nothing is lost: your game starts as soon as it is confirmed. You can close this page and open your game to see the status.");
   }
   function draw(focus) { PK.page($app, view(), focus); bind(); if (S.done && TB.invoiceWire) TB.invoiceWire(S.done); else if (TB.proformaWire && S.info && !S.wait) TB.proformaWire(() => call("POST", "/api/proforma", { eid, currency: cur(), country: PK.cty(S) })); }
   const paidNow = (r) => { S.done = r; S.paid = (r && r.orderId) || S.pid || ""; S.busy = false; save(); try { const m = r && r.payer && r.payer.email; if (m) CTK.set("cbz-email", m); } catch {} draw(true); };
@@ -130,7 +130,7 @@
   (async () => {
     if (!secret) return draw();
     draw();
-    if (!eid) { S.err = "No engagement was chosen."; return draw(); }
+    if (!eid) { S.err = "No game was chosen."; return draw(); }
     try {
       await PK.where(S);
       const st = await fetch("/api/payments/status").then((r) => r.json()); S.mode = st.mode;
@@ -141,7 +141,7 @@
         S.info = { cap: h.cap, startMs: h.startMs, draft: !h.inviteLink, unpaid: !h.payment || h.payment.status !== "paid", credit: h.credit, creditExpiresMs: h.creditExpiresMs, creditApplied: h.creditApplied, erasureMs: h.erasureMs };
       }
       if (S.paid) { const r = await PK.loadReceipt(S); if (r) S.done = r; else { S.paid = ""; save(); } } // a reload after paying: the receipt and the optional invoice details come back
-    } catch (e) { S.err = e.status === 403 || e.status === 404 ? "We could not open this engagement with your sign-in. Open it from your console." : e.message; }
+    } catch (e) { S.err = e.status === 403 || e.status === 404 ? "This game could not be opened with your sign-in. Open it from your console." : e.message; }
     draw();
   })();
 })();

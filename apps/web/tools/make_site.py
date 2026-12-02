@@ -16,17 +16,17 @@ from site_shell import CONSOLE_DEMO, MARK_DIV, MARK_STYLE, with_mark, ORIGIN, PU
 
 DEMO = CONSOLE_DEMO  # the free try opens in the console (G-3, B-F2)
 # G-10: the owner's three cups (ops-register BOSS-PROMPT section 12). Rupees; a buyer outside India is billed in US dollars, shown before paying.
-CUPS_TABLE = ('<table class="price"><thead><tr><th>Size</th><th>Players</th><th>Price in India (INR)</th></tr></thead><tbody>'
+CUPS_TABLE = ('<table class="price"><thead><tr><th>Size</th><th>Participants</th><th>Price in India (INR)</th></tr></thead><tbody>'
               '<tr><td>Small</td><td>Up to 100</td><td>&#8377;2,872</td></tr>'
               '<tr><td>Medium <b>(Most chosen)</b></td><td>Up to 500</td><td>&#8377;4,872</td></tr>'
               '<tr><td>Large</td><td>Up to 1,000</td><td>&#8377;7,882</td></tr></tbody></table>')
 # G-10: the owner's three cups (ops-register BOSS-PROMPT section 12). Rupees; a buyer outside India is billed in US dollars, shown before paying.
-CUPS_TABLE = ('<table class="price"><thead><tr><th>Size</th><th>Players</th><th>Price in India (INR)</th></tr></thead><tbody>'
+CUPS_TABLE = ('<table class="price"><thead><tr><th>Size</th><th>Participants</th><th>Price in India (INR)</th></tr></thead><tbody>'
               '<tr><td>Small</td><td>Up to 100</td><td>&#8377;2,872</td></tr>'
               '<tr><td>Medium <b>(Most chosen)</b></td><td>Up to 500</td><td>&#8377;4,872</td></tr>'
               '<tr><td>Large</td><td>Up to 1,000</td><td>&#8377;7,882</td></tr></tbody></table>')
 TITLE_HOME = "Corporate Bingo | Online games for company events"
-DESC_HOME = "Corporate Bingo: 75-ball Bingo on every phone for US companies. Built for HR and People teams, all-hands, holiday parties and remote teams. Players never pay, nothing to install. Free up to 10 people."
+DESC_HOME = "Corporate Bingo: 75-ball Bingo on every phone for US companies. Built for HR and People teams, all-hands, holiday parties and remote teams. Participants never pay, nothing to install. Free up to 10 people."
 
 
 # ---------------------------------------------------------------- landing
@@ -35,7 +35,7 @@ def landing():
         '<section class="ck-hero g-bingo"><div class="ck-wrap ck-hero-in"><div>\n'
         '<span class="ck-kicker">For HR and People teams</span>\n'
         '<h1>This week, which teams will you invite to a <span class="ck-hl">close group online Bingo?</span></h1>\n'
-        '<p class="ck-lead">Numbers are called out loud. Every player gets a card on their phone, and the software finds every winner. Made for HR and People teams in the USA: all-hands, holiday parties and remote teams.</p>\n'
+        '<p class="ck-lead">Numbers are called out loud. Every participant gets a card on their phone, and the software finds every winner. Made for HR and People teams in the USA: all-hands, holiday parties and remote teams.</p>\n'
         f'<div class="ck-btn-row"><a class="ck-btn main" href="{DEMO}">Free up to 10 people</a><a class="ck-btn" href="/how-it-works">See how it works</a></div>\n'
         '<p class="ck-hero-contact">Talk to a person: <a href="https://wa.me/919650397480?text=Hi%2C%20I%20am%20interested%20in%20corporate%20games" target="_blank" rel="noopener" aria-label="WhatsApp (+91) 96503 97480 (opens WhatsApp)">(+91) 96503 97480</a> or <a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a></p>\n'
         '</div>\n'
@@ -44,11 +44,11 @@ def landing():
         '</div></section>')
     price = (
         '<section class="ck-sec" id="pricing" aria-labelledby="ph"><div class="ck-wrap">\n'
-        '<div class="ck-sec-head"><span class="ck-kicker">Price</span><h2 id="ph">You pay per game. Players never pay.</h2>'
-        '<p class="ck-lead">Building and publishing are free. You pay once, before the game starts. No yearly plan.</p>'
+        '<div class="ck-sec-head"><span class="ck-kicker">Price</span><h2 id="ph">You pay per game. Participants never pay.</h2>'
+        '<p class="ck-lead">Nothing is charged for building and publishing. You pay once, before the game starts. No yearly plan.</p>'
         '<span class="cur" role="group" aria-label="Currency" data-cur></span></div>\n'
         # site.js still looks for the size list and the buy button: they stay in the page, out of sight, so the one price card below is the only choice
-        '<div class="buy" hidden><div class="buyrow"><div class="selwrap"><select id="pack" aria-label="Number of players"></select></div>'
+        '<div class="buy" hidden><div class="buyrow"><div class="selwrap"><select id="pack" aria-label="Number of participants"></select></div>'
         '<button class="btn" id="payBtn" type="button"><span class="bt">Create your Corporate Bingo</span></button></div></div>\n'
         '<div class="packs" id="packs" aria-live="polite" hidden></div>\n'
         '<div class="cups">' + CUPS_TABLE + '</div>\n'
@@ -60,12 +60,12 @@ def landing():
         '<h2 id="aih">You choose the prizes. The software keeps it fair.</h2>'
         '<p class="ck-lead">Choose patterns like Line, Four Corners, X, Frame or Blackout. If two cards finish on the same number, a fixed public rule puts them in order and each prize goes to one card. You provide the prizes.</p></div></div></section>')
     faq_items = [
-        ("How do you set up a game?", "Sign in with your e-mail and use the organizer console to build the draft. Building and publishing are free."),
-        ("Do players pay or install anything?", "No. Players never pay and there is no app. They open your link, type their name and get a Bingo card."),
+        ("How do you set up a game?", "Sign in with your e-mail and use the organizer console to build the draft. Nothing is charged for building and publishing."),
+        ("Do participants pay or install anything?", "No. Participants never pay and there is no app. They open your link, type their name and get a Bingo card."),
         ("Who gives the prizes?", "You do, the organizer. Corporate Bingo is software only. Prize money always stays with the organizer; Corporate Bingo handles none of it."),
         ("Who decides the winners?", "The software only. Phones work out winners from public random numbers, and a win counts only when enough phones agree. No one knows the next number: not the organizer, not the host, not even the software. Nobody can choose or change a winner."),
         ("How does the game play?", "You pick the prizes, such as Line, Four Corners, X or Blackout. A number is shown and spoken every few seconds, like G 52. The center square is FREE. The game ends when every prize is won or all 75 numbers are called."),
-        ("What happens to the data?", "Player names are auto-deleted within 24 hours after the game ends. The winners record and the organizer’s details are kept for 365 days. Corporate Bingo is designed to follow US privacy laws, the EU GDPR and India&rsquo;s DPDP."),
+        ("What happens to the data?", "Participant names are auto-deleted within 24 hours after the game ends. The winners record and the organizer’s details are kept for 365 days. Corporate Bingo is designed to follow US privacy laws, the EU GDPR and India&rsquo;s DPDP."),
     ]
     faq = ('<section class="ck-sec" id="faq" aria-labelledby="fh"><div class="ck-wrap"><div class="ck-sec-head"><span class="ck-kicker">Questions</span><h2 id="fh">Good to know</h2></div><div class="faq">'
            + "".join(f"<details><summary>{esc(q)}</summary><p>{esc(a).replace('&amp;rsquo;', '&rsquo;')}</p></details>" for q, a in faq_items) + '</div></div></section>')
@@ -95,23 +95,23 @@ def cta_band(text="Free up to 10 people."):
 # ---------------------------------------------------------------- how it works
 def how():
     steps = [
-        ("Create your game", "Sign in with your e-mail. Pick the time, the number of players and the prizes. Building and publishing are free."),
+        ("Create your game", "Sign in with your e-mail. Pick the time, the number of participants and the prizes. Nothing is charged for building and publishing."),
         ("Share one link", "Send it only to the people you invite: WhatsApp, e-mail, Teams, Slack or your intranet."),
-        ("Players join with a name", "They open the link, type a name and get their own 5 by 5 card. No app to install. Players never pay."),
+        ("Participants join with a name", "They open the link, type a name and get their own 5 by 5 card. No app to install. Participants never pay."),
         ("Numbers are called", "A number is shown and spoken every few seconds, like G 52. The center square is FREE."),
         ("Winners and report", "The software finds every winner. You give the prizes. A report arrives by e-mail after the game."),
     ]
     cards = "".join(f"<li><h3>{esc(a)}</h3><p>{esc(b)}</p></li>" for a, b in steps)
-    body = (slim_hero("How it works", "From setup to winners in five steps.", "One organizer sets it up in a few minutes. Players need only a phone and a link.",
+    body = (slim_hero("How it works", "From setup to winners in five steps.", "One organizer sets it up in a few minutes. Participants need only a phone and a link.",
                       f'<div class="ck-btn-row"><a class="ck-btn main" href="{DEMO}">Free up to 10 people</a></div>')
             + f'<section class="ck-sec"><div class="ck-wrap"><ol class="ck-moments ck-steps5">{cards}</ol></div></section>'
             + '<section class="ck-sec ck-wash-teal" aria-labelledby="fp"><div class="ck-wrap"><div class="ck-sec-head"><span class="ck-kicker">Fair play</span><h2 id="fp">Nobody can pick the winners.</h2></div>'
               '<ul class="ck-plain"><li>The numbers come from a public random source. Nobody can choose or predict them.</li>'
-              '<li>Every card is different. A player sees only their own card.</li>'
+              '<li>Every card is different. A participant sees only their own card.</li>'
               '<li>The software decides every winner. Ties share the prize.</li>'
               '<li>Prizes come from you, the organizer. Corporate Bingo never holds or pays prize money.</li></ul></div></section>'
             + cta_band())
-    return page("How Corporate Bingo works | Corporate Bingo", "Corporate Bingo in five steps: create the game, share one link, players join with a name, numbers are called, the software finds every winner.",
+    return page("How Corporate Bingo works | Corporate Bingo", "Corporate Bingo in five steps: create the game, share one link, participants join with a name, numbers are called, the software finds every winner.",
                 "/how-it-works", body, current="/how-it-works", legacy=False)
 
 
@@ -121,8 +121,8 @@ GUIDE_SECTIONS = [
     ("law", "Check the law", ["Some countries and states restrict games with prizes. Please check the rules of your country or state first.", "In the United States, prize promotions above a certain value may need registration. Check your state.", "In India, prizes above ₹10,000 may carry tax deducted at source. Check with your tax adviser.", "You are responsible for tax on the prizes you give."]),
     ("run", "Running the game", ["Share one link in Slack, Teams, Zoom chat, e-mail or WhatsApp.", "Pick the gap between calls: 6, 9, 12 or 15 seconds.", "Show the big-screen page on a projector or in a shared video call."]),
     ("prizes", "Prizes", ["You provide the prizes and hand them over.", "Corporate Bingo is software only. It never holds or pays prize money.", "Winners confirm their details on their own phone. Tick “Prize given” in your console."]),
-    ("data", "Your players’ data", ["Tell your players what you do with their details.", "Names and numbers are deleted within 24 hours after the game. Your report link works for 19 hours, so open it before then.", "To delete earlier, use your console."]),
-    ("pay", "Payment", ["Build and publish for free. The game does not begin until it is paid for.", "You can pay at any time until the guest data is auto-deleted. A late payment starts the game 2 minutes after it is confirmed.", "To cancel, tap Cancel this game in your console.", "If you cancel a paid game before it starts, your payment stays as credit for your next game for 365 days. Unused credit lapses at the end of day 365.", "Once the start time has passed, a paid game cannot be cancelled.", "Want another game like this one? Tap Create a new game like this one. Your credit is offered first on the Pay step."]),
+    ("data", "Your participants’ data", ["Tell your participants what you do with their details.", "Names and numbers are deleted within 24 hours after the game. Your report link works for 19 hours, so open it before then.", "To delete earlier, use your console."]),
+    ("pay", "Payment", ["Nothing is charged to build and publish. The game does not begin until it is paid for.", "You can pay at any time until the guest data is auto-deleted. A late payment starts the game 2 minutes after it is confirmed.", "To cancel, tap Cancel this game in your console.", "If you cancel a paid game before it starts, your payment stays as credit for your next game for 365 days. Unused credit lapses at the end of day 365.", "Once the start time has passed, a paid game cannot be cancelled.", "Want another game like this one? Tap Create a new game like this one. Your credit is offered first on the Pay step."]),
     ("helpdesk", "Someone to set it up for you", ["A Help Desk person can prepare a game in your account. You allow them first, and you can stop them at any time.", "They can create and change the game. They cannot publish, pay, see your sign-in keys or close your account.", "When it is ready they ask you to publish. You get an e-mail with a summary and publish with one tap.", "After you publish, they become a Host of that game. They do not use one of your 5 Host places.", 'Find a helper, or become one: <a href="/helpdesk">Help Desk</a>.']),
 ]
 
@@ -133,7 +133,7 @@ def guide():
     body = (slim_hero("Guide", "Organizer guide", "Short notes for a safe, simple game.")
             + f'<section class="ck-sec"><div class="ck-wrap legal doc"><div class="toc">{toc}</div>{secs}</div></section>'
             + cta_band())
-    return page("Organizer guide | Corporate Bingo", "Short, plain notes for a safe and simple Corporate Bingo game: who to invite, the law, running the game, prizes, player data and payment.",
+    return page("Organizer guide | Corporate Bingo", "Short, plain notes for a safe and simple Corporate Bingo game: who to invite, the law, running the game, prizes, participant data and payment.",
                 "/guide", body, current="/guide")
 
 
@@ -147,13 +147,13 @@ def organizer_guide_pointer():
 # ---------------------------------------------------------------- brochure (a web page; the one-page PDF is made from tools/brochure-print.html)
 def brochure():
     pts = [
-        ("Ready in minutes", "Pick the time, the number of players and the prizes. Start free. Change anything until the game begins."),
+        ("Ready in minutes", "Pick the time, the number of participants and the prizes. Change anything until the game begins."),
         ("Everyone plays on their phone", "One link. A name. A 5 by 5 card. No app to install."),
         ("Your message in the game", "An opening, moments during the game and a closing: a message, a video, audio or a lucky draw."),
         ("Fair for everyone", "The software, not a person, decides the winners from public random numbers that many phones check."),
         ("Your team can help", "You, up to 5 Hosts and any number of Co-hosts. One payment is enough."),
-        ("Players pay nothing", "You give the prizes. Corporate Bingo is software only and never holds or pays prize money."),
-        ("Player details auto-deleted in 24 hours", "Designed to follow the EU GDPR, US privacy laws and India’s DPDP Act."),
+        ("Participants pay nothing", "You give the prizes. Corporate Bingo is software only and never holds or pays prize money."),
+        ("Participant details auto-deleted in 24 hours", "Designed to follow the EU GDPR, US privacy laws and India’s DPDP Act."),
     ]
     cards = "".join(f'<li class="ck-card"><h3>{esc(a)}</h3><p>{esc(b)}</p></li>' for a, b in pts)
     body = (slim_hero("Brochure", "Corporate Bingo on one page.", "Print it, send it to your team, or keep it for your next event.",

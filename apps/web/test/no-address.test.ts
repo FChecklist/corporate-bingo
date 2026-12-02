@@ -3,12 +3,13 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { ADDRESS_RE, ADDRESS_SAMPLES } from "./address-words";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const SHIPPED = ["apps/web/public", "apps/edge/src", "apps/edge/wrangler.toml", "packages", "tools/legal", "pages/build.mjs", "docs"];
 const SKIP = new Set(["node_modules", ".git", "test", "__pycache__"]);
 const TEXT = /\.(html|js|mjs|ts|json|md|txt|toml|py|svg|css|xml|sql)$/;
-const BANNED = /Ghaziabad|Uttar Pradesh|Indirapuram|Shipra|B-1105|\b201014\b/i;
+const BANNED = ADDRESS_RE; // the words are built from pieces in address-words.ts, so they are not written anywhere in the repository
 
 function* walk(p: string): Generator<string> {
   const s = statSync(p, { throwIfNoEntry: false });
@@ -23,6 +24,14 @@ describe("no address, city or state in anything that ships", () => {
     for (const r of SHIPPED) for (const f of walk(join(ROOT, r))) { files++; const m = readFileSync(f, "utf8").match(BANNED); if (m) hits.push(`${f.slice(ROOT.length + 1)}: ${m[0]}`); }
     expect(files).toBeGreaterThan(50);
     expect(hits).toEqual([]);
+  });
+  test("the checker itself catches every banned word (each sample is caught, India alone is not)", () => {
+    for (const s of ADDRESS_SAMPLES) expect([s, BANNED.test(s)]).toEqual([s, true]);
+    for (const s of ["India", "Registered in India, a sole proprietorship", "Delhi is not named here either way: only India"]) expect([s, BANNED.test(s)]).toEqual([s, false]);
+  });
+  test("the checker itself catches every banned word (each sample is caught, India alone is not)", () => {
+    for (const s of ADDRESS_SAMPLES) expect([s, BANNED.test(s)]).toEqual([s, true]);
+    for (const s of ["India", "Registered in India, a sole proprietorship", "No town, no state: only India"]) expect([s, BANNED.test(s)]).toEqual([s, false]);
   });
   test("the company details carry no address lines and no state name", () => {
     const b = readFileSync(join(ROOT, "packages/billing/src/index.ts"), "utf8");

@@ -1,4 +1,4 @@
-/* Corporate Bingo: "Test our payment". A real payment of ₹ 1 (India) or US$ 1 (any other country) that buys nothing, so anybody can see that paying and the invoice work. Any number of times.
+/* Corporate Bingo: "Test the payment". A real payment of ₹ 1 (India) or US$ 1 (any other country) that buys nothing, so anybody can see that paying and the invoice work. Any number of times.
    Open to everybody: no key, no sign-in. A Game ID may be typed; it is plain text and is never looked up, so nothing about any game is shown here.
    The look and the behaviour are the shared payment kit (paykit.js), the same in all six games. Only the country is asked (it decides the currency); Razorpay asks for the e-mail and the mobile.
    Kept for this tab as it is typed (paykit.js draft): the Game ID, the chosen country and the payment already made; put back after a failed or closed Razorpay window or a reload. */
@@ -40,7 +40,7 @@
   function view() {
     if (S.done) return doneHtml();
     return PK.layout({
-      title: "Test our payment", step: 1, formFirst: true, aside: asideHtml(), col: formHtml(),
+      title: "Test the payment", step: 1, formFirst: true, aside: asideHtml(), col: formHtml(),
       lead: `Pay <b>${esc(cur() ? TB.money(1, cur()) : "₹ 1 or US$ 1")}</b> (₹ 1 in India, US$ 1 in any other country) to see how paying works. Nothing is bought, and you get a receipt.`,
     });
   }

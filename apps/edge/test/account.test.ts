@@ -97,7 +97,7 @@ describe("wording: third parties, fairness, version", () => {
   });
   test("fairness wording does not overclaim anywhere a customer reads it", () => {
     for (const f of ["index.html", "legal.html", "zc.js", "z.js", "terms.html"]) expect([f, (rd(f).match(/number, twice|every claim is checked|Nobody, including you|not even the organizer|cannot be changed|tamper-proof|unhackable/i) ?? [""])[0], /number, twice|every claim is checked|Nobody, including you|not even the organizer|cannot be changed|tamper-proof|unhackable/i.test(rd(f))]).toEqual([f, "", false]);
-    const man = readFileSync(new URL("../src/ai-link.ts", import.meta.url), "utf8"); expect(man).not.toMatch(/not even the organizer/); expect(man).toContain("The organizer and we cannot choose or change them in the software.");
+    const man = readFileSync(new URL("../src/ai-link.ts", import.meta.url), "utf8"); expect(man).not.toMatch(/not even the organizer/); expect(man).toContain("Neither the organizer nor Corporate Bingo can choose or change them in the software.");
     expect(rd("terms.html")).toContain("Winners are worked out by the software from the public list of numbers called");
   });
 });

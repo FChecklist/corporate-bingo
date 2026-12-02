@@ -48,7 +48,7 @@ def css(name):
 # The small mark १३९ at the very top centre of every page (owner order, 25 Nov 2026; reused from the open mark-139 PRs). Exact look: see apps/web/test/mark139.test.ts.
 MARK_CSS = '.mark139{position:absolute;top:0;left:0;right:0;margin:0;padding:1px 0 0;text-align:center;line-height:1;pointer-events:none;user-select:none;z-index:2147483647;font-family:"Noto Sans Devanagari","Mukta","Nirmala UI","Mangal","Kohinoor Devanagari","Devanagari Sangam MN",sans-serif;font-size:6px;font-weight:700;color:#0B2A6B}' + chr(10) + '.mark139 span{display:inline-block;border-bottom:.5px solid #7A1010;padding-bottom:.5px}'
 MARK_STYLE = "<style>" + MARK_CSS + "</style>"
-MARK_DIV = '<div class="mark139" lang="hi" aria-hidden="true"><span>१३९</span></div>'
+MARK_DIV = '<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true"><span>१३९</span></div>'
 
 
 def with_mark(html):
@@ -164,7 +164,7 @@ def trust_block():
                  ("A free Tambola or Bingo demo for 10 people.", "Free up to 10 people.")):
         assert a in t, a
         t = t.replace(a, b)
-    return t
+    return t.replace("Players never pay", "Participants never pay").replace("Player details", "Participant details")  # owner rule: participants, not players
 
 
 def gameday_block(demo="/zc.html?demo=1"):
@@ -173,4 +173,5 @@ def gameday_block(demo="/zc.html?demo=1"):
     for a, b in (("A clock shows player details are erased within 24 hours.", "A clock shows player details are auto-deleted within 24 hours."), ("Player details are erased within 24 hours.", "Player details are auto-deleted within 24 hours."), ("Try a free game with 10 people", "Free up to 10 people"), ("the organiser shares", "the organizer shares")):
         assert a in t, a
         t = t.replace(a, b)
+    t = t.replace("Players never pay", "Participants never pay").replace("A clock shows player details", "A clock shows participant details").replace("Player details", "Participant details")  # owner rule: participants, not players
     return t.replace('href="/zc?demo=1"', f'href="{demo}"')

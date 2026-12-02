@@ -2,7 +2,7 @@
 // The frame (styles, header, footer) of the public Corporate Bingo pages, for the pages the edge code makes itself (the Trust page).
 export const SHELL_CSS = `<link rel="stylesheet" href="/fonts.css?v=1"><link rel="stylesheet" href="/tokens.css?v=1"><link rel="stylesheet" href="/components.css?v=1"><link rel="stylesheet" href="/bingo-site.css?v=1"><style>.mark139{position:absolute;top:0;left:0;right:0;margin:0;padding:1px 0 0;text-align:center;line-height:1;pointer-events:none;user-select:none;z-index:2147483647;font-family:"Noto Sans Devanagari","Mukta","Nirmala UI","Mangal","Kohinoor Devanagari","Devanagari Sangam MN",sans-serif;font-size:6px;font-weight:700;color:#0B2A6B}
 .mark139 span{display:inline-block;border-bottom:.5px solid #7A1010;padding-bottom:.5px}</style>`;
-export const SHELL_MARK = `<div class="mark139" lang="hi" aria-hidden="true"><span>१३९</span></div>`;
+export const SHELL_MARK = `<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true"><span>१३९</span></div>`;
 export const SHELL_HEADER = `<a class="ck-skip" href="#main">Skip to the content</a>
 <header class="ck-top"><div class="ck-top-in">
 <a class="ck-brand" href="/" aria-label="Corporate Bingo, home"><img class="ck-badge" src="/favicon.svg" alt="Corporate Bingo logo" width="44" height="44"><span class="ck-name"><i>Corporate</i><b>Bingo</b></span></a>

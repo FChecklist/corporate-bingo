@@ -147,10 +147,12 @@ describe("claims register: customer-facing text never says what the build does n
     const BAN: [RegExp, string][] = [[/discount applied/i, "implies a past sale"], [/ISO\/IEC 27001/i, "unsupported certification"], [/Most popular/i, "popularity without data"], [/Nobody else sees it/i, "the organizer sees it"], [/We follow India/i, "soft wording only"], [/Built in line with/i, "soft wording only"], [/\b(fully |is |are )?compliant\b/i, "never claim compliance"], [/does not contain names or mobile/i, "winners' details are kept sealed"], [/We do not keep your participants' data/i, "prize details are kept"], [/\bterms, privacy/i, "no terms page yet"]];
     for (const f of FILES) { const t = read(f); for (const [re, why] of BAN) expect([f, why, re.test(t)]).toEqual([f, why, false]); }
   });
-  test("structured data prices equal the real packs", () => {
-    const h = read("apps/web/public/index.html"); const { PACKS } = require("../../../packages/shared/src/pricing") as typeof import("../../../packages/shared/src/pricing");
-    expect(h).toContain(`"priceCurrency":"USD"`); expect(h).toContain(`"lowPrice":"${Math.min(...PACKS.map((p) => p[2]))}"`); expect(h).toContain(`"highPrice":"${Math.max(...PACKS.map((p) => p[2]))}"`); expect(h).toContain(`"offerCount":"${PACKS.length}"`);
-    const site = read("apps/web/public/site.js"); expect(site).toContain("Festive offer: 50% off"); expect(site).toContain("Regular price after the festive offer"); expect(h).toContain("Festive offer: 50% off"); // owner decision: keep the offer, worded as a festive offer
-    expect(`${h}${site}`).not.toMatch(/Most popular|2nd most popular/); // the offer price is what is charged, and equals the structured-data price (lowPrice above)
+  test("structured data prices equal the owner's three cups, in rupees, with no festive offer", () => {
+    // 1.8.0 (G-10, owner order of 2 Dec 2026): Small 2,872 / Medium 4,872 / Large 7,882. The checkout packs (PACKS) are untouched and payment is off, so they are not compared here.
+    const h = read("apps/web/public/index.html"), site = read("apps/web/public/site.js");
+    expect(h).toContain(`"priceCurrency":"INR","lowPrice":"2872","highPrice":"7882","offerCount":"3"`);
+    const visible = h.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/&#8377;/g, "₹");
+    for (const s of ["₹2,872", "₹4,872", "₹7,882", "Most chosen"]) expect(visible).toContain(s);
+    expect(`${h}${site}`).not.toMatch(/Festive offer|Regular price after the festive offer|50% off|Most popular|2nd most popular/i);
   });
 });
