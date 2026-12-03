@@ -37,8 +37,8 @@
   /* ---- Step 1: date, time and zone (pure) ---- */
   const OCC = ["Diwali party", "Dealer meet", "Annual day", "Team party", "Customer event", "Family day", "Weekend Fun", "Christmas Party", "Eid Party", "Holi Party", "Other"];
   const ZONES = [
-    { id: "Asia/Kolkata", label: "India (IST)" }, { id: "Asia/Dubai", label: "Dubai" }, { id: "Asia/Singapore", label: "Singapore" },
-    { id: "Europe/London", label: "London" }, { id: "America/New_York", label: "New York" }, { id: "America/Los_Angeles", label: "Los Angeles" }, { id: "Australia/Sydney", label: "Sydney" },
+    { id: "Asia/Kolkata", label: "India (IST)" }, { id: "Asia/Dubai", label: "Gulf time (UTC+4)" }, { id: "Asia/Singapore", label: "Singapore time (UTC+8)" },
+    { id: "Europe/London", label: "UK time (UTC+0/+1)" }, { id: "America/New_York", label: "US Eastern time (UTC-5/-4)" }, { id: "America/Los_Angeles", label: "US Pacific time (UTC-8/-7)" }, { id: "Australia/Sydney", label: "Australia East time (UTC+10/+11)" },
   ];
   const OTHER_ZONE = "other";
   const validZone = (z) => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return true; } catch { return false; } };

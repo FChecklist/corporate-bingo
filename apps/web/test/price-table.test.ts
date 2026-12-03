@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { PACKS, price } from "../../../packages/shared/src/pricing";
 
@@ -15,7 +15,7 @@ const rows = (html: string, id?: string) => {
   const part = id ? html.slice(html.indexOf(`id="${id}"`)) : html;
   const out: { name: string; n: number; inr: number; usd?: number }[] = [];
   for (const tr of part.split("<tr>").slice(1)) {
-    const cells = [...tr.split("</tr>")[0]!.matchAll(/<td>([\s\S]*?)<\/td>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/&#8377;/g, "₹").trim());
+    const cells = [...tr.split("</tr>")[0]!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, "").replace(/&#8377;/g, "₹").trim());
     const up = cells.find((c) => /^Up to [\d,]+$/.test(c)); const inr = cells.find((c) => /^₹[\d,]+$/.test(c)); const usd = cells.find((c) => /^US\$ \d+$/.test(c));
     if (up && inr) out.push({ name: cells[0]!, n: num(up.slice(6)), inr: num(inr.slice(1)), usd: usd ? num(usd.slice(4)) : undefined });
   }
@@ -88,5 +88,43 @@ describe("one price table: cups, size list, pay screen and server are identical"
     const pay = read("apps/edge/src/pay.ts");
     expect(pay).toMatch(/const list = price\(pack, cur\);/);
     for (const [, inr] of PACKS) expect([inr, holds(pay, inr)]).toEqual([inr, false]);
+  });
+
+  test("cups: outside India each cup shows the table US dollars (34, 51, 67) under a US dollars header; India keeps rupees; both pages", () => {
+    const c = pub("common.js");
+    const mirror = JSON.parse(c.match(/TB\.PACKS = (\[\[[\d,\s[\]]+\]\]);/)![1]!);
+    const body = c.slice(c.indexOf("TB.cups = "), c.indexOf("if (document.querySelector(\"[data-cup]\"))"));
+    for (const file of ["index.html", "pricing.html"]) {
+      const html = pub(file); const t = html.slice(html.indexOf("<table class=\"price\"")).split("</table>")[0]!;
+      const ids = [...t.matchAll(/<td data-cup="(\d+)">/g)].map((m) => Number(m[1]));
+      expect([file, ids]).toEqual([file, [100, 250, 500]]);
+      expect([file, t.includes("data-cup-head")]).toEqual([file, true]);
+      if (file === "pricing.html") expect(html).toMatch(/<script src="\/common\.js"><\/script>/);
+      for (const cur of ["USD", "INR"]) {
+        const tds = ids.map((n) => ({ n, text: "" })); const th = { text: "" };
+        const doc = { querySelectorAll: (q: string) => q === "[data-cup]" ? tds.map((x) => ({ getAttribute: () => String(x.n), set textContent(v: string) { x.text = v; } })) : [{ set textContent(v: string) { th.text = v; } }] };
+        const TB: any = { PACKS: mirror, guessCurrency: () => cur }; new Function("TB", "document", body)(TB, doc); TB.cups();
+        if (cur === "USD") { expect(tds.map((x) => x.text)).toEqual(["US$ 34", "US$ 51", "US$ 67"]); expect(th.text).toBe("Price (US dollars)"); for (const x of tds) expect(x.text).toBe("US$ " + tableRow(x.n)[2]); }
+        else { expect(tds.map((x) => x.text)).toEqual(["₹2,399", "₹3,499", "₹4,699"]); expect(th.text).toBe("Price in India (₹)"); }
+      }
+    }
+  });
+
+  test("no shown page says INR (only the hidden structured data and PDFs may)", () => {
+    const bad: string[] = [];
+    for (const f of readdirSync(join(ROOT, "apps/web/public")).filter((n) => n.endsWith(".html"))) {
+      const shown = pub(f).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "");
+      if (/\bINR\b/.test(shown)) bad.push(f);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  test("the time-zone picker names zones with UTC offsets, not cities", () => {
+    const z = pub("pack/zc-flow.js"); const list = z.slice(z.indexOf("const ZONES = ["), z.indexOf("const OTHER_ZONE"));
+    const labels = [...list.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]!);
+    expect(labels.length).toBe(7);
+    for (const l of labels.slice(1)) expect(l).toMatch(/\(UTC[+-]\d/);
+    expect(labels.join("|")).not.toMatch(/Dubai|Singapore\b(?! time)|London|New York|Los Angeles|Sydney|Delhi/);
+    expect(z.replace(/id: "[A-Za-z_\/]+"/g, "")).not.toMatch(/Dubai|London|New York|Los Angeles|Sydney/);
   });
 });

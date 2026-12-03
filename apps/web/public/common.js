@@ -196,5 +196,13 @@
     document.head.appendChild(s);
   });
 
+  // Cups on the public pages: India sees rupees, everyone else sees the table's US dollars (amounts come from TB.PACKS above).
+  TB.cups = () => {
+    const cur = TB.guessCurrency();
+    document.querySelectorAll("[data-cup]").forEach((td) => { const p = TB.PACKS.find((x) => x[0] === Number(td.getAttribute("data-cup"))); if (p) td.textContent = cur === "INR" ? "₹" + p[1].toLocaleString("en-IN") : "US$ " + p[2]; });
+    document.querySelectorAll("[data-cup-head]").forEach((th) => { th.textContent = cur === "INR" ? "Price in India (₹)" : "Price (US dollars)"; });
+  };
+  if (document.querySelector("[data-cup]")) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", TB.cups); else TB.cups(); }
+
   TB.QR = (el, text) => { /* optional: uses qrcodejs if the page loaded it */ if (window.QRCode && el) { el.innerHTML = ""; new window.QRCode(el, { text, width: 140, height: 140 }); } };
 })();

@@ -16,10 +16,10 @@ from site_shell import CONSOLE_DEMO, MARK_DIV, MARK_STYLE, with_mark, ORIGIN, PU
 
 DEMO = CONSOLE_DEMO  # the free try opens in the console (G-3, B-F2)
 # G-10: the owner's three cups, at the checkout table prices (packages/shared/src/pricing.ts). 100, 250 and 500 people; 250 is Most chosen. Rupees; a buyer outside India is billed in US dollars, shown before paying.
-CUPS_TABLE = ('<table class="price"><thead><tr><th>Size</th><th>Participants</th><th>Price in India (INR)</th></tr></thead><tbody>'
-              '<tr><td>Small</td><td>Up to 100</td><td>&#8377;2,399</td></tr>'
-              '<tr><td>Medium <b>(Most chosen)</b></td><td>Up to 250</td><td>&#8377;3,499</td></tr>'
-              '<tr><td>Large</td><td>Up to 500</td><td>&#8377;4,699</td></tr>'
+CUPS_TABLE = ('<table class="price"><thead><tr><th>Size</th><th>Participants</th><th data-cup-head>Price in India (&#8377;)</th></tr></thead><tbody>'
+              '<tr><td>Small</td><td>Up to 100</td><td data-cup="100">&#8377;2,399</td></tr>'
+              '<tr><td>Medium <b>(Most chosen)</b></td><td>Up to 250</td><td data-cup="250">&#8377;3,499</td></tr>'
+              '<tr><td>Large</td><td>Up to 500</td><td data-cup="500">&#8377;4,699</td></tr>'
               '</tbody></table>')
 TITLE_HOME = "Corporate Bingo | Online games for company events"
 DESC_HOME = "Corporate Bingo: 75-ball Bingo on every phone for US companies. Built for HR and People teams, all-hands, holiday parties and remote teams. Participants never pay, nothing to install. Free up to 10 people."
