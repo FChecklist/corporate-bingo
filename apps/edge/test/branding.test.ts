@@ -64,9 +64,11 @@ describe("mail that is not built by mails.ts gets the same brand when it is sent
     await sendMail(env, env.DB, "a@b.com", "Payment due", "Pay now: https://bingo.test/pay.html?e=X-1", T);
     const m = calls[0]; expect(m.html).toContain('data-brand="header"'); expect(m.html).toContain('data-brand="footer"'); expect(m.html).toContain('href="https://bingo.test/pay.html?e=X-1"');
     expect(hasFooter(m.text)).toBe(true); expect(m.text.split(`Write to ${BRAND.support}`).length).toBe(2);
+    expect(m.text.startsWith("१३९\n\n")).toBe(true); expect(m.html).toContain("१३९"); // the mark leads the text part as well as the html part
     await sendMail(env, env.DB, "a@b.com", "x", `Hello\n\n${footerText(ORIGIN)}`, T); expect(calls[1].text.split(`Write to ${BRAND.support}`).length).toBe(2);
     const ok = await sendReportMail(env, "a@b.com", "Report", "Open it: https://bingo.test/report.html?e=X&k=1", []); expect(ok).toBe(true);
-    const r = calls[2]; expect(r.html).toContain('data-brand="header"'); expect(r.html).toContain('data-brand="footer"'); expect(hasFooter(r.text)).toBe(true);
+    const r = calls[2]; expect(r.html).toContain('data-brand="header"'); expect(r.html).toContain('data-brand="footer"'); expect(hasFooter(r.text)).toBe(true); expect(r.text.startsWith("१३९\n\n")).toBe(true);
+    expect(calls[1].text.split("१३९").length).toBe(2); // sending the same text twice never doubles the mark
   });
   test("the HTML for plain text escapes markup", () => {
     const h = plainToHtml("t", "<script>alert(1)</script>\n\nhttps://x.test/a?b=1&c=2", ORIGIN);
@@ -84,7 +86,7 @@ describe("mail that is not built by mails.ts gets the same brand when it is sent
     await call("GET", "/api/z/BRAND-1/info", undefined, {}, T + 40 * 3_600_000);
     const rows = raw.prepare("SELECT subject, body FROM outbox").all() as { subject: string; body: string }[];
     expect(rows.length).toBeGreaterThanOrEqual(8);
-    for (const r of rows) { expect([r.subject, hasFooter(r.body)]).toEqual([r.subject, true]); expect(r.body + r.subject).not.toMatch(/CORPORATE BINGO|Corporate Bingo Bingo/); }
+    for (const r of rows) { expect([r.subject, hasFooter(r.body)]).toEqual([r.subject, true]); expect([r.subject, r.body.startsWith("१३९\n\n")]).toEqual([r.subject, true]); expect(r.body + r.subject).not.toMatch(/CORPORATE BINGO|Corporate Bingo Bingo/); }
     expect(rows.some((r) => /Someone new used/.test(r.subject))).toBe(true); expect(rows.some((r) => /could not begin/.test(r.subject))).toBe(true); expect(rows.some((r) => /^\[Bingo\] Payment pending for your game/.test(r.subject))).toBe(true);
   });
   test("pay.ts and nothing else talks to the mail service, and both senders add the brand", () => {
@@ -148,11 +150,11 @@ describe("claims register: customer-facing text never says what the build does n
     for (const f of FILES) { const t = read(f); for (const [re, why] of BAN) expect([f, why, re.test(t)]).toEqual([f, why, false]); }
   });
   test("structured data prices equal the owner's three cups, in rupees, with no festive offer", () => {
-    // 1.8.0 (G-10, owner order of 2 Dec 2026): Small 2,872 / Medium 4,872 / Large 7,882. The checkout packs (PACKS) are untouched and payment is off, so they are not compared here.
+    // 1.8.0 (G-10, owner rulings of 2 and 3 Dec 2026): the three cups are the table prices of 100, 250 and 500 people; see apps/web/test/price-table.test.ts for the full comparison with PACKS.
     const h = read("apps/web/public/index.html"), site = read("apps/web/public/site.js");
-    expect(h).toContain(`"priceCurrency":"INR","lowPrice":"2872","highPrice":"7882","offerCount":"3"`);
+    expect(h).toContain(`"priceCurrency":"INR","lowPrice":"2399","highPrice":"4699","offerCount":"3"`);
     const visible = h.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/&#8377;/g, "₹");
-    for (const s of ["₹2,872", "₹4,872", "₹7,882", "Most chosen"]) expect(visible).toContain(s);
+    for (const s of ["₹2,399", "₹3,499", "₹4,699", "Most chosen"]) expect(visible).toContain(s);
     expect(`${h}${site}`).not.toMatch(/Festive offer|Regular price after the festive offer|50% off|Most popular|2nd most popular/i);
   });
 });

@@ -27,10 +27,6 @@ describe("no address, city or state in anything that ships", () => {
   });
   test("the checker itself catches every banned word (each sample is caught, India alone is not)", () => {
     for (const s of ADDRESS_SAMPLES) expect([s, BANNED.test(s)]).toEqual([s, true]);
-    for (const s of ["India", "Registered in India, a sole proprietorship", "Delhi is not named here either way: only India"]) expect([s, BANNED.test(s)]).toEqual([s, false]);
-  });
-  test("the checker itself catches every banned word (each sample is caught, India alone is not)", () => {
-    for (const s of ADDRESS_SAMPLES) expect([s, BANNED.test(s)]).toEqual([s, true]);
     for (const s of ["India", "Registered in India, a sole proprietorship", "No town, no state: only India"]) expect([s, BANNED.test(s)]).toEqual([s, false]);
   });
   test("the company details carry no address lines and no state name", () => {
@@ -43,6 +39,12 @@ describe("no address, city or state in anything that ships", () => {
       const t = readFileSync(join(ROOT, "apps/web/public", f), "utf8");
       expect(t).toContain("sole proprietorship");
     }
-    expect(readFileSync(join(ROOT, "apps/web/public/terms.html"), "utf8")).toContain("The courts in India have exclusive jurisdiction");
+    const terms = readFileSync(join(ROOT, "apps/web/public/terms.html"), "utf8");
+    expect(terms).toContain("The courts in New Delhi, India have exclusive jurisdiction");
+    expect(terms).toContain("with the seat of arbitration in New Delhi, India");
+    // the only place a city is named: the dispute clause of the Terms (owner ruling of 3 Dec 2026); the shared legal source says the same
+    const named = [...walk(join(ROOT, "apps/web/public"))].filter((f) => /\.(html|js|txt|json|webmanifest)$/.test(f) && /New Delhi/.test(readFileSync(f, "utf8"))).map((f) => f.slice(ROOT.length + 1).split(String.fromCharCode(92)).join("/"));
+    expect(named).toEqual(["apps/web/public/terms.html"]);
+    expect(readFileSync(join(ROOT, "tools/legal/terms.frag.html"), "utf8")).toContain("seated in New Delhi, India");
   });
 });

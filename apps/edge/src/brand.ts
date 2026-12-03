@@ -40,7 +40,13 @@ export function footerHtml(origin?: string): string {
 }
 
 /** Owner ruling (2 Dec 2026): the mark is the Devanagari १३९ on every product, web page and e-mail, a static symbol. It is never in a dictionary or translation file and never in Latin digits; translate="no" and class="notranslate" keep any translator or language switch from touching it. Inline styles, because mail apps ignore style sheets. */
-export const MAIL_MARK = '<div class="notranslate" lang="hi" translate="no" aria-hidden="true" data-mark="139" style="margin:0;padding:2px 0 0;text-align:center;line-height:1;font-size:6px;font-weight:700;color:#0B2A6B;font-family:\'Noto Sans Devanagari\',Mangal,Arial,sans-serif;"><span style="border-bottom:.5px solid #7A1010;padding-bottom:.5px;">१३९</span></div>';
+export const MAIL_MARK = '<div class="notranslate" lang="hi" translate="no" aria-hidden="true" data-mark="deva" style="margin:0;padding:2px 0 0;text-align:center;line-height:1;font-size:6px;font-weight:700;color:#0B2A6B;font-family:\'Noto Sans Devanagari\',Mangal,Arial,sans-serif;"><span style="border-bottom:.5px solid #7A1010;padding-bottom:.5px;">१३९</span></div>';
+
+/** The same mark as the first line of the plain-text part of every e-mail (owner order: html and text). Idempotent. */
+export const MAIL_MARK_TEXT = "१३९";
+export const withMarkText = (text: string) => (text.startsWith(MAIL_MARK_TEXT) ? text : `${MAIL_MARK_TEXT}
+
+${text}`);
 
 /** The full HTML page around some rows. */
 export function pageHtml(title: string, rows: string, origin?: string): string {

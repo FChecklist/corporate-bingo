@@ -8,7 +8,7 @@
 import { recordFunnelForOrg } from "./visits";
 import { recordFun } from "./funnel";
 import { accountEmail, refusedMail } from "./emailkey";
-import { plainToHtml, tagSubject, withFooter } from "./brand";
+import { plainToHtml, tagSubject, withFooter, withMarkText } from "./brand";
 import {
   BRANDS, DEFAULT_COMPANY, companyGaps, createOrder, fetchPayment, capturePayment, paymentInfo, financialYear, formatInvoiceNumber, renderInvoiceHtml, renderInvoiceText, splitGst, toMinor,
   verifyPaymentSignature, verifyWebhookSignature, type Company, type CreatedOrder, type InvoiceData, type RazorpayConfig,
@@ -108,7 +108,7 @@ export async function sendMail(env: PayEnv, db: D1, to: string, subject: string,
   subject = tagSubject(subject); // the game tag starts every subject
   if ((await getMode(env)) === "TEST") { if (!opts.owner && !(await mailGate(env, to, subject, now))) return false; subject = "[TEST] " + subject; } // `owner` = a note to the owner of the platform (owner-mail.ts): always allowed
   const html = opts.html ?? plainToHtml(subject, text, env.PUBLIC_ORIGIN); // every mail carries the brand header and footer, whoever built it
-  text = withFooter(text, env.PUBLIC_ORIGIN);
+  text = withMarkText(withFooter(text, env.PUBLIC_ORIGIN)); // the Devanagari mark is the first line of the text part, as it is the first element of the html part
   if (!env.RESEND_API_KEY) { await db.prepare("INSERT INTO outbox(to_addr,subject,body,at_ms,sent) VALUES(?,?,?,?,0)").bind(to, subject, text, now).run(); return true; }
   const ok = await resendSend(env, to, subject, text, html);
   await db.prepare("INSERT INTO outbox(to_addr,subject,body,at_ms,sent) VALUES(?,?,?,?,?)").bind(to, subject, ok ? "" : opts.secret ? "" : text.replace(KEYRE, "cbk_(blanked; use the key shown when you paid, or sign in with an e-mailed code)"), now, ok ? 1 : 0).run();
@@ -122,7 +122,7 @@ export async function sendReportMail(env: PayEnv, to: string, subject: string, t
   { const rw = await rehearsalMailWrap(env.DB, subject, text); subject = rw.subject; text = rw.text; }
   subject = tagSubject(subject);
   if ((await getMode(env)) === "TEST") { if (!(await mailGate(env, to, subject, Date.now()))) return true; subject = "[TEST] " + subject; } // dropped on purpose and logged: counts as handled so the report steps carry on
-  const html = plainToHtml(subject, text, env.PUBLIC_ORIGIN); text = withFooter(text, env.PUBLIC_ORIGIN);
+  const html = plainToHtml(subject, text, env.PUBLIC_ORIGIN); text = withMarkText(withFooter(text, env.PUBLIC_ORIGIN));
   if (!env.RESEND_API_KEY) { sentReports.push({ to, subject, text, attachments }); return true; }
   try {
     const r = await fetch("https://api.resend.com/emails", {

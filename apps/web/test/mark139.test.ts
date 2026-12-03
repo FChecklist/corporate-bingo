@@ -41,6 +41,11 @@ describe("the १३९ mark is on every page", () => {
     });
   }
 
+  // The mark is the FIRST element after <body> on every static page (audit M3: the exact markup was only counted, so a mark moved to the end of the body still passed).
+  test("on every static page the mark is the first thing after <body>", () => {
+    for (const f of files) { const html = read(join(PUB, f)); const m = /<body[^>]*>/.exec(html); expect([f, !!m]).toEqual([f, true]); expect([f, html.slice(m!.index + m![0].length).startsWith(MARK)]).toEqual([f, true]); }
+  });
+
   for (const [f, n] of Object.entries(CODE_PAGES)) {
     test(`${f}: ${n} page(s) built in code carry the mark and its CSS`, () => {
       const src = read(join(ROOT, f));
@@ -98,10 +103,10 @@ describe("the १३९ mark on the pages the edge code builds from the shared f
 });
 
 // 2 Dec 2026 (final ruling): the e-mails. Every HTML e-mail the Worker sends is built by pageHtml() in brand.ts (header, rows, footer), so the mark is at the top of that one wrapper.
-import { MAIL_MARK, pageHtml, plainToHtml } from "../../edge/src/brand";
+import { MAIL_MARK, MAIL_MARK_TEXT, withMarkText, pageHtml, plainToHtml } from "../../edge/src/brand";
 import { aiLinkMail, coHostLinkMail, helpDeskPublishedMail, hostLinkMail, newUseAlertMail, signInMail } from "../../edge/src/mails";
 describe("the १३९ mark at the top of every e-mail", () => {
-  const MAIL_RE = /<body[^>]*>(<div class="notranslate" lang="hi" translate="no" aria-hidden="true" data-mark="139" style="[^"]*"><span style="[^"]*">([^<]*)<\/span><\/div>)/;
+  const MAIL_RE = /<body[^>]*>(<div class="notranslate" lang="hi" translate="no" aria-hidden="true" data-mark="deva" style="[^"]*"><span style="[^"]*">([^<]*)<\/span><\/div>)/;
   const mails: [string, string][] = [
     ["pageHtml", pageHtml("t", "<tr><td>x</td></tr>", "https://x.example")],
     ["plainToHtml", plainToHtml("t", "Hello\n\nThere", "https://x.example")],
@@ -116,10 +121,19 @@ describe("the १३९ mark at the top of every e-mail", () => {
       const m = html.match(MAIL_RE);
       expect([name, !!m]).toEqual([name, true]);
       expect([name, m![2]]).toEqual([name, "१३९"]);
-      expect([name, count(html, 'data-mark="139"')]).toEqual([name, 1]);
+      expect([name, count(html, 'data-mark="deva"')]).toEqual([name, 1]);
       expect([name, html.indexOf(MAIL_MARK) > 0 && html.indexOf(MAIL_MARK) < html.indexOf("<table")]).toEqual([name, true]);
     }
     expect(MAIL_MARK).toContain("text-align:center"); expect(MAIL_MARK).toContain("font-size:6px");
+  });
+  test("the marker attribute in an e-mail has no Latin digits (L1)", () => { expect(MAIL_MARK).not.toMatch(/data-mark="[^"]*[0-9]/); });
+  test("the plain-text part of every e-mail starts with the same Devanagari mark, once (H1)", () => {
+    expect(MAIL_MARK_TEXT).toBe("१३९");
+    for (const t of ["Hello\n\nThere", "१३९\n\nHello", ""]) { const m = withMarkText(t); expect([t, m.startsWith("१३९\n\n"), count(m, "१३९")]).toEqual([t, true, 1]); expect(withMarkText(m)).toBe(m); }
+    expect(/[0-9]/.test(MAIL_MARK_TEXT)).toBe(false);
+    const pay = read(join(ROOT, "apps/edge/src/pay.ts"));
+    expect(pay).toMatch(/async function sendMail[\s\S]*?withMarkText\(withFooter[\s\S]*?async function sendReportMail/);
+    expect(pay).toMatch(/async function sendReportMail[\s\S]*?withMarkText\(withFooter/);
   });
   test("pageHtml() in brand.ts is the only place an e-mail document is opened (so none can miss the mark)", () => {
     const src = read(join(ROOT, "apps/edge/src/brand.ts"));

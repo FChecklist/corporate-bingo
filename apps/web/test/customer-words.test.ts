@@ -23,22 +23,35 @@ const WORKER_FILES = walk(join(ROOT, "apps/edge/src")).filter((f) => f.endsWith(
 const PACKAGE_FILES = walk(join(ROOT, "packages")).filter((f) => /[\\/]src[\\/].*\.ts$/.test(f) && !/\.test\.ts$/.test(f));
 const FILES = [...SCRIPT_FILES, ...WORKER_FILES, ...PACKAGE_FILES];
 
-const SQL = /\b(SELECT|INSERT|UPDATE|DELETE|ALTER|CREATE|DROP|PRAGMA|FROM|WHERE|JOIN)\b/;
+// A literal is SQL only when it reads like a statement or a clause (it starts with a SQL verb or clause word, or holds a statement shape). A sentence that merely has an upper-case FROM or UPDATE in it is read.
+const SQL = /^\s*(SELECT|INSERT|UPDATE|DELETE|ALTER|CREATE|DROP|PRAGMA|WITH|FROM|WHERE|JOIN|LEFT JOIN|ORDER BY|GROUP BY|SET|VALUES|AND|OR|ON)(?=\s)|\b(INSERT (OR \w+ )?INTO|DELETE FROM|UPDATE \w+ SET|CREATE (UNIQUE )?(TABLE|INDEX)|ALTER TABLE|DROP (TABLE|INDEX)|SELECT [\w*,.() ]+ FROM \w+)\b/;
 const KINDS = new Set<number>([ts.SyntaxKind.StringLiteral, ts.SyntaxKind.NoSubstitutionTemplateLiteral, ts.SyntaxKind.TemplateHead, ts.SyntaxKind.TemplateMiddle, ts.SyntaxKind.TemplateTail]);
 
-/** What a person can read in one literal: the text outside tags, plus the text of labels, titles, alt texts and placeholders. */
+// Only real HTML and SVG tags are taken out of a literal. Angle brackets round other words ("<earlier game id>", a placeholder in an instruction to an AI) are text a person reads.
+const ELEMENTS = "a|abbr|article|aside|audio|b|big|blockquote|body|br|button|canvas|center|circle|cite|code|dd|defs|details|dialog|div|dl|dt|em|fieldset|figure|font|footer|form|g|h[1-6]|head|header|hr|html|i|iframe|img|input|kbd|label|legend|li|link|main|mark|meta|nav|noscript|ol|option|output|p|path|picture|pre|progress|q|rect|s|samp|script|section|select|small|source|span|strong|style|sub|summary|sup|svg|symbol|table|tbody|td|template|text|textarea|th|thead|time|title|tr|tt|u|ul|use|var|video|wbr";
+const TAG = new RegExp("<(?:/?(?:" + ELEMENTS + ")(?=[\\s/>])[^>]*|!--[\\s\\S]*?--)>", "gi");
+const TAG_NAME = new RegExp("^<(?:" + ELEMENTS + ")(?=[\\s/>])", "i");
+// Attributes whose value is a technical code, never read by a person.
+const TECH_ATTR = /^(href|src|srcset|sizes|class|id|style|type|name|for|rel|action|method|target|role|d|viewbox|points|transform|xmlns|pattern|autocomplete|inputmode|accept|crossorigin|loading|decoding|lang|dir|fill|stroke|width|height|x|y|cx|cy|r|rx|ry|min|max|step|maxlength|tabindex|data-t|data-k|data-id|data-cur|data-ck-mode)$/i;
+// Attributes that always carry words, even one word. (value is not here: it is a code on a radio button or an option; a value of several words is read by the rule above.)
+const WORD_ATTR = /^(alt|title|aria-label|aria-description|placeholder|content|label|data-tip|data-label|data-title|data-text|data-msg|data-hint)$/i;
+/** What a person can read in one literal: the text outside tags, plus the text of every attribute that carries words (labels, titles, alt, meta content, value, data-tip, data-label ...). */
 const readable = (lit: string) => {
-  const attrs = [...lit.matchAll(/(?:aria-label|title|alt|placeholder)="([^"]*)"/g)].map((m) => m[1]).join(" ");
-  return (lit.replace(/<[^>]*>/g, " ") + " " + attrs).replace(/&#8377;/g, "₹").replace(/\s+/g, " ").trim();
+  const words: string[] = [];
+  for (const tag of lit.match(TAG) ?? []) {
+    if (!TAG_NAME.test(tag)) continue;
+    for (const m of tag.matchAll(/\s([A-Za-z][\w:-]*)="([^"]*)"/g)) { const n = m[1]!, v = m[2]!; if (WORD_ATTR.test(n) || (!TECH_ATTR.test(n) && /\s/.test(v.trim()))) words.push(v); }
+  }
+  return (lit.replace(TAG, " ") + " " + words.join(" ")).replace(/&#8377;/g, "₹").replace(/\s+/g, " ").trim();
 };
 /** Every customer string of one file: [line, text]. Comments are not part of the syntax tree's strings, so they are never read. */
-export const customerStrings = (file: string, source = readFileSync(file, "utf8")): [number, string][] => {
+export const customerStrings = (file: string, source = readFileSync(file, "utf8")): [number, string, string][] => {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith(".ts") ? ts.ScriptKind.TS : ts.ScriptKind.JS);
-  const out: [number, string][] = [];
+  const out: [number, string, string][] = [];
   const visit = (n: ts.Node) => {
     if (KINDS.has(n.kind)) {
       const lit = (n as ts.StringLiteral).text;
-      if (!SQL.test(lit)) out.push([sf.getLineAndCharacterOfPosition(n.getStart()).line + 1, readable(lit)]);
+      if (!SQL.test(lit)) out.push([sf.getLineAndCharacterOfPosition(n.getStart()).line + 1, readable(lit), lit]);
     }
     ts.forEachChild(n, visit);
   };
@@ -59,8 +72,8 @@ const RULES: { id: string; re: RegExp; why: string; strip?: RegExp; names?: bool
 
 const violations = (file: string, source?: string) => {
   const found: string[] = [];
-  for (const [line, text] of customerStrings(file, source)) {
-    const oneToken = !/\s/.test(text) && !/^[A-Z]/.test(text);
+  for (const [line, text, raw] of customerStrings(file, source)) {
+    const oneToken = !/\s/.test(text) && !/^[A-Z]/.test(text) && !/[<=]/.test(raw); // a one-word code, key or class name; a word inside markup (alt="players") is read
     for (const r of RULES) {
       if (oneToken && !r.names) continue;
       const t = r.strip ? text.replace(r.strip, " ") : text;
@@ -106,6 +119,23 @@ describe("customer words on the static pages: no 'players' and no free wording b
       if (/\b[Pp]layers?\b/.test(t)) bad.push(`${f}: players`);
       if (/\b[Ff]ree\b/.test(t)) bad.push(`${f}: free`);
     }
+    expect(bad).toEqual([]);
+  });
+});
+
+// Audit round of 3 Dec 2026: gaps found by planting. Each of these forms slipped through before; each is caught now.
+describe("the checker reads angle-bracket words, meta and data attributes, one-word alt text, and sentences with an upper-case SQL word", () => {
+  const caught = ['"{from: <earlier engagement id>}"', '"{from: <our earlier game id>}"', `'<meta name="description" content="We help your team">'`, `'<input value="Our team" data-tip="we help">'`, `'<span data-label="We help you"></span>'`,
+    `'<img alt="players" src="/a.png">'`, '"Messages FROM us arrive at once"', '"UPDATE: we fixed it"'];
+  test("each planted form is caught", () => { for (const s of caught) expect([s, violations("x.js", `const a = ${s};`).length > 0]).toEqual([s, true]); });
+  test("code is still skipped: a radio value, a class name, a link and real SQL", () => {
+    for (const s of [`'<input type="radio" name="k" value="erasure"> Delete me'`, `'<div class="players" id="we" data-k="us"></div>'`, `'<a href="/players/we">Open</a>'`, '"SELECT * FROM engagement WHERE id = ?"', '"UPDATE engagement SET cap = ?"', '" FROM engagement e WHERE e.id=?"']) expect([s, violations("x.js", `const a = ${s};`)]).toEqual([s, []]);
+  });
+  test("the public release list (served at /api/releases) is read in the same way: titles and every change", () => {
+    const rel = JSON.parse(readFileSync(join(ROOT, "apps/edge/src/releases.json"), "utf8")) as { version: string; title: string; changes: string[] }[];
+    expect(rel.length).toBeGreaterThan(10);
+    const bad: string[] = [];
+    for (const r of rel) for (const t of [r.title, ...r.changes]) for (const rule of RULES) { const x = rule.strip ? t.replace(rule.strip, " ") : t; if (rule.re.test(x) || /\b139\b/.test(t)) bad.push(`${r.version} [${rule.id}] ${t.slice(0, 90)}`); }
     expect(bad).toEqual([]);
   });
 });

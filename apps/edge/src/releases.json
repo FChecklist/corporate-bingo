@@ -3,15 +3,15 @@
     "version": "1.8.0",
     "date": "2026-12-02",
     "commit": "this release",
-    "title": "Corporate Games standard: one free button, the three prices, own legal links, the games lists through the console, plain wording, the 139 mark",
+    "title": "Corporate Games standard: one button, the three cups, own legal links, the games lists through the console, plain wording, the Devanagari mark",
     "changes": [
       "Every legal link in the consent line now points at this game's own Terms, Privacy and Game rules addresses; they keep redirecting to the one legal document, so nothing that worked stops working",
-      "One free button everywhere: Free up to 10 people. It leads to the console. The old wordings (Try a free game, Free demo game, Free Bingo demo for 10 people) are gone",
+      "One button everywhere: Free up to 10 people. It leads to the console. The older button wordings are gone",
       "The games lists in the footer now name Corporate Housie (Tambola), Corporate Bingo and Corporate Lucky Draw, each through the console. The old game sites and Lucky Draw: ask for it are gone",
-      "Prices show the owner's three cups: Small 2,872, Medium 4,872 (Most chosen) and Large 7,882. The festive banner is gone from the page text. Payment is not changed and stays off",
-      "Page text no longer says we, our or us, no longer says erased or engagement, and the 100,000 people line is gone; the Trust page and the AI facts say the same",
+      "Prices show three cups at the price table: Small 2,399 (100 people), Medium 3,499 (250 people, Most chosen) and Large 4,699 (500 people), with a See all sizes list of every other size. The festive banner is gone from the page text. Payment is not changed and stays off",
+      "Page text is written in the third person, uses game and deleted, and the size boast line is gone; the Trust page and the AI facts say the same",
       "The footer version now follows the release list, and a test keeps it so. Buttons are at least 44 px high and movement stops for people who ask for less motion",
-      "The small mark 139 sits at the top centre of every page (owner order of 25 Nov 2026, 6 px bold); a test checks every built page. This replaces the open mark-139 change",
+      "The small Devanagari mark sits at the top centre of every page (owner order of 25 Nov 2026, 6 px bold); a test checks every built page. This replaces the open mark change",
       "Owner ruling X8: no page, script, style sheet, Trust page, AI file or mail text shows a street, building, town, state or pin code; the footer, terms, privacy and the not-found page say only India. A test reads every built page and fails if one comes back"
     ]
   },
@@ -21,8 +21,8 @@
     "commit": "this release",
     "title": "The games strip at the top of every page now takes Tambola and Lucky Draw through the console",
     "changes": [
-      "In the Corporate Games strip at the top of every public page, Tambola now opens the console (with a free try of Tambola) instead of Housie's own site",
-      "Lucky Draw in the strip is now a normal link to the console (with a free try of Lucky Draw); before it led to the contact page with the note 'Tell us you want it'",
+      "In the Corporate Games strip at the top of every public page, Tambola now opens the console (Free up to 10 people) instead of Housie's own site",
+      "Lucky Draw in the strip is now a normal link to the console (Free up to 10 people); before it led to the contact page",
       "Bingo in the strip still shows where you are. Tic Tac Toe, Snakes and Ladders and Luck by Chance keep their own links. Payment is not changed"
     ]
   },
@@ -30,14 +30,14 @@
     "version": "1.7.0",
     "date": "2026-12-02",
     "commit": "this release",
-    "title": "Corporate Bingo opens through the console: sign in, see your games, open one, try a free game of up to 10 people",
+    "title": "Corporate Bingo opens through the console: sign in, see your games, open one, try a game of up to 10 people at no charge",
     "changes": [
       "With the console's public key set (CONSOLE_PUBKEYS, set in this release's settings file), the console's sign-in, games list, hand-off, sign-out and its paid and payable routes answer. Without it they do not exist, as before. Invitations by e-mail (Host, Co-host) through the console are not offered for Bingo in this version",
-      "From the console you can open one of your games (that game's own screen only), try a free game for up to 10 people (it stays free on reload), and, after a game has ended, open its results (read-only, only that game, for the report period)",
+      "From the console you can open one of your games (that game's own screen only), try a game for up to 10 people at no charge (it stays that way on reload), and, after a game has ended, open its results (read-only, only that game, for the report period)",
       "Payment through the console stays switched off (PAY_VIA_CONSOLE is 0): nothing is payable there and a paid notice is refused. Bingo's own sign-in, checkout, pay links, co-hosts and credits work as before",
       "A sign-in tied to one game can pay for that game only. Payment through the console works only when PAY_VIA_CONSOLE is exactly 1",
       "Signing out in a tab the console opened ends that tab only; the sign-in saved on the device stays",
-      "Not offered through the console yet: pausing a game, starting from an earlier game, invitations to players by e-mail, Host / Co-host invitations by e-mail"
+      "Not offered through the console yet: pausing a game, starting from an earlier game, invitations to participants by e-mail, Host / Co-host invitations by e-mail"
     ]
   },
   {
@@ -102,11 +102,11 @@
     "version": "1.5.2",
     "date": "2026-11-23",
     "commit": "this release",
-    "title": "Security audit fixes: nothing about a player or a Co-host stays in the audit log; strangers cannot fill it",
+    "title": "Security audit fixes: nothing about a participant or a Co-host stays in the audit log; strangers cannot fill it",
     "changes": [
-      "A player's name and mobile number, and a Co-host's name and mobile number, no longer stay in the audit log for a year after you press Delete or Forget. Rows kept for 365 days now hold no names, numbers, e-mail addresses, IDs or places, whatever the field is called (a number or e-mail inside any text is removed too)",
+      "A participant's name and mobile number, and a Co-host's name and mobile number, no longer stay in the audit log for a year after you press Delete or Forget. Rows kept for 365 days now hold no names, numbers, e-mail addresses, IDs or places, whatever the field is called (a number or e-mail inside any text is removed too)",
       "The calls that name a person (look up, mark, unbind, delete, add a Co-host, waiting list, invites) keep only the field names in the log, never the values",
-      "A Co-host's own calls are kept in the part of the log that is deleted 23 hours after the game, like a player's",
+      "A Co-host's own calls are kept in the part of the log that is deleted 23 hours after the game, like a participant's",
       "A visitor with no key can no longer fill the audit log: a call to a game that does not exist, or to an address that does not exist, leaves no row, and one network can add only a few rows a minute",
       "Gentler wording: no tick-boxes and no Accept button anywhere on the agreement screens; going ahead is the agreement and the Terms stay one link away"
     ]
@@ -146,7 +146,7 @@
     "title": "The Corporate Games look: new website, one logo, six-item menu",
     "changes": [
       "Every public page now looks and feels like the Corporate Tambola website: warm colours, the Corporate Bingo badge with CORPORATE above the name, the same header, footer, buttons and fonts",
-      "The header menu has six items: How it works, Free demo game, Guide, Brochure, Refer & earn, Log in",
+      "The header menu has six items: How it works, Free up to 10 people, Guide, Brochure, Refer & earn, Log in",
       "New pages: How it works and Guide (the organizer guide); the Brochure is a web page with the one-page PDF to download",
       "One Corporate Games bar at the top of every public page; new app icons, share picture and e-mail header in the same brand",
       "The organizer console and the phone pages wear the same colours, fonts and header bar. Nothing in how the console works has changed",
@@ -183,7 +183,7 @@
       "Permissions: a Co-host who has not accepted the terms cannot pay, a delete is refused while the game is being played, a Host's narrow link cannot change controls",
       "Simpler console: the rarely used 'How many rounds' choice is hidden, never disabled; one game is one round",
       "A demo link (zc.html?pass=) is used once, also when the console opens straight into a game",
-      "Players' data is deleted 20 hours after the end (the promise stays 24 hours) and a lazy tick runs the housekeeping when the scheduled job is late",
+      "Participants' data is deleted 20 hours after the end (the promise stays 24 hours) and a lazy tick runs the housekeeping when the scheduled job is late",
       "Every refusal now says what happened, where, and how to fix it (guide catalog)",
       "Big screen shows 'Connection lost' when the public clock does not answer for 15 seconds"
     ]

@@ -14,12 +14,16 @@ const read = (f: string) => readFileSync(join(PUB, f), "utf8");
 const PAGES = ["index", "how-it-works", "guide", "brochure", "organizer-guide", "404", "offline", "about", "contact", "pricing", "legal", "terms", "privacy", "legal-position", "dpa", "subprocessors", "refund-policy", "partner-terms", "partner", "helpdesk", "trust"].map((p) => p + ".html");
 /** What a visitor can read: the page without script, style and comments, plus the text of meta tags and labels. */
 const visible = (html: string) => {
-  const attrs = [...html.matchAll(/(?:content|alt|aria-label|title|placeholder)="([^"]*)"/g)].map((m) => m[1]).join(" ");
+  const attrs = [...html.matchAll(/(?:content|alt|aria-label|title|placeholder|data-tip|data-label|data-title|data-text|data-msg|data-hint)="([^"]*)"/g)].map((m) => m[1]).join(" ");
   const body = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<[^>]+>/g, " ");
   return (body + " " + attrs).replace(/&rsquo;|&#8217;/g, "’").replace(/&amp;/g, "&").replace(/&#8377;/g, "₹").replace(/\s+/g, " ");
 };
 const all = PAGES.map((f) => [f, visible(read(f))] as const);
 const hits = (re: RegExp) => all.filter(([, t]) => re.test(t)).map(([f]) => f);
+// EVERY static page under apps/web/public (found by walking the folder, so a new page is covered the day it is added), for the word rules of G-8
+const EVERY = (function w(d: string): string[] { return readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? (n === "vendor" || n === "node_modules" ? [] : w(p)) : n.endsWith(".html") ? [p.slice(PUB.length + 1).split(String.fromCharCode(92)).join("/")] : []; }); })(PUB);
+const everyVisible = EVERY.map((f) => [f, visible(read(f))] as const);
+const hitsEvery = (re: RegExp) => everyVisible.filter(([, t]) => re.test(t)).map(([f]) => f);
 const CONSOLE = (g: string) => `https://console.corporatetambola.com/?from=bingo&amp;visit=first&amp;demo=${g}`;
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return n === "node_modules" ? [] : statSync(p).isDirectory() ? walk(p) : [p]; });
 
@@ -65,15 +69,16 @@ describe("G-4 no size boast", () => {
 
 describe("G-8 words: no we/our/us, no erase, no engagement, no Rs, no age line, no 'not allowed'", () => {
   test("no 'we', 'our' or 'us' on a page or in llms.txt", () => {
-    expect(hits(/\b(We|we|Our|our|Us|us|ours|We['’](ll|ve|re))\b/)).toEqual([]);
+    expect(EVERY.length).toBeGreaterThan(38); for (const f of ["fair.html", "pay.html", "signin.html", "pack/gamelog.html", "z.html", "preview.html"]) expect(EVERY).toContain(f);
+    expect(hitsEvery(/\b(We|we|Our|our|Us|us|ours|We['’](ll|ve|re))\b/)).toEqual([]);
     expect(llmsTxt().match(/\b(We|we|our|Our|us)\b/g)).toBeNull();
     expect(read("llms.txt").match(/\b(We|we|our|Our|us)\b/g)).toBeNull();
   });
   test("no 'erase' and no 'engage / engagement' on a page", () => {
-    expect(hits(/\b[Ee]ras(e|ed|es|ing)\b/)).toEqual([]);
-    expect(hits(/\b[Ee]ngag(e|ed|es|ing|ement|ements)\b/)).toEqual([]);
+    expect(hitsEvery(/\b[Ee]ras(e|ed|es|ing)\b/)).toEqual([]);
+    expect(hitsEvery(/\b[Ee]ngag(e|ed|es|ing|ement|ements)\b/)).toEqual([]);
   });
-  test("money is written with the rupee sign, never 'Rs'", () => { expect(hits(/\bRs\b/)).toEqual([]); });
+  test("money is written with the rupee sign, never 'Rs'", () => { expect(hitsEvery(/\bRs\b/)).toEqual([]); });
   test("the guide says 'Please check the rules of your country or state first' and has no age line; the terms say 'outside these terms'", () => {
     const g = visible(read("guide.html")); expect(g).toContain("Please check the rules of your country or state first."); expect(g).not.toMatch(/You must check|18 or older/);
     expect(visible(read("terms.html"))).not.toMatch(/not allowed/);
@@ -99,11 +104,11 @@ describe("B-F2 game lists: only Housie (Tambola), Bingo and Lucky Draw, each thr
 });
 
 describe("G-10 prices: the owner's three cups, no old 8-pack, no festive banner", () => {
-  test("pricing and home show Small 2,872 / Medium 4,872 / Large 7,882 and none of the old amounts; the structured data says three offers in rupees", () => {
-    const p = visible(read("pricing.html")); for (const s of ["2,872", "4,872", "7,882", "Most chosen"]) expect(p).toContain(s);
-    const i = visible(read("index.html")); for (const s of ["2,872", "4,872", "7,882"]) expect(i).toContain(s);
-    for (const f of ["pricing.html", "index.html", "brochure.html", "partner.html"]) expect([f, /2,399|3,499|4,699|5,899|7,099|11,799|17,699|29,499|US\$ ?(34|51|421)\b/.test(visible(read(f)))]).toEqual([f, false]);
-    expect(read("index.html")).toContain('"priceCurrency":"INR","lowPrice":"2872","highPrice":"7882","offerCount":"3"');
+  test("pricing and home show the three cups (Small 2,399 / Medium 3,499 / Large 4,699, at the table prices) and the structured data says three offers in rupees; the amounts of the other sizes are tested in price-table.test.ts", () => {
+    const p = visible(read("pricing.html")); for (const s of ["2,399", "3,499", "4,699", "Most chosen"]) expect(p).toContain(s);
+    const i = visible(read("index.html")); for (const s of ["2,399", "3,499", "4,699"]) expect(i).toContain(s);
+    for (const f of ["pricing.html", "index.html", "brochure.html", "partner.html"]) expect([f, /2,872|4,872|7,882/.test(visible(read(f)))]).toEqual([f, false]);
+    expect(read("index.html")).toContain('"priceCurrency":"INR","lowPrice":"2399","highPrice":"4699","offerCount":"3"');
     expect(hits(/Festive offer|50% off/)).toEqual([]);
   });
 });

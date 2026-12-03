@@ -15,16 +15,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from site_shell import CONSOLE_DEMO, MARK_DIV, MARK_STYLE, with_mark, ORIGIN, PUB, V, footer, gameday_block, head, header, page, read, sprite, trust_block, write, esc, css  # noqa: E402
 
 DEMO = CONSOLE_DEMO  # the free try opens in the console (G-3, B-F2)
-# G-10: the owner's three cups (ops-register BOSS-PROMPT section 12). Rupees; a buyer outside India is billed in US dollars, shown before paying.
+# G-10: the owner's three cups, at the checkout table prices (packages/shared/src/pricing.ts). 100, 250 and 500 people; 250 is Most chosen. Rupees; a buyer outside India is billed in US dollars, shown before paying.
 CUPS_TABLE = ('<table class="price"><thead><tr><th>Size</th><th>Participants</th><th>Price in India (INR)</th></tr></thead><tbody>'
-              '<tr><td>Small</td><td>Up to 100</td><td>&#8377;2,872</td></tr>'
-              '<tr><td>Medium <b>(Most chosen)</b></td><td>Up to 500</td><td>&#8377;4,872</td></tr>'
-              '<tr><td>Large</td><td>Up to 1,000</td><td>&#8377;7,882</td></tr></tbody></table>')
-# G-10: the owner's three cups (ops-register BOSS-PROMPT section 12). Rupees; a buyer outside India is billed in US dollars, shown before paying.
-CUPS_TABLE = ('<table class="price"><thead><tr><th>Size</th><th>Participants</th><th>Price in India (INR)</th></tr></thead><tbody>'
-              '<tr><td>Small</td><td>Up to 100</td><td>&#8377;2,872</td></tr>'
-              '<tr><td>Medium <b>(Most chosen)</b></td><td>Up to 500</td><td>&#8377;4,872</td></tr>'
-              '<tr><td>Large</td><td>Up to 1,000</td><td>&#8377;7,882</td></tr></tbody></table>')
+              '<tr><td>Small</td><td>Up to 100</td><td>&#8377;2,399</td></tr>'
+              '<tr><td>Medium <b>(Most chosen)</b></td><td>Up to 250</td><td>&#8377;3,499</td></tr>'
+              '<tr><td>Large</td><td>Up to 500</td><td>&#8377;4,699</td></tr>'
+              '</tbody></table>')
 TITLE_HOME = "Corporate Bingo | Online games for company events"
 DESC_HOME = "Corporate Bingo: 75-ball Bingo on every phone for US companies. Built for HR and People teams, all-hands, holiday parties and remote teams. Participants never pay, nothing to install. Free up to 10 people."
 
@@ -51,7 +47,7 @@ def landing():
         '<div class="buy" hidden><div class="buyrow"><div class="selwrap"><select id="pack" aria-label="Number of participants"></select></div>'
         '<button class="btn" id="payBtn" type="button"><span class="bt">Create your Corporate Bingo</span></button></div></div>\n'
         '<div class="packs" id="packs" aria-live="polite" hidden></div>\n'
-        '<div class="cups">' + CUPS_TABLE + '</div>\n'
+        '<div class="cups">' + CUPS_TABLE + '<p class="ck-small see-all"><a href="/pricing#all-sizes">See all sizes</a></p></div>\n'
         '<p class="pricenote" id="priceNote"></p>\n'
         '<p class="ck-small">See the <a href="/pricing">full price list</a>. If you cancel a paid game before it starts, your payment stays as credit for 365 days.</p>\n'
         '</div></section>')
@@ -75,7 +71,7 @@ def landing():
         {"@context": "https://schema.org", "@type": "WebSite", "name": "Corporate Bingo", "url": ORIGIN + "/"},
         {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Corporate Bingo", "applicationCategory": "BusinessApplication", "operatingSystem": "Web",
          "description": DESC_HOME, "url": ORIGIN + "/", "publisher": {"@type": "Organization", "name": "IT Services by Rajat Agarwal"},
-         "offers": {"@type": "AggregateOffer", "priceCurrency": "INR", "lowPrice": "2872", "highPrice": "7882", "offerCount": "3"}},
+         "offers": {"@type": "AggregateOffer", "priceCurrency": "INR", "lowPrice": "2399", "highPrice": "4699", "offerCount": "3"}},
         {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a.replace("&rsquo;", "’")}} for q, a in faq_items]},
     ], ensure_ascii=False, separators=(",", ":"))
     scripts = '<script src="/consent.js"></script><script src="/common.js"></script><script src="/google.js"></script><script src="/site.js"></script>'

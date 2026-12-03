@@ -12,14 +12,14 @@ describe("selling pages, US wording", () => {
     const visible = h.slice(h.indexOf("<body")).replace(/<script[\s\S]*?<\/script>/g, "");
     expect(visible).toContain("For HR and People teams");
     expect(visible).toContain("Made for HR and People teams in the USA: all-hands, holiday parties and remote teams.");
-    expect(h).toContain('"priceCurrency":"INR","lowPrice":"2872","highPrice":"7882","offerCount":"3"'); // 1.8.0 (G-10, owner order of 2 Dec 2026): three cups, in rupees
+    expect(h).toContain('"priceCurrency":"INR","lowPrice":"2399","highPrice":"4699","offerCount":"3"'); // 1.8.0 (G-10, owner order of 2 Dec 2026): three cups, in rupees
   });
   test("the price page shows the three cups and says buyers outside India pay in US dollars", () => {
     const p = pub("pricing.html");
-    expect(p).toMatch(/<meta name="description" content="[^"]*Small ₹2,872, Medium ₹4,872, Large ₹7,882[^"]*">/);
+    expect(p).toMatch(/<meta name="description" content="[^"]*Small ₹2,399, Medium ₹3,499, Large ₹4,699[^"]*">/);
     expect(p).toContain("Buyers outside India pay in US dollars");
-    for (const s of ["&#8377;2,872", "&#8377;4,872", "&#8377;7,882", "Most chosen"]) expect(p).toContain(s);
-    expect(p).not.toContain("&#8377;2,399");
+    for (const s of ["&#8377;2,399", "&#8377;3,499", "&#8377;4,699", "Most chosen"]) expect(p).toContain(s);
+    expect(p).not.toMatch(/&#8377;(2,872|4,872|7,882)/);
     expect(p).not.toMatch(/No GST/);
   });
   test("llms.txt says who it is for and how rupees apply", () => { expect(pub("llms.txt")).toContain("Made for companies in the USA"); });

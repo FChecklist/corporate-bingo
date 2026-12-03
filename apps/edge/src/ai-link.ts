@@ -33,7 +33,7 @@ const ORG_ENDPOINTS: Endpoint[] = [
   { m: "GET", path: "z/{id}/summary", what: "Read back everything saved (time, speed, limit, tickets, rewards, breaks, rounds, invitations, head-count, status, consoleUrl). Use it to confirm details with the owner after every change." },
   { m: "PATCH", path: "z/{id}/settings", what: "Change the game before it starts", body: SETTINGS_BODY, note: SETTINGS_NOTE },
   { m: "POST", path: "z/{id}/roster", what: "NOT for you. Names and mobile numbers never pass through the AI: it answers 403. The owner pastes the list in the Participants card of their console. You can set the limit (cap) and refer to people by card number.", body: "(owner, in the console)" },
-  { m: "POST", path: "z/{id}/reuse", what: "Copy the people of an earlier game of the same organizer (while that list still exists)", body: "{from: <earlier engagement id>}" },
+  { m: "POST", path: "z/{id}/reuse", what: "Copy the people of an earlier game of the same organizer (while that list still exists)", body: "{from: <earlier game id>}" },
   { m: "GET", path: "z/{id}/participants?limit=200&offset=0", what: "Who joined: card ids, role flags and invitation data. No names, no numbers." },
   { m: "GET", path: "z/{id}/info", what: "Public settings, start time, draft/unpaid flags" },
   { m: "GET", path: "z/{id}/results", what: "Winners as decided by the software (counts per reward line)" },
