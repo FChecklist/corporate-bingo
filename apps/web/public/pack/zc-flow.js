@@ -37,8 +37,8 @@
   /* ---- Step 1: date, time and zone (pure) ---- */
   const OCC = ["Diwali party", "Dealer meet", "Annual day", "Team party", "Customer event", "Family day", "Weekend Fun", "Christmas Party", "Eid Party", "Holi Party", "Other"];
   const ZONES = [
-    { id: "Asia/Kolkata", label: "India (IST)" }, { id: "Asia/Dubai", label: "Dubai" }, { id: "Asia/Singapore", label: "Singapore" },
-    { id: "Europe/London", label: "London" }, { id: "America/New_York", label: "New York" }, { id: "America/Los_Angeles", label: "Los Angeles" }, { id: "Australia/Sydney", label: "Sydney" },
+    { id: "Asia/Kolkata", label: "India (IST)" }, { id: "Asia/Dubai", label: "Gulf time (UTC+4)" }, { id: "Asia/Singapore", label: "Singapore time (UTC+8)" },
+    { id: "Europe/London", label: "UK time (UTC+0/+1)" }, { id: "America/New_York", label: "US Eastern time (UTC-5/-4)" }, { id: "America/Los_Angeles", label: "US Pacific time (UTC-8/-7)" }, { id: "Australia/Sydney", label: "Australia East time (UTC+10/+11)" },
   ];
   const OTHER_ZONE = "other";
   const validZone = (z) => { try { new Intl.DateTimeFormat("en", { timeZone: z }); return true; } catch { return false; } };
@@ -212,7 +212,7 @@
   const gameLink = (origin, eid) => origin + "/z.html?e=" + eid;
   const payLink = (origin, eid) => origin + "/pay.html?e=" + eid;
   const boardLink = (origin, eid) => origin + "/board.html?e=" + eid;
-  const shareMessage = (name, link, eid) => "You are welcome to join our " + name + " game." + (eid ? " Game ID: " + eid + "." : "") + " Open this game link on your phone: " + link;
+  const shareMessage = (name, link, eid) => "You are welcome to join the " + name + " game." + (eid ? " Game ID: " + eid + "." : "") + " Open this game link on your phone: " + link;
   const PAY_PRINT = "The payment is small, so many organizers pay it themselves and claim it back (recommended). You can also copy the payment link and share it with the person who will pay. The payment link works for 7 days.";
   /* employee ID: the same function as employee-id.js (a test keeps the two identical). An employee ID is always shown in this one cleaned form. */
   function cleanEmployeeId(raw) { return String(raw == null ? "" : raw).normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
@@ -237,7 +237,7 @@
     draft: { label: "Draft", tone: "grey" },
     pending: { label: "Published, payment pending", tone: "amber" },
     paid: { label: "Published and paid", tone: "green" },
-    free: { label: "Published, free game", tone: "green" },
+    free: { label: "Published, Free up to 10 people", tone: "green" },
     overdue: { label: "Payment pending, start time passed", tone: "red" },
     live: { label: "Live now", tone: "red" },
     paused: { label: "Paused", tone: "amber" },
@@ -275,7 +275,7 @@
     const kind = BANNER_KIND[status] || "off";
     if (status === "pending") return { kind, text: BANNER_UNPAID };
     if (status === "paid") return { kind, text: bannerOf({ published: true, paid: true }, startText).text };
-    if (status === "free") return { kind, text: "Congratulations, your game is on! It is a free game. It will begin at " + startText + ". You can postpone or change it up to 5 minutes before the game begins." };
+    if (status === "free") return { kind, text: "Congratulations, your game is on! It will begin at " + startText + ". You can postpone or change it up to 5 minutes before the game begins." };
     return { kind, text: STATUS_WORDS[status] || "" };
   }
 
@@ -566,7 +566,7 @@
     }
     throw new Error("big");
   }
-  const LOGO_WORDS = { small: "That picture is too small. Please use one at least 64 x 64 pixels.", thin: "That picture is too wide or too tall. Please use a square or slightly wide one.", big: "We could not make that picture small enough. Please try another one.", bad: "We could not read that picture. Please use a PNG, JPEG or WebP." };
+  const LOGO_WORDS = { small: "That picture is too small. Please use one at least 64 x 64 pixels.", thin: "That picture is too wide or too tall. Please use a square or slightly wide one.", big: "That picture could not be made small enough. Please try another one.", bad: "That picture could not be read. Please use a PNG, JPEG or WebP." };
   registry[4] = (box) => {
     const tix = prizes.tix, luckyOn = G.lucky && prizes.lucky.on, max = breakMax(tix, luckyOn), b = brandForm.brand;
     const msg = el("p", { class: "zf-msg", role: "status", id: "zf-msg4" });
@@ -858,7 +858,7 @@ el("span", { class: "zf-pillstatus " + S.tone, id: "zf-status", "data-status": s
   }
   /** Payment: a pill (Pending amber, Done green, Free game green), the buttons while it is pending, and the small print. */
   function paymentBlock(st, o, eid) {
-    const pill = st === "free" ? ["Free game", "green"] : st === "pending" || st === "overdue" ? ["Pending", "amber"] : ["Done", "green"];
+    const pill = st === "free" ? ["Free up to 10 people", "green"] : st === "pending" || st === "overdue" ? ["Pending", "amber"] : ["Done", "green"];
     const sec = el("section", { class: "zf-pay", id: "zf-pay" }, el("h3", {}, "Payment ", el("span", { class: "zf-pillstatus " + pill[1], id: "zf-paypill", text: pill[0] })));
     if (st === "pending" || st === "overdue") {
       sec.append(el("a", { class: "zf-go", id: "zf-paynow", href: payLink(o, eid), target: "_blank", rel: "noopener" }, "Pay now"), " ", el("button", { type: "button", class: "zf-add", id: "zf-copypay", onclick: async () => { let u = ""; try { u = (await call("POST", `/api/z/${eid}/paylink`, {})).url || ""; } catch (e) { dash.note = e.message; return draw(); } copy(u || payLink(o, eid), "Payment link"); } }, "Copy payment link"),

@@ -35,7 +35,7 @@
     if (opt.key) headers["x-organizer"] = opt.key; // a key typed on the page and kept in its memory only (the owner pages)
     let res;
     try { res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }); }
-    catch (e) { const err = new Error("We could not reach the service. Please check your internet and try again."); err.status = 0; if (window.CTG) CTG.wrap(err, { what: method + " " + path.split("?")[0] }); throw err; }
+    catch (e) { const err = new Error("The service could not be reached. Please check your internet and try again."); err.status = 0; if (window.CTG) CTG.wrap(err, { what: method + " " + path.split("?")[0] }); throw err; }
     let data = null;
     try { data = await res.json(); } catch {}
     if (!res.ok) { const err = new Error((data && data.error) || "Something went wrong. Please try again."); err.status = res.status; err.code = data && data.code; if (window.CTG) CTG.wrap(err, { what: method + " " + path.split("?")[0] }); throw err; }
@@ -195,6 +195,14 @@
     const s = document.createElement("script"); s.src = "https://checkout.razorpay.com/v1/checkout.js"; s.onload = open; s.onerror = () => reject(new Error("Could not reach the payment service. Check your internet and try again."));
     document.head.appendChild(s);
   });
+
+  // Cups on the public pages: India sees rupees, everyone else sees the table's US dollars (amounts come from TB.PACKS above).
+  TB.cups = () => {
+    const cur = TB.guessCurrency();
+    document.querySelectorAll("[data-cup]").forEach((td) => { const p = TB.PACKS.find((x) => x[0] === Number(td.getAttribute("data-cup"))); if (p) td.textContent = cur === "INR" ? "₹" + p[1].toLocaleString("en-IN") : "US$ " + p[2]; });
+    document.querySelectorAll("[data-cup-head]").forEach((th) => { th.textContent = cur === "INR" ? "Price in India (₹)" : "Price (US dollars)"; });
+  };
+  if (document.querySelector("[data-cup]")) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", TB.cups); else TB.cups(); }
 
   TB.QR = (el, text) => { /* optional: uses qrcodejs if the page loaded it */ if (window.QRCode && el) { el.innerHTML = ""; new window.QRCode(el, { text, width: 140, height: 140 }); } };
 })();

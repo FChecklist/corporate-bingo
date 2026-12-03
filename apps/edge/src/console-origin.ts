@@ -9,6 +9,6 @@ export function goLiveState(env: { PAY_VIA_CONSOLE?: string; CONSOLE_PUBKEYS?: s
   const freeOnly = keys && env?.PAY_VIA_CONSOLE === "0";
   const problems: string[] = [];
   if (flag && !keys) problems.push("PAY_VIA_CONSOLE is on but CONSOLE_PUBKEYS is not set: the console cannot tell this game that a payment was made. Set CONSOLE_PUBKEYS, or switch PAY_VIA_CONSOLE off.");
-  if (!flag && keys && !freeOnly) problems.push("CONSOLE_PUBKEYS is set but PAY_VIA_CONSOLE is neither 1 nor 0. Set PAY_VIA_CONSOLE=0 to open only the free path, or 1 to take payment in the console.");
+  if (!flag && keys && !freeOnly) problems.push("CONSOLE_PUBKEYS is set but PAY_VIA_CONSOLE is neither 1 nor 0. Set PAY_VIA_CONSOLE=0 to open only the path without payment, or 1 to take payment in the console.");
   return { flag, keys, ready: flag && keys, dark: !flag && !keys, freeOnly, problems };
 }

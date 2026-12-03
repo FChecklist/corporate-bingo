@@ -112,7 +112,7 @@ export async function adjustRoute(req: Request, db: D1, now: number, owner: bool
     if (!/^[A-Za-z0-9_-]{2,60}$/.test(q)) return J({ title: "Price of one game", text: ["Enter a game ID."], form: find }, 400);
     const f = await facts(q); if (!f) return J({ error: "No game with that ID." }, 404);
     const { x, c, list, data } = f, cur: Cur = x.row?.currency ?? "INR";
-    const rows: [string, string][] = [["Game ID", q], ["Name", x.name || "(none)"], ["Players", x.pack ? `Up to ${x.pack}` : "-"], ["List price", list ? `${money(list.INR, "INR")} / ${money(list.USD, "USD")}` : "-"], ["Status", x.status]];
+    const rows: [string, string][] = [["Game ID", q], ["Name", x.name || "(none)"], ["Participants", x.pack ? `Up to ${x.pack}` : "-"], ["List price", list ? `${money(list.INR, "INR")} / ${money(list.USD, "USD")}` : "-"], ["Status", x.status]];
     if (x.row) rows.push(["Price set", `${x.row.adjust_minor < 0 ? "Reduce by" : "Add"} ${money(Math.abs(major(x.row.adjust_minor)), x.row.currency)} (${x.row.reason})`], ["Organizer pays", c ? money(major(c.netMinor), x.row.currency) : "-"]);
     const view: any = { title: `Game ${q}`, facts: rows, text: [] as string[], back: find };
     if (x.g.pack !== 0) view.text.push("This game is paid. Its price is locked.");

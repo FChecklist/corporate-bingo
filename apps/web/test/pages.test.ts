@@ -144,9 +144,9 @@ describe("console (organizer page)", () => {
   test("UC-54 draft: the organizer publishes (free) after confirming email and mobile, then sees the payment-due card and the share link", async () => {
     const o = await organizer(); await make(o, "UI-DRAFT");
     const p = await consolePage(o, "UI-DRAFT");
-    await p.waitFor((x) => /Hello\. Let us start/.test(x)); openStep(p, 7);
-    await p.waitFor((x) => /Publish \(free\)/.test(x));
-    expect(p.text()).toMatch(/publishing is free/i);
+    await p.waitFor((x) => /Hello, and welcome/.test(x)); openStep(p, 7);
+    await p.waitFor((x) => /Publish/.test(x));
+    expect(p.text()).toMatch(/Nothing is charged for publishing/);
     p.click("#publishopen"); await new Promise((r) => setTimeout(r, 60)); if (p.$("#pubanyway")) p.click("#pubanyway");
     await p.waitFor((x) => /Confirm and publish/.test(x));
     expect((p.$("#pubEmail") as any).value).toBe("boss@acme.com"); // prefilled, editable
@@ -213,7 +213,7 @@ describe("console (organizer page)", () => {
   const TEN = ["Date and time of the game", "Number of participants", "Set Prizes", "Set Brand Moments", "Make hosts and co-hosts", "Invite and Share links", "Check and publish", "Pay", "Game day", "After the game"];
   test("an Organizer sees all ten steps in order, one open at a time, with a hint on every step and Save and continue", async () => {
     const o = await organizer(); await make(o, "UI-TEN");
-    const p = await consolePage(o, "UI-TEN"); await p.waitFor((x) => /Hello\. Let us start/.test(x));
+    const p = await consolePage(o, "UI-TEN"); await p.waitFor((x) => /Hello, and welcome/.test(x));
     expect(sections(p)).toEqual(TEN);
     expect(p.win.document.querySelectorAll(".zc-secb").length - 1).toBe(1); // one step body is open (the other .zc-secb is the Help box)
     expect(p.$('[data-save="1"]')!.textContent).toBe("Save and continue");
@@ -225,7 +225,7 @@ describe("console (organizer page)", () => {
     const o = await organizer(); await make(o, "UI-HOSTV"); await publish(o, "UI-HOSTV");
     const hk = await hostKey(o, "Anita");
     const p = await consolePage(o, "UI-HOSTV", hk);
-    await p.waitFor((x) => /Last step|Your game/i.test(x));
+    await p.waitFor((x) => /Last step|Your game at a glance/i.test(x));
     await p.waitFor(() => sections(p).length === TEN.length); // "Your game" can show before the ten steps are drawn: wait for them (was a timing flake)
     expect(sections(p)).toEqual(TEN);
     await p.waitFor(() => p.$("#rolepill")!.textContent === "Signed in as Host 1 of 5");
@@ -313,7 +313,7 @@ describe("console (organizer page)", () => {
     const p = await consolePage(o, "UI-PRZ"); await p.waitFor((x) => /Hello/.test(x)); openStep(p, 3);
     const chipsOf = (pp: Page, h: string) => Array.from(pp.win.document.querySelectorAll(`[data-ck="hs.${h}.pt"]`)).map((b: any) => b.textContent);
     expect(chipsOf(p, "line")).toEqual(["Gift card", "Gift hamper", "Smartphone", "Smart watch", "Earbuds or headphones", "Tablet or laptop", "Holiday or weekend stay", "Restaurant gift card", "Movie tickets", "Extra day off", "Something else", "Decide later", "No prize"]);
-    expect(p.text()).toMatch(/Fine\. We will remind you before you publish\./); // the default is "decide later"
+    expect(p.text()).toMatch(/Fine\. You will be reminded before you publish\./); // the default is "decide later"
     p.click('[data-ck="hs.line.pt"][data-v="voucher"]'); expect(p.$("#f-hs-line-pd")).toBeTruthy(); setField(p, "#f-hs-line-pd", "1000");
     p.click('[data-ph="corners"]'); p.click('[data-ck="hs.corners.pt"][data-v="none"]'); expect(p.text()).toMatch(/The card shows "No prize"\. The winner is still announced\./);
     p.click('[data-ck="hs.corners.n"][data-v="2"]');
@@ -359,15 +359,15 @@ describe("console (organizer page)", () => {
   test("How it plays: the Organizer can type their own number of players; it is saved exactly, and nonsense is refused politely", async () => {
     const o = await organizer(); await make(o, "UI-OWN");
     const p = await consolePage(o, "UI-OWN"); await p.waitFor((x) => /Hello/.test(x)); openStep(p, 2);
-    setField(p, "#f-cap", "0"); p.click('[data-save="2"]'); await p.waitFor((x) => /give the number of players/.test(x));
-    setField(p, "#f-cap", "20000"); p.click('[data-save="2"]'); await p.waitFor((x) => /more than 10,000 players/.test(x));
+    setField(p, "#f-cap", "0"); p.click('[data-save="2"]'); await p.waitFor((x) => /give the number of participants/.test(x));
+    setField(p, "#f-cap", "20000"); p.click('[data-save="2"]'); await p.waitFor((x) => /more than 10,000 participants/.test(x));
     setField(p, "#f-cap", "180"); p.click('[data-save="2"]'); await p.waitFor((x) => /Saved\./.test(x));
     expect((await o.json(await o.api("GET", "/api/z/UI-OWN/info", undefined, o.aiKey))).cap).toBe(180);
   });
   test("How it plays: tap choices for tickets, speed, rounds and who can join; the guest-invite option explains its three levels; all of it is saved", async () => {
     const o = await organizer(); await make(o, "UI-PLAY"); const pw = spy();
     const p = await consolePage(o, "UI-PLAY", o.token, {}, { afterLoad: pw.hook }); await p.waitFor((x) => /Hello/.test(x)); openStep(p, 2);
-    expect(p.win.document.querySelectorAll('[data-ck="cap"]').length).toBe(9); expect(p.text()).toMatch(/Up to 100 people/); expect(p.text()).not.toMatch(/Rs [\d,]+(\.\d\d)? (with|including) GST/); /* no price while choosing the size */ expect(p.$("#f-cap")).toBeTruthy(); expect((p.$("#f-cap") as any).type).toBe("number"); expect(p.text()).toMatch(/Or type your own number of players/);
+    expect(p.win.document.querySelectorAll('[data-ck="cap"]').length).toBe(9); expect(p.text()).toMatch(/Up to 100 people/); expect(p.text()).not.toMatch(/Rs [\d,]+(\.\d\d)? (with|including) GST/); /* no price while choosing the size */ expect(p.$("#f-cap")).toBeTruthy(); expect((p.$("#f-cap") as any).type).toBe("number"); expect(p.text()).toMatch(/Or type your own number of participants/);
     p.click('[data-ck="tix"][data-v="2"]'); p.click('[data-ck="spd"][data-v="12"]'); p.click('[data-ck="rnd"][data-v="3"]');
     expect(p.text()).not.toMatch(/How many people can each person invite/); expect(p.$('[data-ck="who"]')).toBeNull(); expect(p.text()).not.toMatch(/Anyone with the link/); /* 20 Nov 2026: every game is for its list, by ID */ expect(p.text()).toMatch(/Cards for each person \(participant\)/); expect(p.text()).toMatch(/Seconds between two numbers/); expect(p.text()).toMatch(/Numbers come by themselves/); expect(p.text()).toMatch(/A new random number appears every 12 seconds\./); expect(p.$('[data-ck="spd"][data-v="6"]')).toBeNull(); expect(p.$('[data-ck="spd"][data-v="15"]')).toBeNull(); expect(p.$('[data-ck="spd"][data-v="9"]')).toBeTruthy(); expect(p.text()).toMatch(/How many rounds \(games in a row\)\?/); expect(p.text()).toMatch(/One round is one full game of up to 75 numbers/); expect(p.text()).toMatch(/Invite people with just an ID/);
     p.click('[data-bool="inv"]'); const t = p.text();
@@ -399,7 +399,7 @@ describe("console (organizer page)", () => {
   });
   test("Invite and share: three boxed blocks (Guest link, Big screen, Your people) with copy, WhatsApp only (no e-mail), the big-screen link, the ways to add people and the privacy line", async () => {
     const o = await organizer(); await make(o, "UI-SHARE"); await publish(o, "UI-SHARE"); const pw = spy();
-    const p = await consolePage(o, "UI-SHARE", o.token, {}, { afterLoad: pw.hook }); await p.waitFor((x) => /Last step|Your game/i.test(x)); openStep(p, 6);
+    const p = await consolePage(o, "UI-SHARE", o.token, {}, { afterLoad: pw.hook }); await p.waitFor((x) => /Last step|Your game at a glance/i.test(x)); openStep(p, 6);
     await p.waitFor((x) => /Guest link/.test(x) && /0 people are on your list/.test(x)); const doc = p.win.document;
     expect(Array.from(doc.querySelectorAll("#sec6 .zc-block > h3")).map((e: any) => e.textContent).slice(0, 3)).toEqual(["Guest link", "Big screen", "Your people"]);
     const guest = "http://localhost/z.html?e=UI-SHARE";
@@ -453,7 +453,7 @@ describe("payment page", () => {
     expect(p.text()).toMatch(/Payment to IT Services by Rajat Agarwal/); expect(p.$('a[href="https://itservices-rajat-agarwal.pages.dev/"]')).toBeTruthy(); // the seller is named here, as a plain link
     p.click("#paygo");
     const t = await p.waitFor((x) => /Payment received/i.test(x));
-    expect(t).toMatch(/will begin on time/); expect(t).toMatch(/Open your engagement/); expect(t).toMatch(/Add to your invoice/); expect(p.$("#invbody")).toBeNull(); // paid and published at once; the tax invoice waits for the two buttons
+    expect(t).toMatch(/will begin on time/); expect(t).toMatch(/Open your game/); expect(t).toMatch(/Add to your invoice/); expect(p.$("#invbody")).toBeNull(); // paid and published at once; the tax invoice waits for the two buttons
     expect((o.world.raw.prepare("SELECT pack FROM engagement WHERE id='UI-PAY2'").get() as any).pack).toBe(100);
     p.click("#invskip"); await p.waitFor((x) => /Your invoice/.test(x));
     expect(p.$("#invbody")).toBeTruthy(); expect((p.$("#invpdf") as any).getAttribute("href")).toMatch(/\/api\/invoice\/inv_[0-9a-f]{32}\.pdf$/); expect(p.$("#invwa")).toBeTruthy(); expect(p.$("#invsend")).toBeTruthy(); // the invoice itself, PDF, WhatsApp and e-mail on the done screen
@@ -512,7 +512,7 @@ describe("phone page", () => {
   test("the join page has the two Terms boxes, and a small Privacy Policy link to the privacy section of the legal page", async () => {
     const o = await organizer(); await make(o, "UI-PRIV"); await publish(o, "UI-PRIV");
     const p = await phone(o, "UI-PRIV"); await p.waitFor((x) => /Join the game/.test(x));
-    expect(p.$("#go")).toBeTruthy(); expect(p.win.document.querySelectorAll('input[type="checkbox"]').length).toBe(0); expect(p.win.document.body.textContent).toContain("Playing is free."); expect(p.win.document.body.textContent).not.toMatch(/18 or older/); expect(p.win.document.querySelectorAll(".spriv").length).toBe(2);
+    expect(p.$("#go")).toBeTruthy(); expect(p.win.document.querySelectorAll('input[type="checkbox"]').length).toBe(0); expect(p.win.document.body.textContent).not.toContain("Playing is free."); expect(p.win.document.body.textContent).not.toMatch(/18 or older/); expect(p.win.document.querySelectorAll(".spriv").length).toBe(2);
     for (const f of ["z.css", "app.css"]) expect(readFileSync(new URL("../public/" + f, import.meta.url), "utf8")).toMatch(/.spriv{[^}]*font-size:12px[^}]*font-weight:400/);
     expect(readFileSync(new URL("../public/terms.html", import.meta.url), "utf8")).toContain('id="privacy"');
   });
@@ -533,7 +533,7 @@ describe("phone page", () => {
     expect(secs(before)).toBeGreaterThan(3000); expect(secs(before)).toBeLessThanOrEqual(3600); // about an hour to go
     o.world.now = roundMs(rt.scheduledRound) + 5_000; rt.syncedAtMono = -Infinity; // the exact time arrives (plus a moment)
     const setup = await p.waitFor((x) => /Your game is setting up/.test(x));
-    expect(setup).toMatch(/We are waiting 2 minutes more for everyone to join/); expect(setup).toMatch(/\d\d:\d\d:\d\d/); expect(setup).not.toMatch(/Starting in\s*\d\d:/);
+    expect(setup).toMatch(/The game waits 2 minutes more for everyone to join/); expect(setup).toMatch(/\d\d:\d\d:\d\d/); expect(setup).not.toMatch(/Starting in\s*\d\d:/);
     expect(rt.view().log.length).toBe(0); // no number yet
     o.world.now = roundMs(rt.scheduledRound) + 125_000; rt.syncedAtMono = -Infinity; // 2 minutes after the time given
     await p.waitFor(() => rt.view().log.length >= 1);
@@ -615,7 +615,7 @@ describe("winners, the end, and break media on the phone", () => {
     await p.waitFor((x) => /Your prizes/.test(x)); // it stays after the overlay is gone
     at(o, p, 1000); // every number is out
     const end = await p.waitFor((x) => /Game complete/.test(x), 30000);
-    expect(end).toMatch(/Thank you for joining our extended family of Corporate Bingo/); expect(end).not.toMatch(/Share with friends and colleagues|Refer|Earn 50/); expect(end).toMatch(/Voucher 5000/); // B21: no selling or sharing buttons on a real game's player screen
+    expect(end).toMatch(/Thank you for joining the extended family of Corporate Bingo/); expect(end).not.toMatch(/Share with friends and colleagues|Refer|Earn 50/); expect(end).toMatch(/Voucher 5000/); // B21: no selling or sharing buttons on a real game's player screen
     expect(doc.getElementById("shr")).toBeNull();
     expect(rt.view().endedByPrizes).toBe(true); expect(rt.view().log.length).toBeLessThan(90); // it ended on the prizes, not on the last number
     await until(() => (o.world.raw.query("SELECT COUNT(*) c FROM winner WHERE src='phones'").get() as any).c >= 3 && (o.world.raw.query("SELECT COUNT(*) c FROM overvote").get() as any).c >= 1); // the phone told our store about its wins and that the game is over
@@ -735,10 +735,10 @@ describe("Refer & Earn page", () => {
     const p = await page(o, "/", "index.html", ["common.js", "site.js"], {});
     p.click("#payBtn"); await new Promise((r) => setTimeout(r, 200));
     const t = (p.$("#sheet") as any).textContent as string; expect(t).toMatch(/Create your game/);
-    expect(t).toContain("Build it and publish it free."); expect(t).not.toMatch(/Pay (only )?before it starts/); expect(t).toMatch(/For the organizer or host/);
-    for (const b of ["Add a message, video or lucky draw between calls", "Pick your prizes: Line, Four Corners, X, Blackout", "A closed-group Bingo for your company", "Every card is unique: no two can ever match", "Each guest gets their own card on their phone", "Players never pay. You provide the prizes", "Guest names are auto-deleted within 24 hours of the game ending", "Designed to follow DPDP Act, GDPR and CCPA"]) expect(t).toContain(b);
+    expect(t).toContain("Build it and publish it, with nothing to pay."); expect(t).not.toMatch(/Pay (only )?before it starts/); expect(t).toMatch(/For the organizer or host/);
+    for (const b of ["Add a message, video or lucky draw between calls", "Pick your prizes: Line, Four Corners, X, Blackout", "A closed-group Bingo for your company", "Every card is unique: no two can ever match", "Each guest gets their own card on their phone", "Participants never pay. You provide the prizes", "Guest names are auto-deleted within 24 hours of the game ending", "Designed to follow DPDP Act, GDPR and CCPA"]) expect(t).toContain(b);
     expect(p.win.document.querySelectorAll(".bgrid li").length).toBe(8); expect(p.win.document.querySelectorAll(".bgrid .bico svg").length).toBe(8); expect(t).not.toMatch(/AI assistant/); /* B03: no AI promise while the console hides the AI link */ for (const li of p.win.document.querySelectorAll(".bgrid li")) expect(li.textContent.trim().split(/s+/).length).toBeLessThanOrEqual(13); // one short line each
-    expect(t).toContain("Free to build and publish. No password."); expect(t).toContain("Your console opens at once. We use your email for your invoice and to sign you in later.");
+    expect(t).toContain("Nothing to pay to build or publish. No password."); expect(t).toContain("Your console opens at once. Your e-mail is used for your invoice and to sign you in later.");
     expect(t).not.toMatch(/work email/i); expect(t.split(/s+/).length).toBeLessThan(150);
     const f = p.$("#fMail") as any; expect(p.win.document.querySelector('label[for="fMail"]').textContent).toBe("Your e-mail");
     expect(f.getAttribute("type")).toBe("email"); expect(f.getAttribute("inputmode")).toBe("email"); expect(f.getAttribute("autocomplete")).toBe("email"); expect(f.getAttribute("placeholder")).toBe("your e-mail");
@@ -970,7 +970,7 @@ describe("the console for an AI that works in the browser", () => {
   test("a hand-over link from the AI opens the exact card and outlines the one button; nothing is pressed for the organizer", async () => {
     const o = await organizer(); await make(o, "UI-ACT1");
     const pub = await consolePage(o, "UI-ACT1"); // the normal page first, for comparison
-    await pub.waitFor((x) => /Hello/.test(x)); openStep(pub, 7); await pub.waitFor((x) => /Publish your game, free/.test(x)); expect(pub.text()).not.toMatch(/brought you here/);
+    await pub.waitFor((x) => /Hello/.test(x)); openStep(pub, 7); await pub.waitFor((x) => /Publish your game/.test(x)); expect(pub.text()).not.toMatch(/brought you here/);
     const a = await page(o, `/zc?e=UI-ACT1&do=publish`, "zc.html", ZC_SCRIPTS, { "cbz-org": o.token, "cbz-email": "boss@acme.com" });
     await a.waitFor((x) => /Your AI assistant brought you here/.test(x));
     expect(a.text()).toMatch(/Confirm and publish/); expect(a.$("#pubEmail")).toBeTruthy(); // the card is already open
@@ -1061,15 +1061,15 @@ const REFUND = { paidInr: 2399, feeInr: 55.67, refundInr: 2303.15, feeNote: "The
 describe("console round 2 (cancel, confirming, team, e-mail rule, AI switch)", () => {
   test("no dropdown anywhere: no <select> on any step for the Organizer or a Host", async () => {
     const o = await organizer(); await make(o, "UI-NOSEL"); await publish(o, "UI-NOSEL");
-    const org = await consolePage(o, "UI-NOSEL"); await org.waitFor((x) => /Last step|Your game|Hello/i.test(x));
+    const org = await consolePage(o, "UI-NOSEL"); await org.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x));
     for (let n = 1; n <= 10; n++) { openStep(org, n); expect([n, org.win.document.querySelectorAll("select").length]).toEqual([n, 0]); }
-    const host = await consolePage(o, "UI-NOSEL", await hostKey(o)); await host.waitFor((x) => /Last step|Your game/i.test(x));
+    const host = await consolePage(o, "UI-NOSEL", await hostKey(o)); await host.waitFor((x) => /Last step|Your game at a glance/i.test(x));
     for (let n = 1; n <= 10; n++) { openStep(host, n); expect([n, host.win.document.querySelectorAll("select").length]).toEqual([n, 0]); }
   });
 
   test("Cancel game (real Worker): three confirmations, each more serious; nothing is sent until the third; the server gets confirmations: 3; then a calm cancelled state read back from the server", async () => {
     const o = await organizer(); await make(o, "UI-CAN", { name: "Diwali Night" }); await publish(o, "UI-CAN");
-    const p = await consolePage(o, "UI-CAN"); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x)); openStep(p, 7);
+    const p = await consolePage(o, "UI-CAN"); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 7);
     expect(p.$("#cancelblock")).toBeTruthy(); expect(p.$("#cancel3")).toBeNull();
     p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x) && /Do you want to cancel Diwali Night\?/.test(x));
     const panel = p.$("#cancelpanel") as any; expect(panel.getAttribute("role")).toBe("alertdialog"); expect(panel.className).toMatch(/zc-cwarn/); expect(p.$("#cancelprog")!.textContent).toBe("Step 1 of 3"); expect(p.text()).toMatch(/You are cancelling the game\. You need to confirm 3 times before the game is cancelled\./);
@@ -1115,19 +1115,19 @@ describe("console round 2 (cancel, confirming, team, e-mail rule, AI switch)", (
     const posts: any[] = [];
     const p = await page(o, "/zc?e=UI-CANNO", "zc.html", ZC_SCRIPTS, { "cbz-org": o.token }, { afterLoad: patch({
       "/api/z/UI-CANNO/cancel-preview": () => ({ canCancel: true, paid: false, credit: null }), "/api/z/UI-CANNO/cancel": (_m, b) => { posts.push(b); return { ok: true }; } }) });
-    await p.waitFor((x) => /Last step|Your game|Hello/i.test(x)); openStep(p, 7);
+    await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 7);
     p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x)); p.click("#cancelback"); await p.waitFor(() => !!p.$("#cancelopen")); expect(posts.length).toBe(0); // No at the first screen
     p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x)); p.click("#cancel1"); await p.waitFor((x) => /2nd confirmation/.test(x)); tickAgree(p); p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x)); p.click("#cancelback"); // No at the last screen
     await p.waitFor(() => !!p.$("#cancelopen")); expect(posts.length).toBe(0);
     const q = await page(o, "/zc?e=UI-CANNO", "zc.html", ZC_SCRIPTS, { "cbz-org": o.token }, { afterLoad: patch({
       "/api/z/UI-CANNO/cancel-preview": () => ({ canCancel: false, reason: "The start time has passed. Use End the game.", paid: true, credit: null }), "/api/z/UI-CANNO/cancel": (_m, b) => { posts.push(b); return { ok: true }; } }) });
-    await q.waitFor((x) => /Last step|Your game|Hello/i.test(x)); openStep(q, 7); q.click("#cancelopen");
+    await q.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(q, 7); q.click("#cancelopen");
     await q.waitFor((x) => /The start time has passed\. Use End the game\./.test(x)); expect(q.$("#cancel1")).toBeNull(); expect(q.$("#cancel3")).toBeNull(); expect(posts.length).toBe(0);
   });
 
   test("Cancel game is for the Organizer and a Host; a Co-host never sees it", async () => {
     const o = await organizer(); await make(o, "UI-CANR"); await publish(o, "UI-CANR");
-    const h = await consolePage(o, "UI-CANR", await hostKey(o)); await h.waitFor((x) => /Last step|Your game/i.test(x)); openStep(h, 7); expect(h.$("#cancelopen")).toBeTruthy();
+    const h = await consolePage(o, "UI-CANR", await hostKey(o)); await h.waitFor((x) => /Last step|Your game at a glance/i.test(x)); openStep(h, 7); expect(h.$("#cancelopen")).toBeTruthy();
     const c = await consolePage(o, "UI-CANR", await cohostKey(o, "UI-CANR")); await c.waitFor((x) => /Hi\. Here is the game/.test(x));
     for (let n = 1; n <= 3; n++) openStep(c, n);
     expect(c.$("#cancelopen")).toBeNull(); expect(c.text()).not.toMatch(/Cancel this game/);
@@ -1171,10 +1171,10 @@ describe("console round 2 (cancel, confirming, team, e-mail rule, AI switch)", (
   test("the plain e-mail sentence is on Your team and on Your guest list", async () => {
     const o = await organizer(); await make(o, "UI-RULE"); await publish(o, "UI-RULE");
     const SENT = "Guests and Co-hosts need only a name and a mobile number. No e-mail is needed. Only the Organizer and Hosts have an e-mail.";
-    const p = await consolePage(o, "UI-RULE"); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x));
+    const p = await consolePage(o, "UI-RULE"); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x));
     openStep(p, 5); expect(p.$("#emailrule")!.textContent).toBe(SENT);
     openStep(p, 6); expect(p.$("#emailrule2")!.textContent).toBe(SENT);
-    const h = await consolePage(o, "UI-RULE", await hostKey(o)); await h.waitFor((x) => /Last step|Your game/i.test(x)); openStep(h, 5); expect(h.$("#emailrule")!.textContent).toBe(SENT); openStep(h, 6); expect(h.$("#emailrule2")!.textContent).toBe(SENT);
+    const h = await consolePage(o, "UI-RULE", await hostKey(o)); await h.waitFor((x) => /Last step|Your game at a glance/i.test(x)); openStep(h, 5); expect(h.$("#emailrule")!.textContent).toBe(SENT); openStep(h, 6); expect(h.$("#emailrule2")!.textContent).toBe(SENT);
   });
 
 });
@@ -1185,7 +1185,7 @@ const listOf = async (o: O, id: string, key = o.token) => o.json(await o.api("GE
 const waitOf = async (o: O, id: string, key = o.token) => (await o.json(await o.api("GET", `/api/z/${id}/waiting`, undefined, key))).waiting as any[];
 const fakeWin = () => { const w: any = { location: { href: "" }, opener: 1, closed: false, close() { w.closed = true; } }; return w; };
 describe("console phase 2: wording fixes, Your people, waiting room, remove, play now (real Worker)", () => {
-  const ready = async (o: O, id: string, w = spy(), key = o.token) => { const p = await consolePage(o, id, key, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Hello|Last step|Your game|Hi\./i.test(x)); return p; };
+  const ready = async (o: O, id: string, w = spy(), key = o.token) => { const p = await consolePage(o, id, key, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Hello|Last step|Your game at a glance|Hi\./i.test(x)); return p; };
   const myPeople = async (p: Page) => { openStep(p, 6); await p.waitFor((x) => /Your people/.test(x) && /people are on your list|person is on your list/.test(x)); };
 
   test("wording: no 'engagement' anywhere in the ten steps, singular and plural right, friendly dates, 365-day line says who is kept, step 9 line does not repeat its title", async () => {
@@ -1359,7 +1359,7 @@ describe("console phase 2: wording fixes, Your people, waiting room, remove, pla
     setField(p, "#hostlabel", "Meena"); setField(p, "#hostphone", "98765 43210"); p.click("#hostadd"); await p.waitFor((x) => /Send their link on WhatsApp/.test(x));
     expect(w.st.calls.find((c: any) => c[1] === "/api/org/host")[2]).toEqual({ label: "Meena", e: "UI-HWA", mobile: "98765 43210" });
     const a = p.$("a[data-hostwa]") as any; expect(a.getAttribute("href").startsWith("https://wa.me/919876543210?text=")).toBe(true); expect(decodeURIComponent(a.getAttribute("href"))).toMatch(/#host=cbh_[0-9a-f]{48}/);
-    setField(p, "#hostlabel", "Anita"); setField(p, "#hostemail", "anita@acme.com"); p.click("#hostadd"); await p.waitFor((x) => /Your Hosts: 2 of 5/.test(x) && /We sent their link to their e-mail/.test(x)); expect(p.win.document.querySelectorAll("a[data-hostwa]").length).toBe(1); // the e-mailed Host has no WhatsApp button
+    setField(p, "#hostlabel", "Anita"); setField(p, "#hostemail", "anita@acme.com"); p.click("#hostadd"); await p.waitFor((x) => /Your Hosts: 2 of 5/.test(x) && /Their link was sent to their e-mail/.test(x)); expect(p.win.document.querySelectorAll("a[data-hostwa]").length).toBe(1); // the e-mailed Host has no WhatsApp button
   });
 
 
@@ -1368,7 +1368,7 @@ describe("console: About this step write-ups (spec 4, A)", () => {
   const FIRST = ["This is the basics.", "Pick the biggest crowd you expect.", "Tick the prizes you will give", "Show your message, video or audio in the game.", "A Host runs the game with you.", "Add your people here, one by one", "Look through your game and change what you need.", "Pay once, before the start time. You see the price here.", "Run the game from here.", "A few minutes after the game, a report link is e-mailed to the Organizer."];
   test("each of the ten steps shows its box under the talking line: a title, at most 5 short lines, the agreed first line, and no drop-down", async () => {
     const o = await organizer(); await make(o, "UI-ABT"); await publish(o, "UI-ABT");
-    const p = await consolePage(o, "UI-ABT", o.token, {}, { afterLoad: spy().hook }); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x));
+    const p = await consolePage(o, "UI-ABT", o.token, {}, { afterLoad: spy().hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x));
     for (let n = 1; n <= 10; n++) {
       openStep(p, n); const box = p.$(`#sec${n} .zc-about`) as any; expect([n, !!box]).toEqual([n, true]);
       expect(box.querySelector("b").textContent).toBe("About this step"); const lines = Array.from(box.querySelectorAll("span")).map((e: any) => e.textContent as string);
@@ -1377,14 +1377,14 @@ describe("console: About this step write-ups (spec 4, A)", () => {
       expect(!!(box.compareDocumentPosition(p.$(`#sec${n} .zc-say`)) & 2)).toBe(true); // the box comes after the talking line
     }
     openStep(p, 8); expect(p.$("#sec8 .zc-about")!.textContent).toMatch(/2 minutes after your payment is confirmed/); openStep(p, 7); expect(p.$("#sec7 .zc-about")!.textContent).not.toMatch(/2 minutes|Pay once/); openStep(p, 10); expect(p.$("#sec10 .zc-about")!.textContent).toMatch(/365 days/);
-    const h = await consolePage(o, "UI-ABT", await hostKey(o), {}, { afterLoad: spy().hook }); await h.waitFor((x) => /Last step|Your game/i.test(x)); openStep(h, 5); expect(h.$("#sec5 .zc-about")).toBeTruthy();
+    const h = await consolePage(o, "UI-ABT", await hostKey(o), {}, { afterLoad: spy().hook }); await h.waitFor((x) => /Last step|Your game at a glance/i.test(x)); openStep(h, 5); expect(h.$("#sec5 .zc-about")).toBeTruthy();
   });
   test("the Co-host's three steps have their one-line boxes; the Organizer's account says it is for the Organizer only", async () => {
     const o = await organizer(); await make(o, "UI-ABC"); await publish(o, "UI-ABC");
     const c = await consolePage(o, "UI-ABC", await cohostKey(o, "UI-ABC"), {}, { afterLoad: spy().hook }); await c.waitFor((x) => /Hi\. Here is the game/.test(x));
     const want = ["You can see the game and what you may do.", "Add your people. Each gets their own WhatsApp link. You can bring up to your limit.", "One payment is enough. If someone has paid, you will see Paid."];
     for (let n = 1; n <= 3; n++) { openStep(c, n); expect(c.$(`#sec${n} .zc-about span`)!.textContent).toBe(want[n - 1]); expect(c.$(`#sec${n} .zc-about b`)!.textContent).toBe("About this step"); }
-    const p = await consolePage(o, "UI-ABC"); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x));
+    const p = await consolePage(o, "UI-ABC"); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x));
     expect(p.$("#acct .zc-hint")!.textContent).toBe("These are for the Organizer only: your AI link, sign-in keys and records. Closing your account deletes your games.");
   });
   test("zc.css: the box is 12px grey-brown text, and nothing in zc.css sets text below 11px", () => {
@@ -1406,7 +1406,7 @@ const pictureTools = (png: string, jpg: string) => (win: any) => {
 const aFile = (p: Page, name: string, type: string, bytes = 8) => new (p.win as any).File([new Uint8Array(bytes)], name, { type }); // a real file object: the page reads it as a data: URL (the page's security policy blocks blob: pictures)
 const chooseFile = (p: Page, sel: string, file: any) => { const inp = p.$(sel) as any; Object.defineProperty(inp, "files", { value: [file], configurable: true }); inp.dispatchEvent(new p.win.Event("change", { bubbles: true })); };
 describe("console phase 3: brand on the card, See what guests see, payment link (real Worker)", () => {
-  const open4 = async (o: O, id: string, w = spy(), key = o.token) => { const p = await consolePage(o, id, key, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Hello|Last step|Your game/i.test(x)); openStep(p, 4); await p.waitFor((x) => /Your brand on the card/.test(x)); return p; };
+  const open4 = async (o: O, id: string, w = spy(), key = o.token) => { const p = await consolePage(o, id, key, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Hello|Last step|Your game at a glance/i.test(x)); openStep(p, 4); await p.waitFor((x) => /Your brand on the card/.test(x)); return p; };
   const infoOf = async (o: O, id: string) => o.json(await o.api("GET", `/api/z/${id}/info`, undefined, o.token));
 
   test("Brand: company name, eight colour chips and a logo shrunk in the browser to under 30 KB; saved with the step; the logo shows and can be removed", async () => {
@@ -1430,7 +1430,7 @@ describe("console phase 3: brand on the card, See what guests see, payment link 
     const p = await open4(o, "UI-BRAND2", w);
     setField(p, "#f-brand-name", "Acme"); p.click('[data-save="4"]'); await p.waitFor((x) => /Pick an accent colour/.test(x)); expect(w.st.patches.length).toBe(0);
     setField(p, "#f-brand-name", ""); p.click('[data-ck="brand.color"][data-v="#AD1457"]'); p.click('[data-save="4"]'); await p.waitFor((x) => /Add your company name/.test(x)); expect(w.st.patches.length).toBe(0);
-    chooseFile(p, "#brandlogo", aFile(p, "logo.png", "image/png")); await p.waitFor((x) => /could not use that picture/.test(x)); expect(p.$(".zc-logo")).toBeNull();
+    chooseFile(p, "#brandlogo", aFile(p, "logo.png", "image/png")); await p.waitFor((x) => /That picture could not be used/.test(x)); expect(p.$(".zc-logo")).toBeNull();
     chooseFile(p, "#brandlogo", aFile(p, "x.gif", "image/gif")); await p.waitFor((x) => /PNG, JPEG or WebP picture/.test(x));
     chooseFile(p, "#brandlogo", aFile(p, "huge.png", "image/png", 5 * 1024 * 1024 + 1)); await p.waitFor((x) => /bigger than 5 MB/.test(x));
     (p.win as any).__w = 40; (p.win as any).__h = 40; chooseFile(p, "#brandlogo", aFile(p, "tiny.png", "image/png")); await p.waitFor((x) => /too small.*64 x 64/.test(x));
@@ -1448,11 +1448,11 @@ describe("console phase 3: brand on the card, See what guests see, payment link 
 
   test("there is no payment link to copy: Organizer, Host and Co-host see Pay that goes to the console, naming the game; no 'anyone with this link can pay' and no call to the old paylink route (owner rule 20 Nov 2026)", async () => {
     const o = await organizer(); await make(o, "UI-PAYL"); await publish(o, "UI-PAYL"); const w = spy();
-    const p = await consolePage(o, "UI-PAYL", o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x)); openStep(p, 8);
+    const p = await consolePage(o, "UI-PAYL", o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 8);
     expect(p.$("#copypaylink")).toBeNull(); expect(p.text()).not.toMatch(/Copy payment link|Anyone with this link can pay/);
     expect((p.$('#sec8 a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-PAYL");
     expect(Object.keys(w.st.last).filter((k) => /paylink/.test(k))).toEqual([]);
-    const h = await consolePage(o, "UI-PAYL", await hostKey(o)); await h.waitFor((x) => /Last step|Your game/i.test(x)); openStep(h, 8); expect(h.$("#copypaylink")).toBeNull(); expect(h.$('a[data-pay="console"]')).toBeTruthy();
+    const h = await consolePage(o, "UI-PAYL", await hostKey(o)); await h.waitFor((x) => /Last step|Your game at a glance/i.test(x)); openStep(h, 8); expect(h.$("#copypaylink")).toBeNull(); expect(h.$('a[data-pay="console"]')).toBeTruthy();
     const c = await consolePage(o, "UI-PAYL", await cohostKey(o, "UI-PAYL")); await c.waitFor((x) => /Hi\. Here is the game/.test(x)); openStep(c, 3); expect(c.$("#copypaylink")).toBeNull(); expect(c.text()).not.toMatch(/Copy payment link/);
     expect(readFileSync(join(import.meta.dir, "../public/zc.js"), "utf8")).not.toMatch(/\/pay\.html|\/paylink|copypaylink/); // the console page has no way to reach the old payment screens
   });
@@ -1554,7 +1554,7 @@ describe("console: ten steps, Pay is its own step, and the price is shown only t
   });
   test("step 2 reads clearly: four small sub-headings", async () => {
     const o = await organizer(); await make(o, "UI-SUB"); const p = await consolePage(o, "UI-SUB"); await p.waitFor((x) => /Hello/.test(x)); openStep(p, 2);
-    expect(Array.from(p.win.document.querySelectorAll("#sec2 .zc-sub")).map((e: any) => e.textContent)).toEqual(["How many players", "How the game runs", "Who is this game for?", "Family and friends", "Where do your people play?"]); // B14 added the last one
+    expect(Array.from(p.win.document.querySelectorAll("#sec2 .zc-sub")).map((e: any) => e.textContent)).toEqual(["How many participants", "How the game runs", "Who is this game for?", "Family and friends", "Where do your people play?"]); // B14 added the last one
   });
 });
 
@@ -1613,7 +1613,7 @@ describe("console: prize houses from the one table (ZG.PRIZE_HOUSES)", () => {
 
 describe("console: no refunds (credit), games that wait or did not start, 'Create a new game like this one', rescheduling", () => {
   const CREDIT = { amountInr: 2399, expiresMs: Date.parse("2027-06-14T12:00:00+05:30") };
-  const openPay = async (o: O, id: string, w: ReturnType<typeof spy>) => { const p = await consolePage(o, id, o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game|Hello|Price for your game/i.test(x)); openStep(p, 8); return p; };
+  const openPay = async (o: O, id: string, w: ReturnType<typeof spy>) => { const p = await consolePage(o, id, o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello|Price for your game/i.test(x)); openStep(p, 8); return p; };
 
   test("Cancel a PAID game: 1st confirmation says there is no refund and offers 'Change the date instead'; 2nd shows the credit and its date with the checkbox gate; nothing is sent until the end; after cancelling the credit and its expiry are shown", async () => {
     const o = await organizer(); await make(o, "UI-CRD", { name: "Diwali Night" }); await publish(o, "UI-CRD");
@@ -1623,7 +1623,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
       "POST /api/z/UI-CRD/cancel": (_m, b) => { posts.push(b); cancelled = true; return { ok: true, cancelled: true, credit: { id: "c1", ...CREDIT } }; },
       "GET /api/z/UI-CRD/summary": async (_m, _b, _u, real) => { const j = await real(); return cancelled ? { ...j, cancelled: true } : j; },
     });
-    const p = await consolePage(o, "UI-CRD", o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x)); openStep(p, 7);
+    const p = await consolePage(o, "UI-CRD", o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 7);
     p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x));
     expect(p.$("#norefund")!.textContent).toBe("There is no refund. Your payment stays as credit for your next game, for 365 days."); expect(p.$("#cancelresched")!.textContent).toBe("Change the date instead");
     p.click("#cancelresched"); await p.waitFor(() => /open/.test(p.$("#sec1")!.className)); expect(p.$("#cancelpanel")).toBeNull(); expect(posts.length).toBe(0); // it goes to step 1 and sends nothing
@@ -1636,7 +1636,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
 
   test("Cancel an UNPAID game (real Worker): no credit lines at all, and the same three screens", async () => {
     const o = await organizer(); await make(o, "UI-CRU", { name: "Diwali Night" }); await publish(o, "UI-CRU");
-    const p = await consolePage(o, "UI-CRU"); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x)); openStep(p, 7);
+    const p = await consolePage(o, "UI-CRU"); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 7);
     p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x)); expect(p.$("#norefund")).toBeNull(); expect(p.$("#cancelresched")).toBeTruthy(); p.click("#cancel1"); await p.waitFor((x) => /2nd confirmation/.test(x));
     expect(p.$("#cancelwhat")!.textContent).toBe("Guests will be told. Their names and numbers will be deleted. You cannot undo this."); expect(p.$("#cancelpanel")!.textContent).not.toMatch(/credit|refund/i);
     tickAgree(p); p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x)); p.click("#cancel3"); await p.waitFor((x) => /This game was cancelled/.test(x)); expect(p.$("#creditnote")).toBeNull();
@@ -1670,7 +1670,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
 
   test("a game that waits: the Organizer sees when guest data will be erased; the Co-host sees 'Waiting for the Organizer or Host to start the game.'; a game that did not start says so with the new-game button (and no way to pay)", async () => {
     const o = await organizer(); await make(o, "UI-WAITS"); await publish(o, "UI-WAITS"); const erase = Date.parse("2026-10-03T21:30:00+05:30");
-    const p = await consolePage(o, "UI-WAITS", o.token, {}, { afterLoad: spy({ "GET /api/z/UI-WAITS/summary": async (_m, _b, _u, real) => ({ ...(await real()), waitingFor: "organizer", erasureMs: erase }) }).hook }); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x));
+    const p = await consolePage(o, "UI-WAITS", o.token, {}, { afterLoad: spy({ "GET /api/z/UI-WAITS/summary": async (_m, _b, _u, real) => ({ ...(await real()), waitingFor: "organizer", erasureMs: erase }) }).hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x));
     await p.waitFor(() => !!p.$("#erasurestrip")); expect(p.$("#paynote")!.textContent).toMatch(/A payment is pending for this game/); expect(p.$("#erasurestrip")!.textContent).toBe("Guest data will be auto-deleted on 3 Oct 2026, 9:30 pm if the game does not start.");
     openStep(p, 8); expect(p.$("#erasureline")!.textContent).toMatch(/auto-deleted on 3 Oct 2026, 9:30 pm/);
     const c = await consolePage(o, "UI-WAITS", await cohostKey(o, "UI-WAITS"), {}, { afterLoad: spy({ "GET /api/z/UI-WAITS/cohost": async (_m, _b, _u, real) => ({ ...(await real()), waitingFor: "organizer" }) }).hook }); await c.waitFor((x) => /Hi\. Here is the game/.test(x));
@@ -1684,7 +1684,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
     const o = await organizer(); await make(o, "UI-OLD1"); await publish(o, "UI-OLD1"); await make(o, "UI-NEW1", { name: "Copied game" });
     expect((await o.api("POST", "/api/z/UI-OLD1/roster", { people: [{ name: "Asha", phone: "9876543210" }] }, o.token)).status).toBe(200);
     const w = spy({ "POST /api/z/UI-OLD1/clone": () => ({ ok: true, id: "UI-NEW1", openUrl: "/zc.html?e=UI-NEW1", copied: ["settings", "prizes"], peopleCopied: 1 }) });
-    const p = await consolePage(o, "UI-OLD1", o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x)); await p.waitFor(() => (p.win as any).__zc.people.length > 0); openStep(p, 7);
+    const p = await consolePage(o, "UI-OLD1", o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); await p.waitFor(() => (p.win as any).__zc.people.length > 0); openStep(p, 7);
     p.click("[data-clonebtn]"); await p.waitFor(() => !!p.$("#clonepanel")); expect(p.$("#clonepeople")).toBeTruthy(); expect(p.$("#clonepanel")!.textContent).toMatch(/Also bring your people list from the old game/);
     const tick = p.$("#clonepeople") as any; tick.checked = true; tick.dispatchEvent(new p.win.Event("change", { bubbles: true })); p.click("#clonego");
     await p.waitFor((x) => /This is a new game\. Nothing is paid or published yet\./.test(x)); expect(w.st.calls.find((c: any) => c[1] === "/api/z/UI-OLD1/clone")[2]).toEqual({ withPeople: true });
@@ -1702,7 +1702,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
 
   test("Create a new game like this one when the old list is gone: a calm line instead of the tick box; a server refusal is shown", async () => {
     const o = await organizer(); await make(o, "UI-OLD2"); await publish(o, "UI-OLD2");
-    const p = await consolePage(o, "UI-OLD2", o.token, {}, { afterLoad: spy({ "POST /api/z/UI-OLD2/clone": () => ({ status: 409, body: { error: "You already have 10 drafts. Delete one first." } }) }).hook }); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x)); openStep(p, 7);
+    const p = await consolePage(o, "UI-OLD2", o.token, {}, { afterLoad: spy({ "POST /api/z/UI-OLD2/clone": () => ({ status: 409, body: { error: "You already have 10 drafts. Delete one first." } }) }).hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 7);
     p.click("[data-clonebtn]"); await p.waitFor(() => !!p.$("#clonepanel")); expect(p.$("#clonepeople")).toBeNull(); expect(p.$("#clonepanel")!.textContent).toMatch(/The old guest list has been auto-deleted, so add your people again\./);
     p.click("#clonego"); await p.waitFor((x) => /You already have 10 drafts/.test(x)); p.click("#cloneno"); expect(p.$("#clonepanel")).toBeNull();
   });
@@ -1717,7 +1717,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
 
   test("words: no 'refund' or 'money back' anywhere in the console; the About lines and Help say credit for 365 days", async () => {
     const js = readFileSync(join(import.meta.dir, "../public/zc.js"), "utf8"); expect(js.match(/money back|money comes back|get back|payment charge kept|Payment charge/g)).toBeNull(); // the words of the old refund screens are gone
-    const o = await organizer(); await make(o, "UI-WORDS2"); await publish(o, "UI-WORDS2"); const p = await consolePage(o, "UI-WORDS2"); await p.waitFor((x) => /Last step|Your game|Hello/i.test(x));
+    const o = await organizer(); await make(o, "UI-WORDS2"); await publish(o, "UI-WORDS2"); const p = await consolePage(o, "UI-WORDS2"); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x));
     openStep(p, 7); expect(p.$("#sec7 .zc-about")!.textContent).toMatch(/A paid game you cancel becomes credit for your next game, valid for 365 days/); openStep(p, 8); expect(p.$("#sec8 .zc-about")!.textContent).toMatch(/your payment stays as credit for 365 days/);
     p.click('[data-act="help"]'); const q = Array.from(p.win.document.querySelectorAll(".zc-qh")).findIndex((e: any) => /Can you get a refund\?/.test(e.textContent)); expect(q).toBeGreaterThanOrEqual(0); p.click(`[data-q="${q}"]`);
     expect(p.$(".zc-qa")!.textContent).toBe("A paid game cancelled before it starts stays with the organizer as credit for the next game, valid for 365 days. Unused credit lapses at the end of day 365.");

@@ -121,7 +121,7 @@ describe("the Rs 1 payment test is open to everybody (2 Nov 2026: no owner key)"
     const js = readFileSync(new URL("../../web/public/paytest.js", import.meta.url), "utf8");
     const kit = readFileSync(new URL("../../web/public/paykit.js", import.meta.url), "utf8");
     expect(js + kit).not.toMatch(/okey|Owner key|Owner only|x-organizer|paytest\/key|paytest\/game/); for (const x of [js, kit]) expect(x).not.toMatch(/localStorage\s*[.\[]\s*(set|get)Item\(\s*["'](cbz-paydraft|cbz-pl)/); expect(js).not.toMatch(/localStorage/);
-    expect(js).toContain("Test our payment"); expect(kit).toContain("sessionStorage");
+    expect(js).toContain("Test the payment"); expect(kit).toContain("sessionStorage");
     expect(readFileSync(new URL("../../web/public/paytest.html", import.meta.url), "utf8")).toContain('content="noindex"');
     expect(readFileSync(new URL("../../web/public/robots.txt", import.meta.url), "utf8")).toContain("Disallow: /paytest.html");
   });

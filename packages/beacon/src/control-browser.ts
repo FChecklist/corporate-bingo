@@ -36,7 +36,7 @@ const TBControl = {
     const base = a.base ?? "";
     const pub = await (await fetch(`${P(a)}/${code}/control`)).json().catch(() => null);
     const mine = await get(code);
-    if (pub?.pubKey) return mine && mine.publicKeyHex === pub.pubKey ? { ok: true } : { ok: false, reason: "This engagement's signing key lives in another browser." };
+    if (pub?.pubKey) return mine && mine.publicKeyHex === pub.pubKey ? { ok: true } : { ok: false, reason: "This game's signing key lives in another browser." };
     const k = await generateOrganizerKey(false);
     const r = await fetch(`${P(a)}/${code}/control/key`, { method: "PUT", headers: hdr(a), body: JSON.stringify({ publicKey: k.publicKeyHex, profile }) });
     if (!r.ok) return { ok: false, reason: (await r.json().catch(() => ({}))).error ?? "Could not register the key." };
@@ -48,7 +48,7 @@ const TBControl = {
     const base = a.base ?? "";
     const f = (await (await fetch(`${P(a)}/${code}/control`, { cache: "no-store" })).json()) as PublishedFile;
     const k = await get(code);
-    if (!k || k.publicKeyHex !== f.pubKey) throw new Error("This browser does not hold the signing key for this engagement.");
+    if (!k || k.publicKeyHex !== f.pubKey) throw new Error("This browser does not hold the signing key for this game.");
     return signControl(k.privateKey, nextMessage(f, await beaconRound(), { action, ...o }));
   },
   /** Sign and publish in one step (what the console's Pause / Resume buttons call). */

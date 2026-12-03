@@ -116,6 +116,6 @@ describe("B26: the organizer can fetch the game log in the last step", () => {
     const p = await page(o, "/zc?e=GL-1"); await p.waitFor((x) => /Hello|Last step/.test(x)); p.click('.zc-dot[data-open="10"]');
     await p.waitFor((x) => /Game log/.test(x), 8000);
     expect(p.$("#dlgamelog")).not.toBeNull();
-    expect(p.text()).toMatch(/saved by us when the game ends, whether or not the report e-mail arrives, and kept for 365 days/);
+    expect(p.text()).toMatch(/saved when the game ends, whether or not the report e-mail arrives, and kept for 365 days/);
   });
 });

@@ -55,7 +55,7 @@ export function aiLinkMail(origin: string, key: string, why: "start" | "replace"
   const { text, html } = shell({
     origin, warning: AI_WARNING,
     title: why === "replace" ? "Your NEW personal AI work link" : why === "fresh" ? "Your fresh personal AI work link" : "Your personal AI work link",
-    intro: why === "replace" ? "New link below. Every older link stopped at once." : "A free AI assistant can do the work for you.",
+    intro: why === "replace" ? "New link below. Every older link stopped at once." : "An AI assistant can do the work for you.",
     expiry: `THIS LINK WORKS FOR 24 HOURS ONLY (until ${istStamp(expiresMs)}). ${FRESH}`,
     button: { label: "Show your AI work link", url: `${origin}/ai-link.html`, note: "Sign in with your 6-digit code. It always gives a fresh link." },
     pasteLabel: "COPY THIS BOX",
@@ -73,7 +73,7 @@ export function coHostLinkMail(origin: string, key: string, owner: string, expir
   const { text, html } = shell({
     origin, warning: HOST_WARNING,
     title: "A Host AI work link",
-    intro: `For the Corporate Bingo engagements of ${owner}. Watch and announce only. Give it to your Host by pasting the box. Do not forward this email.`,
+    intro: `For the Corporate Bingo games of ${owner}. Watch and announce only. Give it to your Host by pasting the box. Do not forward this email.`,
     expiry: `THIS HOST LINK WORKS FOR 24 HOURS ONLY (until ${istStamp(expiresMs)}).`,
     button: { label: "Open your console", url: `${origin}/zc.html`, note: "Your lasting Host link is in your console." },
     pasteLabel: "YOUR HOST PASTES THIS INTO AN AI CHAT",

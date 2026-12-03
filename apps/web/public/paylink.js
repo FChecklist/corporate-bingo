@@ -16,7 +16,7 @@
   const call = async (method, path, body) => {
     let r;
     try { r = await fetch(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); }
-    catch { const err = Object.assign(new Error("We could not reach the service. Please check your internet and try again."), { status: 0 }); if (window.CTG) { CTG.wrap(err, { what: method + " " + path.split("?")[0] }); if (method !== "GET") { err.guided = true; CTG.watch(err, { retry: () => call(method, path, body) }); } } throw err; }
+    catch { const err = Object.assign(new Error("The service could not be reached. Please check your internet and try again."), { status: 0 }); if (window.CTG) { CTG.wrap(err, { what: method + " " + path.split("?")[0] }); if (method !== "GET") { err.guided = true; CTG.watch(err, { retry: () => call(method, path, body) }); } } throw err; }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const err = Object.assign(new Error(j.error || "Something went wrong. Please try again."), { status: r.status, body: j }); if (window.CTG) { CTG.wrap(err, { what: method + " " + path.split("?")[0].replace(/\/[0-9a-f]{16,}/gi, "/...") }); if (method !== "GET") { err.guided = true; CTG.watch(err, { retry: () => call(method, path, body) }); } } throw err; }
     return j;
@@ -24,7 +24,7 @@
   const head = (title, lead) => `<h1 class="pk-h1" id="pk-h1" tabindex="-1">${esc(title)}</h1>${lead ? `<p class="pk-lead">${lead}</p>` : ""}`;
   const calm = (title, text) => `${head(title, esc(text))}<div class="pk-single">${S.info && S.info.game ? PK.summary({ game: S.info.game, price: null, paid: S.info.status === "paid" }) : ""}</div>`;
 
-  const holdCard = () => `${head("We are checking your payment")}<section class="pk-card" id="paywait" role="status"><p class="pk-sub">${S.busy ? "Please keep this page open. This can take a few minutes." : "Your payment is still being confirmed. If money left your account, the game is marked paid as soon as the bank confirms. Please do not pay again."}</p>${PK.errBox()}<button class="pk-btn${S.busy ? " is-busy" : ""}" id="chkpay" type="button"${S.busy ? " disabled" : ""}>${S.busy ? "Checking…" : "Check your payment"}</button>${S.busy ? "" : '<p class="pk-note"><button type="button" class="pk-link" id="payagain">No money was taken. You can pay again.</button></p>'}</section>${PK.live()}`;
+  const holdCard = () => `${head("Your payment is being checked")}<section class="pk-card" id="paywait" role="status"><p class="pk-sub">${S.busy ? "Please keep this page open. This can take a few minutes." : "Your payment is still being confirmed. If money left your account, the game is marked paid as soon as the bank confirms. Please do not pay again."}</p>${PK.errBox()}<button class="pk-btn${S.busy ? " is-busy" : ""}" id="chkpay" type="button"${S.busy ? " disabled" : ""}>${S.busy ? "Checking…" : "Check your payment"}</button>${S.busy ? "" : '<p class="pk-note"><button type="button" class="pk-link" id="payagain">No money was taken. You can pay again.</button></p>'}</section>${PK.live()}`;
   const skeleton = () => PK.layout({ title: "Payment for your game", lead: "Loading the game details…", wait: 3, step: 1, aside: PK.summarySkeleton(), col: '<section class="pk-card" aria-busy="true"><div class="pk-skel l1"></div><div class="pk-skel l2"></div><div class="pk-skel l2"></div><div class="pk-skel l3"></div></section>' });
 
   function view() {
@@ -40,7 +40,7 @@
         }),
       });
     }
-    if (!S.info) return S.err ? head("We could not load this payment link", esc(S.err)) : skeleton();
+    if (!S.info) return S.err ? head("This payment link could not be loaded", esc(S.err)) : skeleton();
     if (S.hold) return holdCard();
     const i = S.info, st = i.status;
     if (st === "paid") return calm("This game is already paid for", "Nothing more is needed. You can close this page.");
@@ -48,11 +48,11 @@
     if (st === "cancelled") return calm("This game was cancelled", "There is nothing to pay. Please speak to the organizer.");
     if (st === "closed") return calm("This game did not start", "This game did not start and is closed. There is nothing to pay. Please speak to the organizer.");
     if (st === "confirming" && !S.busy) return calm("Confirming a payment", "A payment for this game is being confirmed. Please wait a few minutes. If it goes through, this page will say the game is paid.");
-    if (!i.price) return calm("A custom arrangement is needed", "A game this big is arranged with us directly. Please write to us from the contact page.");
+    if (!i.price) return calm("A custom arrangement is needed", "A game this big is arranged directly. Please write from the contact page.");
     const p = i.price, cur = PK.cur(S), ready = !!cur && (p.currency || "INR") === cur; // the price on show is always in the currency of the country shown
     return PK.layout({
       title: "Payment for your game", step: S.busy ? 2 : 1, aside: PK.summary({ game: i.game, price: p, noPrice: !ready }) + PK.trust(),
-      lead: `Payment is for Game <b>${esc(i.game && i.game.name ? i.game.name : "Your game")}</b>; Amount <b>${ready ? esc(TB.money(p.total, cur)) : "to be shown"}</b>;<br>Please check the game below, then pay. You are paying for this one game only. Players never pay.`,
+      lead: `Payment is for Game <b>${esc(i.game && i.game.name ? i.game.name : "Your game")}</b>; Amount <b>${ready ? esc(TB.money(p.total, cur)) : "to be shown"}</b>;<br>Please check the game below, then pay. You are paying for this one game only. Participants never pay.`,
       col: `${PK.countryLine(S)}
         <section class="pk-card"><h2>Pay</h2><p class="pk-sub">Razorpay's secure page asks for your mobile number and e-mail, and your tax invoice is sent there.</p>
           ${PK.errBox()}${PK.busyBox("Confirming your payment with Razorpay. Please keep this page open.")}
@@ -83,7 +83,7 @@
         else { const j = await call("GET", `/api/paylink/${token}`); if (j.status === "paid") return { ok: true }; }
       } catch { /* keep asking */ }
     }
-    throw new Error("We are still waiting for Razorpay to confirm your payment. Nothing is lost: the game is marked paid as soon as it is confirmed. You can close this page and open the link again later to see the status.");
+    throw new Error("Still waiting for Razorpay to confirm your payment. Nothing is lost: the game is marked paid as soon as it is confirmed. You can close this page and open the link again later to see the status.");
   }
   const paidNow = (r) => { S.done = r || { ok: true }; S.paid = (r && r.orderId) || S.pid || ""; S.busy = false; save(); draw(true); };
   function bind() {

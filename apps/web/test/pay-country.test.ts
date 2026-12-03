@@ -89,7 +89,7 @@ describe("the country: the only thing asked before paying", () => {
   });
   test("the public payment test has the line too, and its button names the money: US$1 from Germany, ₹1 from India, nothing until a country is known", async () => {
     const o = await organizer();
-    const at = async (cc?: string) => { const p = await openPage(o.world, { url: "http://localhost/paytest.html", html: "paytest.html", scripts: [...KIT, "paytest.js"], afterLoad: cc ? fromCountry(cc) : undefined }); pages.push(p); await p.waitFor((x) => /Test our payment/.test(x)); return p; };
+    const at = async (cc?: string) => { const p = await openPage(o.world, { url: "http://localhost/paytest.html", html: "paytest.html", scripts: [...KIT, "paytest.js"], afterLoad: cc ? fromCountry(cc) : undefined }); pages.push(p); await p.waitFor((x) => /Test the payment/.test(x)); return p; };
     const de = await at("DE"); expect(de.text()).toMatch(line("Germany", "US$")); expect(de.$("#go").textContent).toBe("Pay US$1 (test)");
     const inn = await at("IN"); expect(inn.text()).toMatch(line("India", "₹")); expect(inn.$("#go").textContent).toBe("Pay ₹1 (test)");
     const none = await at(); expect(none.$("#go").disabled).toBe(true); expect(none.$("#go").textContent).toMatch(/Choose your country first/); expect((none.$("#ctybox") as any).hidden).toBe(false);
@@ -158,12 +158,12 @@ describe("after paying: add to your invoice, or skip", () => {
   });
   test("the public test shows what Razorpay gave (e-mail, mobile, method) and then 'Test again'", async () => {
     const o = await organizer();
-    const p = await openPage(o.world, { url: "http://localhost/paytest.html", html: "paytest.html", scripts: [...KIT, "paytest.js"], afterLoad: fromCountry("IN") }); pages.push(p); await p.waitFor((x) => /Test our payment/.test(x));
+    const p = await openPage(o.world, { url: "http://localhost/paytest.html", html: "paytest.html", scripts: [...KIT, "paytest.js"], afterLoad: fromCountry("IN") }); pages.push(p); await p.waitFor((x) => /Test the payment/.test(x));
     watch(p, [{ method: "POST", match: /\/api\/payments\/paytest$/, reply: reply(200, { mode: "razorpay", paymentId: "pay_0123456789abcdef", razorpay: { orderId: "order_stub" }, hop: "" }) }]);
     p.win.TB.pay = async () => ({ ok: true, paytest: true, orderId: "pay_0123456789abcdef", total: 1, currency: "INR", razorpayPaymentId: "pay_rz1", invoiceUrl: null, invoiceNumber: "PAYTEST-2026-27-1", payer: { email: "visitor@acme.in", phone: "+919876501234", method: "UPI", methodDetail: "UPI ID ab**@okhdfc" } });
     p.click("#go"); const txt = await p.waitFor((x) => /The test worked/.test(x));
     expect(txt).toMatch(/visitor@acme\.in/); expect(txt).toMatch(/\+919876501234/); expect(txt).toMatch(/UPI ID ab\*\*@okhdfc/); expect(txt).not.toMatch(/UPI UPI/); expect(txt).toMatch(/E-mail \(from Razorpay\)/); expect(p.$("#invadd")).toBeNull(); // the test needs no invoice details
-    p.click("#again"); await p.waitFor((x) => /Test our payment/.test(x) && !!p.$("#go"));
+    p.click("#again"); await p.waitFor((x) => /Test the payment/.test(x) && !!p.$("#go"));
     expect(tabOf(p)["cbz-paydraft-paytest"]).not.toContain("pay_0123456789abcdef");
     void closeRazorpay;
   });

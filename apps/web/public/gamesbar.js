@@ -1,4 +1,4 @@
-/*! Corporate Games bar v2 - one shared navigation for every Corporate Games site. Canonical copy: C:\ct\test-sites\corporate-games-bar (do not edit a site's copy; edit here and copy). */
+/*! Corporate Games bar v6 - one shared navigation for every Corporate Games site. Canonical copy: C:\ct\test-sites\corporate-games-bar (do not edit a site's copy; edit here and copy). */
 /* What it does: puts a slim bar at the very top of the page with every Corporate game, each shown by its own badge (ticket or board art)
    and its proper name under a small CORPORATE line. The game of the current site is marked (aria-current="page").
    Laptop (900px and wider): one row, everything visible, no scrollbar. Phone: the Corporate Games mark, the current game, and an
@@ -8,15 +8,18 @@
 (function () {
   "use strict";
   if (document.querySelector(".cgb")) return;
-  var VERSION = "2";
+  var VERSION = "6";
   var HOME = "https://home.corporatetambola.com/";
+  // Only Housie (Tambola), Bingo and Lucky Draw are listed (the other three games are hidden, ruling of 2 Dec 2026). They are reached ONLY through the console (decided 1 Dec 2026): each of these entries goes to
+  // https://console.corporatetambola.com/?from=<this site>&visit=first&demo=<game>. "from" is the site the bar sits on (housie, bingo, luckydraw, home, ...).
+  var CONSOLE = "https://console.corporatetambola.com/";
+  var DEMO = { tambola: "tambola", bingo: "bingo", draw: "luckydraw" };
+  var FROM = { tambola: "housie", bingo: "bingo", draw: "luckydraw", home: "home", tictactoe: "tictactoe", snakes: "snakes", luck: "luck" };
+  function consoleUrl(id) { var f = FROM[CUR] || "games"; return CONSOLE + "?from=" + f + "&visit=first&demo=" + DEMO[id]; }
   var GAMES = [
-    { id: "tambola", name: "Tambola", url: "https://console.corporatetambola.com/?from=bingo&visit=first&demo=tambola", badge: "cgb-tambola" },
-    { id: "bingo", name: "Bingo", url: "https://bingo.corporatetambola.com/", badge: "cgb-bingo" },
-    { id: "tictactoe", name: "Tic Tac Toe", url: "https://tictactoe.corporatetambola.com/", badge: "cgb-ttt" },
-    { id: "snakes", name: "Snakes and Ladders", url: "https://snakes.corporatetambola.com/", badge: "cgb-snakes" },
-    { id: "luck", name: "Luck by Chance", url: "https://luck.corporatetambola.com/", badge: "cgb-luck" },
-    { id: "draw", name: "Lucky Draw", url: "https://console.corporatetambola.com/?from=bingo&visit=first&demo=luckydraw", badge: "cgb-draw" }
+    { id: "tambola", name: "Corporate Housie (Tambola)", url: "https://housie.corporatetambola.com/", console: true, badge: "cgb-tambola" },
+    { id: "bingo", name: "Corporate Bingo", url: "https://bingo.corporatetambola.com/", console: true, badge: "cgb-bingo" },
+    { id: "draw", name: "Corporate Lucky Draw", url: "https://luckydraw.corporatetambola.com/", console: true, badge: "cgb-draw" }
   ];
   var HOSTS = { housie: "tambola", "corporate-tambola": "tambola", bingo: "bingo", "corporate-bingo": "bingo", tictactoe: "tictactoe", "corporate-tic-tac-toe": "tictactoe",
     snakes: "snakes", "corporate-snakes-and-ladders": "snakes", luck: "luck", "corporate-luck-by-chance": "luck", luckydraw: "draw", home: "home", corporatetambola: "home" };
@@ -43,14 +46,20 @@
     var u = document.createElementNS(NS, "use"); u.setAttribute("href", "#" + id); s.appendChild(u); return s;
   }
   function name(text, sub) { // the small CORPORATE line above the proper name; screen readers hear "Corporate Bingo"
-    var n = el("span", "cgb-name"); n.appendChild(el("span", "cgb-corp", "Corporate ")); n.appendChild(document.createTextNode(text));
+    var n = el("span", "cgb-name"); n.appendChild(el("span", "cgb-corp", "Corporate ")); n.appendChild(document.createTextNode(String(text).replace(/^Corporate /, ""))); // the data holds the full name; the small line shows "Corporate", the big line the rest
     if (sub) n.appendChild(el("span", "cgb-note", sub));
     return n;
   }
   function gameLink(g, cls) {
-    var a = el("a", cls); a.href = g.url; a.setAttribute("data-game", g.id);
-    if (g.id === CUR) markCurrent(a, g.url);
-    if (g.note) a.setAttribute("aria-label", "Corporate " + g.name + ": " + g.note.toLowerCase());
+    if (g.soon) { // not ready yet: a plain badge, not a link
+      var s = el("span", cls + " cgb-soon"); s.setAttribute("data-game", g.id); s.setAttribute("role", "text");
+      s.setAttribute("aria-label", g.name + " - coming soon");
+      s.appendChild(badge(g.badge)); s.appendChild(name(g.name, g.note)); return s;
+    }
+    // a game's own site shows its own address ("you are here"); every other Bingo/Housie/Lucky Draw entry goes to the console
+    var a = el("a", cls); var url = g.console && g.id !== CUR ? consoleUrl(g.id) : g.url; a.href = url; a.setAttribute("data-game", g.id);
+    if (g.id === CUR) markCurrent(a, url);
+    if (g.note) a.setAttribute("aria-label", g.name + ": " + g.note.toLowerCase());
     a.appendChild(badge(g.badge)); a.appendChild(name(g.name, cls === "cgb-tile" ? g.note : null)); return a;
   }
 
@@ -64,7 +73,7 @@
 
   var home = el("a", "cgb-home"); home.href = HOME; home.setAttribute("aria-label", "Corporate Games, home"); if (CUR === "home") markCurrent(home, HOME);
   home.appendChild(badge("cgb-home", "cgb-mark")); home.appendChild(name("Games")); nav.appendChild(home);
-  nav.appendChild(el("span", "cgb-line", "Close group online engagement"));
+  nav.appendChild(el("span", "cgb-line", "Close group online games"));
 
   // laptop: every game in one row
   var row = el("ul", "cgb-row");

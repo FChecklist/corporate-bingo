@@ -39,10 +39,19 @@ export function footerHtml(origin?: string): string {
   return `<tr data-brand="footer"><td style="border-top:1px solid ${BRAND.line};background:${BRAND.ivory};border-radius:0 0 10px 10px;padding:14px 22px;font-size:12px;line-height:1.6;color:#5C6F6D;"><b style="color:${BRAND.wine};">${BRAND.name}</b> &middot; ${BRAND.tagline}<br>Questions? Write to <a href="mailto:${BRAND.support}?subject=${encodeURIComponent(mailTag)}" style="color:${BRAND.wine};">${BRAND.support}</a><br><a href="${o}${BRAND.legalPath}" style="color:${BRAND.wine};">Rules, privacy and disclaimer</a></td></tr>`;
 }
 
+/** Owner ruling (2 Dec 2026): the mark is the Devanagari १३९ on every product, web page and e-mail, a static symbol. It is never in a dictionary or translation file and never in Latin digits; translate="no" and class="notranslate" keep any translator or language switch from touching it. Inline styles, because mail apps ignore style sheets. */
+export const MAIL_MARK = '<div class="notranslate" lang="hi" translate="no" aria-hidden="true" data-mark="deva" style="margin:0;padding:2px 0 0;text-align:center;line-height:1;font-size:6px;font-weight:700;color:#0B2A6B;font-family:\'Noto Sans Devanagari\',Mangal,Arial,sans-serif;"><span style="border-bottom:.5px solid #7A1010;padding-bottom:.5px;">१३९</span></div>';
+
+/** The same mark as the first line of the plain-text part of every e-mail (owner order: html and text). Idempotent. */
+export const MAIL_MARK_TEXT = "१३९";
+export const withMarkText = (text: string) => (text.startsWith(MAIL_MARK_TEXT) ? text : `${MAIL_MARK_TEXT}
+
+${text}`);
+
 /** The full HTML page around some rows. */
 export function pageHtml(title: string, rows: string, origin?: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head>
-<body style="margin:0;background:#F3EEE3;font-family:Arial,Helvetica,sans-serif;color:#1c2433;">
+<body style="margin:0;background:#F3EEE3;font-family:Arial,Helvetica,sans-serif;color:#1c2433;">${MAIL_MARK}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3EEE3;"><tr><td align="center" style="padding:20px 10px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:10px;border:1px solid ${BRAND.line};">
 ${headerHtml(origin)}

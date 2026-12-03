@@ -183,7 +183,7 @@ describe("My invites on the guest's phone", () => {
     // it really reached the server's list for this guest
     const l = await o.json(await o.api("GET", "/api/z/PG-MI1/people", undefined, o.token)); expect(l.people.some((x: any) => x.name === "Kiran")).toBe(true);
     p.click("[data-mirm]"); await p.waitFor((x) => /Yes, remove/.test(x)); p.click("[data-miyes]");
-    await p.waitFor((x) => /Removed\. Your place is free again/.test(x), 20_000);
+    await p.waitFor((x) => /Removed\. Your place is open again/.test(x), 20_000);
     const l2 = await o.json(await o.api("GET", "/api/z/PG-MI1/people", undefined, o.token)); expect(l2.people.find((x: any) => x.name === "Kiran").status).toBe("removed");
     expect(p.errors).toEqual([]);
   });

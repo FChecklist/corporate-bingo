@@ -17,14 +17,14 @@ describe("the public payment test (/paytest)", () => {
 
   test("no key, no sign-in: the page is open to everybody and asks only for an optional Game ID (and the country)", async () => {
     const o = await organizer(); const p = await opn(o);
-    const txt = await p.waitFor((x) => /Test our payment/.test(x));
+    const txt = await p.waitFor((x) => /Test the payment/.test(x));
     for (const id of ["#okey", "#okeychk", "#okeyeye", "#nm", "#em", "#ph", "#pcode", "#org", "#tax"]) expect([id, p.$(id)]).toEqual([id, null]);
     expect(txt).toMatch(/Game ID/); expect(txt).toMatch(/optional/i); expect(txt).not.toMatch(/owner key|owner's key/i); expect(p.errors).toEqual([]);
     expect((p.$("#go") as any).disabled).toBe(false);
   });
 
   test("a busy server, 'please try again later', a failed and a closed Razorpay window, and a reload: the Game ID and the chosen country are still there", async () => {
-    const o = await organizer(); const p = await opn(o); await p.waitFor((x) => /Test our payment/.test(x));
+    const o = await organizer(); const p = await opn(o); await p.waitFor((x) => /Test the payment/.test(x));
     p.click("#ctychange"); type(p, "#ctyq", "united st"); p.click('.pk-ctyopt[data-cty="US"]'); await p.waitFor((x) => /Paying from\s*United States/.test(x));
     type(p, "#gid", "ACME-DIWALI");
     const want = () => expect([val(p, "#gid"), p.text().match(/Paying from\s*([A-Za-z ]+?)\s*·/)?.[1]]).toEqual(["ACME-DIWALI", "United States"]);
@@ -51,7 +51,7 @@ describe("the public payment test (/paytest)", () => {
   });
 
   test("a Game ID typed wrongly is told so on the page, before any payment is opened, and is kept", async () => {
-    const o = await organizer(); const p = await opn(o); await p.waitFor((x) => /Test our payment/.test(x));
+    const o = await organizer(); const p = await opn(o); await p.waitFor((x) => /Test the payment/.test(x));
     const seen = watch(p); type(p, "#gid", "ab"); p.click("#go"); await p.waitFor(() => /game ID has 4 to 40/.test(errText(p)));
     expect(val(p, "#gid")).toBe("ab"); expect(seen.some((s) => /payments\/paytest$/.test(s) && s.startsWith("POST"))).toBe(false);
     expect((o.world.raw.prepare("SELECT COUNT(*) c FROM payment").get() as any).c).toBe(0);

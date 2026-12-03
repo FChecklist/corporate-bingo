@@ -155,7 +155,7 @@ const effEnd = (c: Cur, maxPause: number) => Math.min(c.endedAt ?? Infinity, c.u
 
 /** Why a message would take no effect, or null if it is valid in this state. Shared by the phone and the publisher. */
 function check(m: ControlMsg, cfg: ControlConfig, cur: Cur | null, stopped: boolean): string | null {
-  if (stopped) return "engagement already stopped";
+  if (stopped) return "game already stopped";
   if (m.signedAtRound > m.atBeaconRound) return "takes effect before it was signed";
   const lead = m.atBeaconRound - m.signedAtRound;
   const paused = cur && cur.start <= m.atBeaconRound && m.atBeaconRound < effEnd(cur, cfg.maxPauseRounds);
@@ -326,8 +326,8 @@ export const cfgOf = (f: PublishedFile): ControlConfig => ({ pubKey: f.pubKey, .
 /** Registers the engagement's public key, once. Nobody (including the server) can swap it afterwards. */
 export async function registerKey(kv: KV, engagementId: string, pubKeyHex: string, safety: Safety = SAFETY_STANDARD, maxPauseRounds = 600): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!/^[0-9a-f]{64}$/i.test(pubKeyHex)) return { ok: false, error: "The public key must be 32 bytes in hex." };
-  if (!/^[A-Za-z0-9_-]{3,40}$/.test(engagementId)) return { ok: false, error: "Bad engagement id." };
-  if (await readPublished(kv, engagementId)) return { ok: false, error: "A key is already registered for this engagement and cannot be changed." };
+  if (!/^[A-Za-z0-9_-]{3,40}$/.test(engagementId)) return { ok: false, error: "Bad game id." };
+  if (await readPublished(kv, engagementId)) return { ok: false, error: "A key is already registered for this game and cannot be changed." };
   const f: PublishedFile = { v: 1, engagementId, pubKey: pubKeyHex.toLowerCase(), maxPauseRounds, leadRounds: safety.leadRounds, messages: [] };
   await kv.put(fileKey(engagementId), JSON.stringify(f));
   return { ok: true };
@@ -352,7 +352,7 @@ export async function registerHostKey(kv: KV, engagementId: string, hostKeyHex: 
  */
 export async function publishControl(kv: KV, engagementId: string, msg: unknown): Promise<{ ok: true; seq: number; duplicate?: boolean } | { ok: false; status: number; error: string }> {
   const f = await readPublished(kv, engagementId);
-  if (!f) return { ok: false, status: 404, error: "No key is registered for this engagement." };
+  if (!f) return { ok: false, status: 404, error: "No key is registered for this game." };
   if (!wellFormed(msg) || msg.engagementId !== engagementId) return { ok: false, status: 400, error: "Malformed control message." };
   const cfg = cfgOf(f);
   const by = await signerOf(cfg, msg);

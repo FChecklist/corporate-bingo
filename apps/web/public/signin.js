@@ -28,7 +28,7 @@
       if (!r.ok || !j.key) throw new Error(j.message || j.error || "This link has run out.");
       try { sessionStorage.setItem("cbz-org", j.key); sessionStorage.removeItem("cbz-alt"); sessionStorage.setItem("cbz-tab", "1"); } catch {} // this tab only: a short-lived console key must never replace the lasting sign-in kept on the device (keep.js reads cbz-tab)
       location.replace(await after(j));
-    } catch (e) { document.getElementById("hmsg").textContent = (e && e.name === "TypeError" ? "We could not reach the service. Please check your internet and try again." : "This link has run out. Please open the game again from your console.") + " Nothing was changed."; }
+    } catch (e) { document.getElementById("hmsg").textContent = (e && e.name === "TypeError" ? "The service could not be reached. Please check your internet and try again." : "This link has run out. Please open the game again from your console.") + " Nothing was changed."; }
   };
   const draw = (msg) => {
     if (consoleEid && t) return handoff();
@@ -49,7 +49,7 @@
         if (!r.ok) throw new Error(j.error || "Something went wrong. Please try again.");
         try { CTK.set("cbz-org", j.token); } catch {}
         location.replace(go);
-      } catch (e) { draw(e && e.name === "TypeError" ? "We could not reach the service. Please check your internet and try again." : e && e.message ? e.message : "Something went wrong. Please try again."); }
+      } catch (e) { draw(e && e.name === "TypeError" ? "The service could not be reached. Please check your internet and try again." : e && e.message ? e.message : "Something went wrong. Please try again."); }
     };
   };
   draw("");

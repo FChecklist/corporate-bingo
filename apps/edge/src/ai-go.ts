@@ -101,7 +101,7 @@ export async function goScreen(ctx: GoCtx, step: string, q: URLSearchParams): Pr
       const lines = `Here is how it will play: ${k} card${k === 1 ? "" : "s"} per person, a number every ${Number(q.get("s")) || 12} seconds, ${Number(q.get("r")) || 1} round. Invite-only: people join with their ID. ${v ? `Guests may invite up to ${v} more people each.` : "Guests may not invite others."}`;
       return { say: `${lines} These are the recommended choices. Change anything, or continue.`, choices: choices([["Looks good, continue", L("prizes"), true], [k === 1 ? "Give each person 2 cards (more chances)" : "Give each person 1 card", L("play", { k: k === 1 ? "2" : "1" })], [v ? "Guests may not invite others" : "Let each guest invite up to 4 more (family, colleagues)", L("play", { v: v ? "0" : "4" })]]), ifWrong: WRONG };
     }
-    case "prizes": return { say: "Which prizes do you want to run? (You give the prizes; we only provide the software. You name each prize afterwards.)", choices: choices(Object.entries(BUNDLES).map(([k, b]) => [b.label, L("extras", { p: k }), k === "c"] as [string, string, boolean?])), ifWrong: WRONG };
+    case "prizes": return { say: "Which prizes do you want to run? (You give the prizes; Corporate Bingo only provides the software. You name each prize afterwards.)", choices: choices(Object.entries(BUNDLES).map(([k, b]) => [b.label, L("extras", { p: k }), k === "c"] as [string, string, boolean?])), ifWrong: WRONG };
     case "extras": return { say: "Do you want a lucky draw during the game? (Breaks and video or audio messages can be added after saving; I can help.)", choices: choices([["No lucky draw", L("review", { x: "n" }), true], ["Add one lucky draw (1 winner; you name the prize later)", L("review", { x: "l" })]]), ifWrong: WRONG };
     case "review": {
       if (!validDay(q.get("d")) || !validTime(q.get("t")) || !q.get("c")) return goScreen(ctx, "new", q);
@@ -121,10 +121,10 @@ export async function goScreen(ctx: GoCtx, step: string, q: URLSearchParams): Pr
         if (r.status !== 200) return { say: `I could not save it: ${r.json?.error ?? "something went wrong"}. ${r.json?.next ?? ""}`.trim(), choices: choices([["Open the organizer's console", `${ctx.origin}/zc.html`]]), ifWrong: WRONG };
         if (!r.json.existed) { made = r.json; break; }
       }
-      if (!made) return { say: "I could not find a free game code. Please open the console.", choices: choices([["Open the organizer's console", `${ctx.origin}/zc.html`]]) };
+      if (!made) return { say: "I could not find an available game code. Please open the console.", choices: choices([["Open the organizer's console", `${ctx.origin}/zc.html`]]) };
       const v = Number(q.get("v")) || 0;
       if (v) await ctx.api("PATCH", `z/${id}/settings`, { invites: { on: true, per: v, cats: ["family", "colleagues"] } });
-      return { done: true, say: [`Your draft is saved. Its code is ${id}. Nobody else can see it yet.`, "What is left, and who does it:", "1. Name the prizes (you, or tell me what each prize is and I will add them).", "2. Add your brand messages, videos or a lucky draw if you want (I can help; I can also build a test link so you see a video exactly as a guest will).", "3. You press Publish (free) on the page below: one tap.", `4. You pay before the start time (${dayLabel(q.get("d")!)}, ${timeLabel(q.get("t")!)} ${zoneLabel(q)}). I never pay.`, "5. You share the guest link, which arrives by e-mail after publishing."].join("\n"),
+      return { done: true, say: [`Your draft is saved. Its code is ${id}. Nobody else can see it yet.`, "What is left, and who does it:", "1. Name the prizes (you, or tell me what each prize is and I will add them).", "2. Add your brand messages, videos or a lucky draw if you want (I can help; I can also build a test link so you see a video exactly as a guest will).", "3. You press Publish on the page below: one tap.", `4. You pay before the start time (${dayLabel(q.get("d")!)}, ${timeLabel(q.get("t")!)} ${zoneLabel(q)}). I never pay.`, "5. You share the guest link, which arrives by e-mail after publishing."].join("\n"),
         choices: choices([["Open the draft in the console (watch it)", made.openUrl ?? consoleOf(ctx, id), true], ["Publish: the organizer taps once", consoleOf(ctx, id, "publish")], ["Read the game back", `${ctx.base}/go/game?id=${id}`], ["See the links", `${ctx.base}/go/links?id=${id}`]]), ifWrong: WRONG };
     }
     case "games": {
@@ -165,7 +165,7 @@ async function gameStep(ctx: GoCtx, step: string, q: URLSearchParams): Promise<S
   // the game menu
   const rows: [string, string, boolean?][] = [["Change the day or time", `${ctx.base}/go/gtime?id=${id}`], ["Show the links", `${ctx.base}/go/links?id=${id}`], ["How many have joined", `${ctx.base}/go/who?id=${id}`], ["Create a Host link", `${ctx.base}/go/helper?id=${id}`]];
   if (published) rows.splice(2, 0, ["Send a message to every guest", `${ctx.base}/go/say?id=${id}`]);
-  if (draft) rows.unshift(["Publish (free): the organizer taps once", consoleOf(ctx, id, "publish"), true]);
+  if (draft) rows.unshift(["Publish: the organizer taps once", consoleOf(ctx, id, "publish"), true]);
   rows.push(["Delete all guest data now: the organizer confirms", consoleOf(ctx, id, "erase")], ["Pause or stop: the organizer taps once", consoleOf(ctx, id, "pause")]);
   return { say: [`Game ${id}: ${s.status}. Starts ${s.startsAtIST}. Up to ${s.limit} people, ${s.participants} joined, ${s.tickets} card${s.tickets === 1 ? "" : "s"} each.`, ...(unpaid && s.payBefore ? [`Payment is due before ${s.payBefore} (the organizer pays; I never do).`] : []), "What would you like to do?"].join("\n"), choices: choices(rows), ifWrong: WRONG };
 }
