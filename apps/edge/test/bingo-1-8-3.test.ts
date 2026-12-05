@@ -53,8 +53,17 @@ describe("fix 3: no page allows checkout.razorpay.com", () => {
   test("pages/build.mjs (every CSP it writes) and the source _headers never name checkout.razorpay.com; the IT Services frame stays", () => {
     const b = readFileSync(join(ROOT, "pages/build.mjs"), "utf8");
     expect(b).not.toContain("checkout.razorpay.com");
-    expect(b).toContain("frame-src https://api.razorpay.com https://itservices-rajat-agarwal.pages.dev;");
+    expect(b).toContain("frame-src https://itservices-rajat-agarwal.pages.dev;");
     expect(readFileSync(join(ROOT, "apps/web/public/_headers"), "utf8")).not.toContain("checkout.razorpay.com");
+  });
+});
+
+describe("fix round 1: no razorpay host in any served CSP (payment is only via the console)", () => {
+  test("pages/build.mjs and apps/web/public/_headers name no razorpay host at all", () => {
+    for (const f of ["pages/build.mjs", "apps/web/public/_headers"]) {
+      const s = readFileSync(join(ROOT, f), "utf8");
+      expect([f, (s.match(/[^\s;"']*razorpay[^\s;"']*/gi) ?? [])]).toEqual([f, []]);
+    }
   });
 });
 
