@@ -6,6 +6,7 @@
 //     The rest of the adapter (keys, games list, billing, results key) is in console-adapter.ts; this file keeps the money part, which 1.7.0 did not change.
 //   * PAY_VIA_CONSOLE = "1": the old pay pages and routes answer with a redirect to the console (pages) or a plain refusal (API, HTTP 410 Gone). Nothing is deleted: the code and the data stay behind the flag.
 //     Razorpay's own notice to this game (/api/payments/webhook) is never redirected: money that was already paid must still be recorded.
+import { payViaConsole } from "./pay-flag";
 import { endRoles, handleConsole, legacyPayRedirect, type Adapter, type KeyAuth } from "./console-bridge/bridge";
 import { parseKeyList, verifyAssertion } from "./console-bridge/assertion";
 import { ensureBridgeSchema } from "./console-bridge/schema";
@@ -44,7 +45,7 @@ export const MARK_PAID_WORDS = {
 };
 
 /** Payment through the console is allowed ONLY when PAY_VIA_CONSOLE is exactly "1" (fail closed, 1.7.0): unset, empty or anything else means nothing is payable and no paid notice is taken. */
-export const consolePayOff = (env: unknown): boolean => (env as { PAY_VIA_CONSOLE?: string }).PAY_VIA_CONSOLE !== "1";
+export const consolePayOff = (env: unknown): boolean => !payViaConsole(env);
 
 /**
  * Marks ONE game paid because the console says a Moneypenny order for it is paid. The bridge has already checked the signature, the audience (this game), the purpose ("paid"), the
@@ -241,7 +242,7 @@ export const BINGO_PAY_ROUTES: RegExp[] = [/^\/(pay|paylink|paytest)$/ /* 1.8.2:
 
 /** With PAY_VIA_CONSOLE=1 a request for an old pay page or route is turned away. A page gets the bridge's redirect to the console; a program gets a short refusal it can show. Null = not a pay route (or the flag is off). */
 export function legacyPayGate(req: Request, env: ConsoleEnv): Response | null {
-  const r = legacyPayRedirect(req, { flag: env.PAY_VIA_CONSOLE, consoleOrigin: consoleOrigin(env), extra: BINGO_PAY_ROUTES });
+  const r = legacyPayRedirect(req, { flag: payViaConsole(env) ? "1" : undefined, consoleOrigin: consoleOrigin(env), extra: BINGO_PAY_ROUTES });
   if (!r) return null;
   const u = new URL(req.url), e = u.searchParams.get("e") || (u.pathname.match(/^\/api\/z\/([^/]+)\//) || [])[1] || "";
   const to = consoleOrigin(env) + "/" + (/^[A-Za-z0-9_-]{1,64}$/.test(e) ? "?game=bingo&eid=" + encodeURIComponent(e) : ""); // a page sends the person to THEIR game's payment in the console, not to the console's front door

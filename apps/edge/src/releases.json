@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.8.3",
+    "date": "2026-12-05",
+    "commit": "this release",
+    "title": "Small safety fixes after the 1.8.2 audits",
+    "changes": [
+      "The agreement line now also shows the Corporate Bingo Terms version (2026-12-05). The Terms address itself still opens the one legal document on the home site, as decided on 1 Nov 2026",
+      "When a new version is live, the page clears every older saved copy of the game files (cb-game-*) and keeps only the current one (cb-game-v35)",
+      "No page allows Razorpay's own payment window any more (checkout.razorpay.com is gone from the security headers); payment stays only through the console",
+      "The payment switch is read in one place and only an exact \"1\" means the console. An odd value opens no payment at all, and GET /api/payments/status then says viaConsole: null (not known) instead of false",
+      "Prices, the seller name, the brand and the test switch are not changed"
+    ]
+  },
+  {
     "version": "1.8.2",
     "date": "2026-12-05",
     "commit": "this release",

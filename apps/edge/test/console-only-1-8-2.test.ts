@@ -41,10 +41,11 @@ async function consolePaidCancelled() {
 const reopen = (g: { id: string; h: Record<string, string> }) => call("POST", `/api/z/${g.id}/reopen`, { startRound: startIn(5 * 24 * HOUR) }, g.h, T + HOUR);
 
 describe("GET /api/payments/status says how payment is taken", () => {
-  test("PAY_VIA_CONSOLE=1: viaConsole true with the console address; any other value: viaConsole false", async () => {
+  test("PAY_VIA_CONSOLE=1: viaConsole true with the console address; unset or 0: false; an odd value: null (1.8.3)", async () => {
     const on = await j(await callRaw("GET", "/api/payments/status", undefined, {}, T));
     expect(on.viaConsole).toBe(true); expect(on.consoleOrigin).toBe("https://console.test");
-    for (const v of ["0", undefined, "yes"]) { (W.env as any).PAY_VIA_CONSOLE = v; expect((await j(await callRaw("GET", "/api/payments/status", undefined, {}, T))).viaConsole).toBe(false); }
+    for (const v of ["0", undefined]) { (W.env as any).PAY_VIA_CONSOLE = v; expect((await j(await callRaw("GET", "/api/payments/status", undefined, {}, T))).viaConsole).toBe(false); }
+    (W.env as any).PAY_VIA_CONSOLE = "yes"; expect((await j(await callRaw("GET", "/api/payments/status", undefined, {}, T))).viaConsole).toBeNull(); // 1.8.3: an odd value is "not known", never the own pay path
   });
   test("the declared switch in pages/wrangler.toml is \"1\"", () => {
     expect(readFileSync(join(ROOT, "pages/wrangler.toml"), "utf8")).toMatch(/^PAY_VIA_CONSOLE\s*=\s*"1"/m);

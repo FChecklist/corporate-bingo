@@ -39,7 +39,7 @@ describe("K4 the join page", () => {
     await p.waitFor((x) => /Join the game/.test(x));
     const doc = p.win.document;
     expect(doc.querySelectorAll('[data-cbc="K4"] input').length).toBe(0);
-    expect(doc.querySelector('[data-cbc="K4"]')!.textContent!.trim()).toBe("By continuing, you agree to the Terms and Conditions, Privacy and Data, and Game rules.");
+    expect(doc.querySelector('[data-cbc="K4"] .cbc-note')!.textContent!.trim()).toBe("By continuing, you agree to the Terms and Conditions, Privacy and Data, and Game rules.");
     const html = p.html(); expect(html.indexOf('data-cbc="K4"')).toBeGreaterThan(-1);
     const go = p.$("#go") as any;
     expect([go.disabled, go.getAttribute("aria-disabled")]).toEqual([false, "false"]);

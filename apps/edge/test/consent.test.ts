@@ -180,7 +180,7 @@ describe("5. the wording on the pages is the agreed wording", () => {
     for (const kind of ["K1", "K2", "K3", "K4", "K5", "K6"] as const) {
       const host = win.document.createElement("div"); host.innerHTML = win.CBConsent.html(kind); win.document.body.appendChild(host);
       expect(host.querySelectorAll("input").length).toBe(0);
-      expect([kind, host.textContent.trim()]).toEqual([kind, "By continuing, you agree to the Terms and Conditions, Privacy and Data, and Game rules."]);
+      expect([kind, host.querySelector(".cbc-note").textContent.trim()]).toEqual([kind, "By continuing, you agree to the Terms and Conditions, Privacy and Data, and Game rules."]);
       expect([kind, win.CBConsent.text[kind]]).toEqual([kind, AGREED[kind]]);
       expect([kind, CONSENT_TEXT[kind]]).toEqual([kind, AGREED[kind]]);
     }
@@ -249,7 +249,7 @@ describe("a Co-host who has not accepted the role cannot pay or use credit (foun
 describe("M1 (1.8.2): consents given under the earlier Terms version still count", () => {
   test("a K5 row stored under 2026-11-01 is still honoured after the bump to 2026-12-05; an unknown version is not", async () => {
     expect(TERMS_VERSION).toBe("2026-12-05");
-    await env.DB.prepare("SELECT 1").first(); // the schema is created on first use by the worker; "C:\Users\Dell\AppData\Local\snip\bin\snip.exe" run -- make sure the table exists
+    await env.DB.prepare("SELECT 1").first(); // the schema is created on first use by the worker; make sure the table exists
     raw.exec("CREATE TABLE IF NOT EXISTS consent_log (id TEXT PRIMARY KEY, subject TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT, version TEXT NOT NULL, boxes TEXT, text_hash TEXT, at_ms INTEGER)");
     raw.prepare("INSERT INTO consent_log(id,subject,kind,ref,version,boxes,text_hash,at_ms) VALUES(?,?,?,?,?,?,?,?)").run("old1", "c:old", "K5", null, "2026-11-01", "A", "h", T);
     raw.prepare("INSERT INTO consent_log(id,subject,kind,ref,version,boxes,text_hash,at_ms) VALUES(?,?,?,?,?,?,?,?)").run("bad1", "c:bad", "K5", null, "2020-01-01", "A", "h", T);

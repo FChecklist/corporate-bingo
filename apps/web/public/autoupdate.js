@@ -14,9 +14,10 @@
     if (tag === "textarea" || a.isContentEditable) return !!(a.value || a.textContent);
     return tag === "input" && /^(text|email|tel|search|url|number|password|)$/i.test(a.type || "") && !!a.value;
   }
+  var GAME_CACHE = "cb-game-v35"; /* 1.8.3: keep equal to CACHE in zsw.js; every other cb-game-* copy is cleared */
   function clear() {
     if (!window.caches) return Promise.resolve();
-    return caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^(ct-game-|tb-app-)/.test(k); }).map(function (k) { return caches.delete(k); })); }).catch(function () {});
+    return caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^(ct-game-|tb-app-)/.test(k) || (/^cb-game-/.test(k) && k !== GAME_CACHE); }).map(function (k) { return caches.delete(k); })); }).catch(function () {});
   }
   // A phone or number screen in the middle of a running game is never reloaded (a reload could cost a prize claim): it updates when the game is over, before it starts, or when the page is in the background.
   function inRunningGame() {
