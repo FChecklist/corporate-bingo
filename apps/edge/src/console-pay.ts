@@ -12,6 +12,7 @@ import { ensureBridgeSchema } from "./console-bridge/schema";
 import type { D1 as BridgeD1 } from "./console-bridge/d1";
 import { DEMO_CAP, GRACE_ROUNDS } from "../../../packages/beacon/src/config";
 import { packFor } from "./paylink";
+import { PAY_IN_CONSOLE } from "./console-words";
 import { ipGroup } from "./ipkey";
 import { LATE_PAY_LEAD_ROUNDS, MAX_DRAFTS } from "./pay";
 import { openText, sealText } from "./pii";
@@ -236,7 +237,7 @@ export async function releaseStaleMarking(req: Request, env: ConsoleEnv, now: nu
 }
 
 /** The old pay routes of THIS game, besides the ones the bridge already knows (its LEGACY_PAY_ROUTES). Razorpay's webhook is NOT here on purpose. */
-export const BINGO_PAY_ROUTES: RegExp[] = [/^\/api\/(checkout|proforma)$/, /^\/api\/payments\/(test|paytest|verify)(\/|$)/, /^\/api\/paylink\//, /^\/api\/z\/[^/]+\/(paylink|credit|apply-credit|pay-with-credit)(\/|$)/, /^\/api\/org\/credit(\/|$)/];
+export const BINGO_PAY_ROUTES: RegExp[] = [/^\/(pay|paylink|paytest)$/ /* 1.8.2: the same pages at their short address (Cloudflare serves /pay as pay.html) */, /^\/api\/(checkout|proforma)$/, /^\/api\/payments\/(test|paytest|verify)(\/|$)/, /^\/api\/paylink\//, /^\/api\/z\/[^/]+\/(paylink|credit|apply-credit|pay-with-credit)(\/|$)/, /^\/api\/org\/credit(\/|$)/];
 
 /** With PAY_VIA_CONSOLE=1 a request for an old pay page or route is turned away. A page gets the bridge's redirect to the console; a program gets a short refusal it can show. Null = not a pay route (or the flag is off). */
 export function legacyPayGate(req: Request, env: ConsoleEnv): Response | null {
@@ -245,7 +246,7 @@ export function legacyPayGate(req: Request, env: ConsoleEnv): Response | null {
   const u = new URL(req.url), e = u.searchParams.get("e") || (u.pathname.match(/^\/api\/z\/([^/]+)\//) || [])[1] || "";
   const to = consoleOrigin(env) + "/" + (/^[A-Za-z0-9_-]{1,64}$/.test(e) ? "?game=bingo&eid=" + encodeURIComponent(e) : ""); // a page sends the person to THEIR game's payment in the console, not to the console's front door
   if (!u.pathname.startsWith("/api/")) return new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store" } });
-  return new Response(JSON.stringify({ error: "Payment is made in your console now. Please open your console and press Pay.", code: "pay-in-console", console: to }), { status: 410, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  return new Response(JSON.stringify({ error: PAY_IN_CONSOLE, code: "pay-in-console", console: to }), { status: 410, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 
 /** The pages (and routes) where this game used to have its own sign-in. With LOGIN_VIA_CONSOLE=1 they send the person to the one sign-in (home) and the console. */
