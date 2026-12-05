@@ -154,7 +154,7 @@ describe("console (organizer page)", () => {
     p.click("#pubgo"); await p.waitFor((x) => /Published/.test(x)); openStep(p, 8);
     const t = await p.waitFor((x) => /LAST STEP: PAY BEFORE THE START/i.test(x));
     expect(t).toMatch(/will not begin/);
-    expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-DRAFT");
+    expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-DRAFT&currency=INR");
     openStep(p, 6); expect(await p.waitFor((x) => /Guest link/.test(x))).toMatch(/localhost\/z\.html\?e=UI-DRAFT/);
     expect(p.errors).toEqual([]);
   });
@@ -248,7 +248,7 @@ describe("console (organizer page)", () => {
     openStep(p, 2); const t2 = await p.waitFor((x) => /Your own invite link/.test(x));
     expect(t2).toMatch(/localhost\/z\.html\?e=UI-COH&from=\d+/); expect(t2).toMatch(/People you brought\s*1(?!\d)/); expect(t2).toMatch(/You can invite as many people as you like/);
     expect(t2).toContain("Want your guests to invite their own friends? Ask the Organizer or a Host to switch it on. You cannot switch it on yourself.");
-    openStep(p, 3); const t3 = await p.waitFor((x) => /Status: Payment pending for this game/.test(x)); expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-COH"); expect(t3).toMatch(/₹ 2,399\.00\. Pay once, from any one of you/);
+    openStep(p, 3); const t3 = await p.waitFor((x) => /Status: Payment pending for this game/.test(x)); expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-COH&currency=INR"); expect(t3).toMatch(/₹ 2,399\.00\. Pay once, from any one of you/);
     for (const banned of [/Publish/, /Erase/, /Controls/, /guest list/i, /Your team/, /AI assistant/, /Message to everyone/, /Close your account/]) expect(p.text()).not.toMatch(banned);
     expect(p.errors).toEqual([]);
     o.world.raw.prepare("UPDATE engagement SET pack=100 WHERE id='UI-COH'").run(); o.world.raw.prepare("INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)").run("paidby/UI-COH", JSON.stringify({ by: "organizer", ms: START_MS - HOUR }));

@@ -39,11 +39,12 @@ describe("one price table: cups, size list, pay screen and server are identical"
     }
   });
 
-  test("the size list on the pricing page lists every other size with its table INR and USD price, and nothing else", () => {
+  test("the size list on the pricing page lists every other size with its table INR price (1.8.4: the US$ figure comes from TB.PACKS through data-cup, see bingo-1-8-4.test.ts), and nothing else", () => {
     const html = pub("pricing.html"), list = rows(html, "all-sizes");
     expect(html).toContain('href="#all-sizes"'); expect(pub("index.html")).toContain('href="/pricing#all-sizes"');
     expect(list.map((r) => r.n)).toEqual(PACKS.map((p) => p[0]).filter((n) => ![100, 250, 500].includes(n)));
-    for (const r of list) expect([r.n, r.inr, r.usd]).toEqual([r.n, tableRow(r.n)[1], tableRow(r.n)[2]]);
+    for (const r of list) expect([r.n, r.inr]).toEqual([r.n, tableRow(r.n)[1]]);
+    for (const n of list.map((r) => r.n)) expect(html).toContain(`<td data-cup="${n}">`);
     const everyShown = [...cupsOf(html), ...list].map((r) => r.n).sort((a, b) => a - b);
     expect(everyShown).toEqual(PACKS.map((p) => p[0]).sort((a, b) => a - b)); // cups + list = the whole table, each size once
   });
