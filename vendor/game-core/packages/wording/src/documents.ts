@@ -29,8 +29,8 @@ export const LEGACY_REDIRECTS: Record<string, string> = {
 };
 export const legacyTarget = (path: string): string | null => { const k = LEGACY_REDIRECTS[path.toLowerCase().replace(/\/+$/, "")]; return k ? `${DOC_URL}#${k}` : null; };
 /** ONE version and date of the whole document. A change of any text changes both. */
-export const TERMS_VERSION = "2026-11-01";
-export const TERMS_DATE = "1 November 2026";
+export const TERMS_VERSION = "2026-12-05";
+export const TERMS_DATE = "5 December 2026";
 export const SELLER = "IT Services by Rajat Agarwal";
 export const CONTACT_EMAIL = "hello@corporatetambola.com";
 /** The owner's own wording on what is and is not kept (the only data sentence that names a mobile number; exempt from the data-text guard). */

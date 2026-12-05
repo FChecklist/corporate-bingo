@@ -2,6 +2,22 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.2 (5 Dec 2026) - Every game is paid only through the console.
+
+**What changed for you**
+- Every game is paid only through the console: the console, then Moneypenny, then IT Services by Rajat Agarwal, then Razorpay (owner rule, 5 Dec 2026). Corporate Bingo takes no money itself. The switch `PAY_VIA_CONSOLE` is now "1" in `pages/wrangler.toml`, and `GET /api/payments/status` answers `viaConsole: true` with the console address.
+- The old pay pages answer with the console, also at their short addresses (`/pay`, `/paylink`, `/paytest`, which Cloudflare serves as the .html pages and which were not caught before). The old order routes (own checkout, test payment, public pay link checkout, proforma, payment test, verify) answer 410 with: "Payment is made in your console now. Please open your console and press Pay." Razorpay's own notice (the webhook) still records money that was already paid. No Cloudflare secret was removed.
+- `common.js` no longer loads Razorpay's payment window (`checkout.razorpay.com`). If an old screen ever asked for it, it gets the same console line instead.
+- A cancelled game paid through the console can never be moved back to a new date, whatever the switch says (also after a roll back to "0"), because its payment has already come back as Moneypenny Credits. The cancel mail, the cancelled card and the move card say so. This is the console's go-live gate (audit 047-A H2), ported from Housie 1.17.4 (E1/E9).
+- Until the server has said how payment works, the pay page, the website's order sheet and the console's own credit offer show no pay button and no pay link, only: "The system is still checking how this game is paid. Please try again in a moment." (no answer in 8 seconds also counts as not known).
+- One refund sentence everywhere Corporate Bingo states it (pages, Terms 2.3, Trust page, guide, brochure print page, AI facts and AI link, the console's cancel steps and About lines): "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
+- Small fixes: "Family and friends" and "Where do your people play?" in step 2 now show Completed after a good Save; in the new organizer flow (`?flow=new`) a new day no longer rebuilds the date box (the time list, the other-zones box and the day-and-time mark change in place), so the next key goes where it was typed; the saved copy of the game files on phones is renewed (`cb-game-v34`), so an open console gets the new files.
+- Prices, the seller name, the brand and the test switch are not changed.
+
+**Still open**
+- US dollars: Moneypenny and IT Services charge in rupees. Corporate Bingo is for the USA market, so a paid Bingo game in US$ needs an owner decision; paid Bingo stays behind the console until then.
+- The Bingo PDF report rule (S0394) is not in this release.
+
 ## 1.8.1 (5 Dec 2026) - Every question in the organizer steps shows Completed (dark blue) or Please recheck (maroon) with what to fix.
 
 **What changed for you**

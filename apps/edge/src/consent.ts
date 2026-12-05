@@ -5,7 +5,7 @@
 //   - every acceptance is one row in consent_log: who (an opaque id), which point, which game or payment, the Terms version, the boxes, a hash of the exact wording shown, the time.
 //     No IP address, no browser details and no phone number are ever stored here.
 //   - the rows of a participant (K4) are erased with the game's other participant data (lifecycle.ts); an organizer's rows are kept as the record of what they accepted.
-import { TERMS_VERSION } from "./brand";
+import { TERMS_VERSION, PREVIOUS_TERMS_VERSIONS } from "./brand";
 import TEXT from "./consent-text.json";
 import { NOTICE_TEXT } from "../../../vendor/game-core/packages/wording/src/consent";
 import type { D1 } from "./worker";
@@ -48,10 +48,10 @@ export async function recordConsent(db: D1, o: { subject: string; kind: ConsentK
     .bind(newId(), o.subject, o.kind, o.ref, CONSENT_VERSION, boxesOf(o.kind).join(","), await wordingHash(o.kind), o.now).run();
 }
 
-/** Has this subject ticked this point under the CURRENT Terms version? (Pass `anyVersion` to ask only whether they ever did.) */
+/** Has this subject ticked this point under the current Terms version (or an earlier one still honoured, PREVIOUS_TERMS_VERSIONS)? (Pass `anyVersion` to ask only whether they ever did.) */
 export async function hasConsent(db: D1, subject: string, kind: ConsentKind, anyVersion = false): Promise<boolean> {
   const r = anyVersion
     ? await db.prepare("SELECT 1 AS x FROM consent_log WHERE subject=? AND kind=? LIMIT 1").bind(subject, kind).first()
-    : await db.prepare("SELECT 1 AS x FROM consent_log WHERE subject=? AND kind=? AND version=? LIMIT 1").bind(subject, kind, CONSENT_VERSION).first();
+    : await db.prepare(`SELECT 1 AS x FROM consent_log WHERE subject=? AND kind=? AND version IN (${[CONSENT_VERSION, ...PREVIOUS_TERMS_VERSIONS].map(() => "?").join(",")}) LIMIT 1`).bind(subject, kind, ...[CONSENT_VERSION, ...PREVIOUS_TERMS_VERSIONS]).first();
   return !!r;
 }

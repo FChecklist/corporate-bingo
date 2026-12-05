@@ -10,7 +10,7 @@
   const nf = (n) => Number(n).toLocaleString("en-IN");
   const KEYS = ["pick", "paid", "name", "org", "tax"];
   const draft = PK.draft("pay");
-  const S = { credited: 0, info: null, mode: "", err: "", busy: false, done: null, wait: "", pid: "", pick: "", auto: "", paid: "", whereDone: false, ctyOpen: false, ...PK.payerState() };
+  const S = { credited: 0, info: null, mode: "", via: null, err: "", busy: false, done: null, wait: "", pid: "", pick: "", auto: "", paid: "", whereDone: false, ctyOpen: false, ...PK.payerState() };
   const save = PK.persist($app, S, draft, KEYS);
   const cur = () => PK.cur(S) || "INR"; // the currency of the chosen country; rupees only as the stand-in while no country is chosen (the price is hidden then)
 
@@ -29,6 +29,14 @@
   const waitCard = () => `${back()}${head("Your payment is being checked")}<section class="pk-card" id="paywait" role="status"><p class="pk-sub">${S.busy ? "Please keep this page open. This can take a few minutes." : "A payment for this game is still being confirmed. If money left your account, the game starts as soon as the bank confirms. Please do not pay again."}</p>${PK.errBox()}<button class="pk-btn${S.busy ? " is-busy" : ""}" id="chkpay" type="button"${S.busy ? " disabled" : ""}>${S.busy ? "Checking…" : "Check your payment"}</button>${S.wait === "hold" && !S.busy ? '<p class="pk-note"><button type="button" class="pk-link" id="payagain">No money was taken. You can pay again.</button></p>' : ""}</section>${PK.live()}`;
   const open = (label) => `<a class="pk-btn" href="/zc.html?e=${encodeURIComponent(label)}">Open your game</a>`;
 
+  /* 1.8.2 (owner rule, 5 Dec 2026): every game is paid only through the console. viaConsole true: no pay screen here, only the way to the console.
+     Unknown (no answer yet, an error, or no answer in 8 seconds): no pay screen and no pay link either, only a calm line (fail closed). */
+  const CONSOLE_PAY = "https://console.corporatetambola.com/";
+  const PAY_TRY = "The system is still checking how this game is paid. Please try again in a moment.";
+  const consoleCard = () => `${back()}${head("Pay in your console")}<section class="pk-card pk-single" id="payconsole"><p class="pk-sub">Every game is paid in the console. Open the console and press Pay for this game.</p><a class="pk-btn" id="payconsolego" href="${esc(CONSOLE_PAY + "?game=bingo&eid=" + encodeURIComponent(eid))}">Open the console</a></section>`;
+  const checkCard = () => `${back()}${head("One moment")}<section class="pk-card pk-single" id="paycheck" role="status"><p class="pk-sub">${esc(PAY_TRY)}</p></section>`;
+  /** GET /api/payments/status: true or false only from a good answer with a real true/false viaConsole; anything else (or no answer in 8 s) is unknown (null). */
+  const readStatus = () => Promise.race([fetch("/api/payments/status").then((r) => (r.ok ? r.json() : null)).catch(() => null), new Promise((res) => setTimeout(() => res(null), window.CB_STATUS_MS || 8000))]).then((st) => st && typeof st.viaConsole === "boolean" ? st : null);
   function view() {
     if (!secret) return `${head("Please sign in first")}<section class="pk-card"><p class="pk-sub">Open your console from the home page, or sign in with your e-mail: a 6-digit code is sent to you.</p><a class="pk-btn" href="/#login" id="goLogin">Sign in with email</a></section>`;
     if (S.done) {
@@ -47,6 +55,8 @@
     if (S.wait) return waitCard();
     const pack = packFor(S.info.cap);
     if (!S.info.draft && !S.info.unpaid) return `${back()}${head("This game is already paid and published")}<section class="pk-card pk-single"><a class="pk-btn" href="/zc.html?e=${encodeURIComponent(eid)}">Open your game</a></section>`;
+    if (S.via === true) return consoleCard();
+    if (S.via !== false) return checkCard();
     if (!pack) return `${back()}${head("A custom arrangement is needed", "A game for more than 10,000 participants is arranged directly. Please write from the contact page.")}`;
     const c = cur(), known = !!PK.cur(S), x = TB.price(pack, c);
     const applied = c === "INR" ? Math.max(Number(S.credited) || 0, Number(S.info.creditApplied) || 0) : 0; // credit already put on this game (by you, or by a Host); it comes off what you pay
@@ -61,7 +71,7 @@
       lead: `Payment is for Game ID <b class="pk-mono">${esc(eid)}</b>; Amount <b>${known ? esc(TB.money(due, c)) : "to be shown"}</b>;`,
       aside: PK.summary({ game: { id: eid, name: S.info.name || eid, startMs: S.info.startMs, participants: pack }, noPrice: !known, price: { total: due, base: x.base, gst: x.tax, currency: c }, listTotal: applied ? x.total : null, creditUsed: applied || 0, totalLabel: applied ? "To pay now" : "Total to pay" }) + PK.trust(),
       col: `${off ? '<div class="pk-msg info" role="status">' + PK.icons.info + '<span><b>Online payment opens soon.</b> Your game is saved and nothing is lost. Come back to this page when payment is switched on. Until then it stays held at its start time.</span></div>' : ""}
-        <section class="pk-card"><h2>About this payment</h2><p class="pk-sub">Every participant gets their own ticket on their phone. Participants never pay: you give the rewards. A paid game cancelled before it starts stays with you as credit for your next game, valid for 365 days. Unused credit lapses at the end of day 365. The credit belongs to your organizer account.</p>${pending}</section>
+        <section class="pk-card"><h2>About this payment</h2><p class="pk-sub">Every participant gets their own ticket on their phone. Participants never pay: you give the rewards. If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.</p>${pending}</section>
         ${avail ? `<section class="pk-card done"><h2>Use your credit</h2><p class="pk-sub">You have credit of <b>${esc(TB.money(avail, "INR"))}</b>${until ? ` (valid until ${esc(until)})` : ""}. Use it for this game.</p>${S.err && S.creditErr ? `<div class="pk-msg bad" role="alert">${PK.icons.alert}<span>${esc(S.err)}</span></div>` : ""}<button class="pk-btn" id="usecredit" type="button" ${S.busy ? "disabled" : ""}>Use your credit</button></section>` : ""}
         ${PK.countryLine(S)}
         ${TB.proformaBox()}
@@ -133,7 +143,7 @@
     if (!eid) { S.err = "No game was chosen."; return draw(); }
     try {
       await PK.where(S);
-      const st = await fetch("/api/payments/status").then((r) => r.json()); S.mode = st.mode;
+      const st = await readStatus(); S.mode = st ? st.mode : ""; S.via = st ? st.viaConsole : null;
       const h = await call("GET", `/api/z/${eid}/cohost`); S.wait = (h.payment && (h.payment.status || h.payment)) === "confirming" ? "load" : ""; // only the Organizer, a Host or a Co-host of THIS game's account passes; anyone else gets a 403 and a calm message
       try { S.info = await call("GET", `/api/z/${eid}/info`); }
       catch (e0) { // a Co-host may pay but cannot read the game: use the small game header they are allowed

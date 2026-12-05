@@ -148,13 +148,14 @@ describe("lesson 2: no payment through the console while PAY_VIA_CONSOLE is not 
     expect(on).toMatchObject({ owner: true, item: "100" });
   });
 
-  test("the declared state is free-only: wrangler.toml has the console key and \"0\", never DEMO_GAME, and the health check says so", () => {
+  test("the declared state is pay through the console (1.8.2, owner rule 5 Dec 2026): wrangler.toml has the console key and \"1\", never DEMO_GAME, and the health check says so", () => {
     const toml = readFileSync(new URL("../../../pages/wrangler.toml", import.meta.url), "utf8");
     const pub = /^CONSOLE_PUBKEYS\s*=\s*"(k1:[A-Za-z0-9_-]{43})"/m.exec(toml);
     expect(pub).toBeTruthy();
-    expect(/^PAY_VIA_CONSOLE\s*=\s*"0"/m.test(toml)).toBe(true);
+    expect(/^PAY_VIA_CONSOLE\s*=\s*"1"/m.test(toml)).toBe(true);
     expect(/^\s*DEMO_GAME\s*=/m.test(toml)).toBe(false);
-    expect(goLiveState({ CONSOLE_PUBKEYS: pub![1], PAY_VIA_CONSOLE: "0" } as any)).toMatchObject({ ready: false, dark: false, freeOnly: true, problems: [] });
+    expect(goLiveState({ CONSOLE_PUBKEYS: pub![1], PAY_VIA_CONSOLE: "1" } as any)).toMatchObject({ ready: true, dark: false, freeOnly: false, problems: [] });
+    expect(goLiveState({ CONSOLE_PUBKEYS: pub![1], PAY_VIA_CONSOLE: "0" } as any)).toMatchObject({ ready: false, dark: false, freeOnly: true, problems: [] }); // the roll back stays a declared state
     expect(goLiveState({ CONSOLE_PUBKEYS: pub![1] } as any).problems.length).toBeGreaterThan(0); // keys without a 0/1 flag is a half switch
     expect(goLiveState({ PAY_VIA_CONSOLE: "1" } as any).problems.length).toBeGreaterThan(0);   // the flag without keys too
     expect(goLiveState({} as any).dark).toBe(true);

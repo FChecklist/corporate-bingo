@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.8.2",
+    "date": "2026-12-05",
+    "commit": "this release",
+    "title": "Every game is paid only through the console",
+    "changes": [
+      "Every game is paid only through the console: the console, then Moneypenny, then IT Services by Rajat Agarwal, then Razorpay. This site takes no money itself. GET /api/payments/status now says viaConsole: true",
+      "The old pay pages (also at their short addresses /pay, /paylink and /paytest) send the organizer to the console, and the old order routes politely refuse with a line that points to the console. Nothing is opened with Razorpay from this site, and the shared site script no longer loads a payment window",
+      "A cancelled game that was paid through the console can never be moved back to a new date, whatever the switch says: its payment has already come back as Moneypenny Credits",
+      "Until the server has said how payment works, the screens show no pay button, no pay link and no own credit offer, only a calm line asking to try again in a moment",
+      "One refund sentence everywhere: If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.",
+      "Small fixes: the two switch questions in step 2 (Family and friends, Where do your people play?) now show Completed after a good Save; in the new flow a new day no longer rebuilds the date box, so the next key goes where it was typed; the saved copy of the game files on phones is renewed (cb-game-v34)",
+      "Prices, the seller name, the brand and the test switch are not changed"
+    ]
+  },
+  {
     "version": "1.8.1",
     "date": "2026-12-05",
     "commit": "this release",

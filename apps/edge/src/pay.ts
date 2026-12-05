@@ -27,6 +27,7 @@ import { attemptStatusOf, centralOf, derivedEventKey, eventSeen, markEventSeen, 
 import { getMode, mailGate, testFlag, type ModeEnv } from "./mode";
 import { isTestLogin } from "./testlogins";
 import { lookupPayLink, packFor, payLinkPublic } from "./paylink";
+import { PAY_IN_CONSOLE } from "./console-words";
 import { payLinkGame } from "./paysummary";
 import { INVOICE_AFTER_MS, chosenCountry, cleanInvoiceDetails, currencyForCountry, isPayFirst, isPendingEmail, orderCurrency, paytestAllowed, pendingEmail, visitorCountry } from "./payfirst";
 import { rehearsalMailWrap } from "./rehearsal-mail";
@@ -66,7 +67,7 @@ const rzpOf = (env: PayEnv): (RazorpayConfig) | null => (env.RAZORPAY_KEY_ID && 
  * Without PAY_SERVICE_KEY, or if the central service cannot be reached, the order is opened directly with Razorpay exactly as before (the webhook still reaches the ledger).
  */
 async function placeOrder(env: PayEnv, rzp: RazorpayConfig, o: { amountMinor: number; currency: "INR" | "USD"; receipt: string; notes: Record<string, string>; plan: string; user?: string | null; email?: string; gameId?: string | null }): Promise<CreatedOrder> {
-  if (env.PAY_VIA_CONSOLE === "1") throw new Error("payments go through the console"); // no central or direct-Razorpay order while the console takes the payment
+  if (env.PAY_VIA_CONSOLE === "1") throw new Error(PAY_IN_CONSOLE); // no central or direct-Razorpay order while the console takes the payment
   const c = centralOf(env);
   if (c) {
     try {
@@ -420,6 +421,8 @@ export async function issueDueInvoices(env: PayEnv, now: number): Promise<number
 /** What the payer's browser may be told about a Razorpay-first payment (never the organizer key: that is mailed with the invoice). */
 const publicReceipt = (r: any) => { const { organizerKey, ...rest } = r ?? {}; return { ...rest, newOrganizer: !!organizerKey }; };
 
+/** 1.8.2: the routes that would open an order of this game's own (own checkout, test payment, public pay link, proforma, payment test, verify). With PAY_VIA_CONSOLE=1 they answer 410 with the console line. */
+const OWN_ORDER = /^\/api\/(checkout|proforma|payments\/(test|paytest|verify))$|^\/api\/paylink\/[0-9a-f]{48}\/checkout$/;
 /** Which keys may pay a game of their account, and how the payment is shown. */
 export const PAYER: Record<string, string> = { master: "organizer", host: "host", cohost: "co-host" };
 /** Returns a Response for payment routes, or null when the path is not one of ours. */
@@ -428,7 +431,8 @@ export async function payRoute(req: Request, env: PayEnv, now: number, spend: (n
   const rzp = rzpOf(env); const mode = payMode(env);
   const busy = () => json({ error: "It is very busy right now. Please try again in a few minutes." }, 503);
 
-  if (req.method === "GET" && p === "/api/payments/status") { const co = company(env); return json({ mode: (await getMode(env)) === "TEST" ? "test" : mode, siteMode: await getMode(env), freeLaunch: freeLaunch(env), freeCap: FREE_CAP, brand: brand.name, legalEntity: co.legalName, missingCompanyDetails: companyGaps(co), international: env.RAZORPAY_INTERNATIONAL === "1" }); }
+  if (req.method === "GET" && p === "/api/payments/status") { const co = company(env); return json({ mode: (await getMode(env)) === "TEST" ? "test" : mode, siteMode: await getMode(env), freeLaunch: freeLaunch(env), freeCap: FREE_CAP, brand: brand.name, legalEntity: co.legalName, missingCompanyDetails: companyGaps(co), international: env.RAZORPAY_INTERNATIONAL === "1", viaConsole: env.PAY_VIA_CONSOLE === "1", consoleOrigin: ((env as { CONSOLE_ORIGIN?: string }).CONSOLE_ORIGIN || "https://console.corporatetambola.com").replace(/\/$/, "") }); } // viaConsole (1.8.2): the screens show no pay link and no own checkout while it is true, and none either until this answer has come
+  if (env.PAY_VIA_CONSOLE === "1" && req.method === "POST" && OWN_ORDER.test(p)) return json({ error: PAY_IN_CONSOLE, code: "pay-in-console" }, 410); // 1.8.2: no own order and no direct Razorpay order, fail closed (the webhook still records money already paid)
 
   // The public pay link (paylink.ts): anyone holding the token sees the game's name, start and price, and may pay for THIS game only.
   const plm = p.match(/^\/api\/paylink\/([0-9a-f]{48})(\/checkout)?$/);

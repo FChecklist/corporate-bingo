@@ -83,6 +83,7 @@
   }
   function openCheckout(pack) {
     if (FREE.on) return openFree();
+    if (PAYVIA !== false) return openConsolePay(); // the console is the only way to pay; while unknown, no checkout either
     ORDER = { pack };
     const def = TB.guessCountry();
     TB.sheet(`${xbtn}<div class="eyebrow">Your order</div><h2>Up to ${nf(pack)} participants</h2>
@@ -96,7 +97,7 @@
         <div id="taxBox"></div><div id="k3wrap">${CBConsent.html("K3")}</div><div id="fErr"></div>
         <button class="btn block" style="margin-top:16px" type="submit" id="payGo" disabled aria-disabled="true">${ic("lock")} ${PAYMODE === "razorpay" ? "Pay securely with Razorpay" : PAYMODE === "off" ? "Payments are not switched on yet" : "Pay (local test payment)"}</button>
       </form>
-      <p class="proto">${PAYMODE === "razorpay" ? "Secure payment by Razorpay. A paid game cancelled before it starts stays with you as credit for your next game, valid for 365 days. Unused credit lapses at the end of day 365. The organizer keeps the credit in their account. Once it has started, a paid game cannot be cancelled. Payment to <a href='https://itservices-rajat-agarwal.pages.dev/' rel='noopener' target='_blank'>IT Services by Rajat Agarwal</a>. An invoice is emailed to you." : "Local test payment: no real money is taken. Unused places are not credited."}</p>`);
+      <p class="proto">${PAYMODE === "razorpay" ? "Secure payment by Razorpay. If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day. Once it has started, a paid game cannot be cancelled. Payment to <a href='https://itservices-rajat-agarwal.pages.dev/' rel='noopener' target='_blank'>IT Services by Rajat Agarwal</a>. An invoice is emailed to you." : "Local test payment: no real money is taken. Unused places are not credited."}</p>`);
     $("oCty").addEventListener("change", taxField);
     $("coForm").addEventListener("submit", (e) => { e.preventDefault(); pay(); });
     CBConsent.gate($("k3wrap"), "K3", $("payGo"));
@@ -114,8 +115,13 @@
     return "";
   })();
   if (REF) TB.api("GET", "/api/partner/check?code=" + REF).then((r) => { if (!r.valid) { try { localStorage.removeItem("cbz-ref"); } catch {} } }).catch(() => {});
-  let PAYMODE = "test"; // razorpay | test | off, from the server
-  TB.api("GET", "/api/payments/status").then((s) => { PAYMODE = s.mode; }).catch(() => {});
+  // 1.8.2 (owner rule, 5 Dec 2026): unknown until the server answers. PAYVIA true = the console takes every payment; null = no answer yet (or a bad one): no checkout and no pay link either.
+  let PAYMODE = "", PAYVIA = null; // razorpay | test | off, from the server
+  TB.api("GET", "/api/payments/status").then((s) => { if (s && typeof s.viaConsole === "boolean") { PAYMODE = s.mode; PAYVIA = s.viaConsole; } }).catch(() => {});
+  const CONSOLE_PAY = "https://console.corporatetambola.com/?from=bingo";
+  function openConsolePay() {
+    TB.sheet(`${xbtn}<div class="eyebrow">Your order</div><h2>Pay in the console</h2>${PAYVIA === true ? `<p id="consolepay">Every game is paid in the console. Open the console, choose your game and press Pay.</p><a class="btn block" style="margin-top:16px" id="consolepaygo" href="${CONSOLE_PAY}">Open the console</a>` : `<p id="paycheck" role="status">The system is still checking how this game is paid. Please try again in a moment.</p>`}<p class="proto">If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.</p>`);
+  }
   // ---------- free launch: create an organizer account with a e-mail; the key arrives only through the e-mailed code ----------
   function openFree() {
     try { if (Number.isInteger(S.pack) && S.pack > 10) { sessionStorage.setItem("cbz-cap", String(S.pack)); } } catch {} // the size chosen on the website carries through the sign-in: Quick setup opens with it

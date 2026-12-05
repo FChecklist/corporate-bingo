@@ -437,10 +437,19 @@
     const zsel = el("select", { id: "zf-zone", "aria-label": "Time zone", onchange: (e) => { form.zone = e.target.value; form.time = ""; redo(); } });
     for (const z of ZONES) zsel.append(el("option", { value: z.id, ...(form.zone === z.id ? { selected: "" } : {}) }, z.label));
     zsel.append(el("option", { value: OTHER_ZONE, ...(form.zone === OTHER_ZONE ? { selected: "" } : {}) }, "Other"));
-    const day = el("input", { id: "zf-date", type: "date", value: form.date, ...(okZone ? { min: todayIn(now, zone) } : {}), onchange: (e) => { form.date = e.target.value; form.time = ""; redo(); } });
+    const day = el("input", { id: "zf-date", type: "date", value: form.date, ...(okZone ? { min: todayIn(now, zone) } : {}), onchange: (e) => { form.date = e.target.value; form.time = ""; whenPatch(); } }); // 1.8.2: the date box itself is never rebuilt (a rebuilt date box sends the next key to the wrong part of the date)
     const tsel = el("select", { id: "zf-time", "aria-label": "Time", onchange: (e) => { form.time = e.target.value; redo(); } }, el("option", { value: "" }, "Choose a time"));
     if (okZone && form.date) for (const t of timeOptions(form.date, zone, now)) tsel.append(el("option", { value: t.t, ...(t.passed ? { disabled: "" } : {}), ...(form.time === t.t ? { selected: "" } : {}) }, t.t));
-    box.append(head("Which day and time?", whenBad, "when")); { const w = why(whenBad, "when"); if (w) box.append(w); } box.append(el("label", { for: "zf-date", text: "Day" }), day, el("label", { for: "zf-time", text: "Time" }), tsel, el("label", { for: "zf-zone", text: "Time zone" }), zsel);
+    let whenHead = head("Which day and time?", whenBad, "when"); box.append(whenHead); { const w = why(whenBad, "when"); if (w) box.append(w); } box.append(el("label", { for: "zf-date", text: "Day" }), day, el("label", { for: "zf-time", text: "Time" }), tsel, el("label", { for: "zf-zone", text: "Time zone" }), zsel);
+    /** A new day, changed in place: the time list, the "elsewhere" box and the day-and-time mark follow it, and the date box keeps its node, its focus and its cursor. */
+    function whenPatch() {
+      [...tsel.querySelectorAll("option")].slice(1).forEach((o) => o.remove()); tsel.value = "";
+      if (okZone && form.date) for (const t of timeOptions(form.date, zone, Date.now())) tsel.append(el("option", { value: t.t, ...(t.passed ? { disabled: "" } : {}) }, t.t));
+      const ex = document.getElementById("zf-else"); if (ex) ex.remove();
+      const wb = (form.tried ? whenProblems(form, Date.now()) : []).filter((p) => !isOcc(p));
+      const nh = head("Which day and time?", wb, "when"); whenHead.replaceWith(nh); whenHead = nh;
+      const ow = document.getElementById("qbad-when"), nw = why(wb, "when"); if (ow) { if (nw) ow.replaceWith(nw); else ow.remove(); } else if (nw) nh.after(nw);
+    }
     if (form.zone === OTHER_ZONE) box.append(el("label", { for: "zf-zone2", text: "Time zone name, for example Asia/Tokyo" }), el("input", { id: "zf-zone2", type: "text", value: form.zoneOther, onchange: (e) => { form.zoneOther = e.target.value.trim(); redo(); } }));
     if (okZone && form.date && form.time) {
       const ms = wallToMs(form.date, form.time, zone);
