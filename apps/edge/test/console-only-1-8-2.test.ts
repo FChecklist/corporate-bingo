@@ -41,7 +41,7 @@ async function consolePaidCancelled() {
 const reopen = (g: { id: string; h: Record<string, string> }) => call("POST", `/api/z/${g.id}/reopen`, { startRound: startIn(5 * 24 * HOUR) }, g.h, T + HOUR);
 
 describe("GET /api/payments/status says how payment is taken", () => {
-  test("PAY_VIA_CONSOLE=1: viaConsole true with the console address; unset or "0": false; an odd value: null (1.8.3)", async () => {
+  test("PAY_VIA_CONSOLE=1: viaConsole true with the console address; unset or 0: false; an odd value: null (1.8.3)", async () => {
     const on = await j(await callRaw("GET", "/api/payments/status", undefined, {}, T));
     expect(on.viaConsole).toBe(true); expect(on.consoleOrigin).toBe("https://console.test");
     for (const v of ["0", undefined]) { (W.env as any).PAY_VIA_CONSOLE = v; expect((await j(await callRaw("GET", "/api/payments/status", undefined, {}, T))).viaConsole).toBe(false); }
