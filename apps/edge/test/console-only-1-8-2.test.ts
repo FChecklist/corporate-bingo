@@ -2,7 +2,7 @@
 // Refund = Moneypenny Credits, one sentence. The console's go-live gate (CONSOLE_DECISIONS, audit 047-A H2): a cancelled game paid through the console is never moved back, whatever the flag.
 // FALSIFIED BY: a status answer with no viaConsole, a console-paid cancelled game that can be reopened (flag 1, 0 or unset), an own order route that is not a polite 410 with the flag on,
 // the short /pay address not sent to the console, the wrangler switch not "1", a cancel mail without the owner's sentence, an old "stays as credit for 365 days" sentence on a customer path.
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HOUR, T, W, call, callRaw, create, j, one, organizer, publish, q, reset, restore, startIn, uid } from "./param-harness";
@@ -10,6 +10,7 @@ import { makeKeyPair, signAssertion, type Payload } from "../src/console-bridge/
 import { legacyPayGate } from "../src/console-pay";
 import { payRoute } from "../src/pay";
 
+setDefaultTimeout(60_000); // the first test of a cold run builds the schema and the console bridge
 const ROOT = join(import.meta.dir, "../../..");
 const CONSOLE_CREDIT_REOPEN = "This game's payment came back as Moneypenny Credits. Please create a new game and use the credits.";
 const OWNER = "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.";
