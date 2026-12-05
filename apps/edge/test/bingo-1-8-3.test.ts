@@ -61,8 +61,12 @@ describe("fix 3: no page allows checkout.razorpay.com", () => {
 describe("fix round 1: no razorpay host in any served CSP (payment is only via the console)", () => {
   test("pages/build.mjs and apps/web/public/_headers name no razorpay host at all", () => {
     for (const f of ["pages/build.mjs", "apps/web/public/_headers"]) {
-      const s = readFileSync(join(ROOT, f), "utf8");
-      expect([f, (s.match(/[^\s;"']*razorpay[^\s;"']*/gi) ?? [])]).toEqual([f, []]);
+      // the served CSP text: build.mjs "const ...CSP = ..." lines (trailing // comment dropped), _headers CSP lines
+      const lines = readFileSync(join(ROOT, f), "utf8").split(/\r?\n/)
+        .filter((l) => /^const [A-Z]*CSP = |Content-Security-Policy:/.test(l.trim()))
+        .map((l) => l.replace(/; \/\/ .*$/, ";"));
+      expect(lines.length).toBeGreaterThan(1);
+      expect([f, lines.filter((l) => /razorpay/i.test(l))]).toEqual([f, []]);
     }
   });
 });
