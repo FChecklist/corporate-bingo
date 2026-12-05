@@ -209,8 +209,8 @@
     document.querySelectorAll("[data-cup]").forEach((td) => { const p = TB.PACKS.find((x) => x[0] === Number(td.getAttribute("data-cup"))); if (p) td.textContent = cur === "INR" ? "₹" + p[1].toLocaleString("en-IN") : "US$ " + p[2]; });
     document.querySelectorAll("[data-cup-head]").forEach((th) => { th.textContent = cur === "INR" ? "Price in India (₹)" : "Price (US dollars)"; });
   };
-  document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-cup-c]"); if (b) { TB.setCurrency(b.getAttribute("data-cup-c")); TB.cups(); } });
   if (document.querySelector("[data-cup]")) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", TB.cups); else TB.cups(); }
+  document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-cup-c]"); if (b) { TB.setCurrency(b.getAttribute("data-cup-c")); TB.cups(); } });
 
   TB.QR = (el, text) => { /* optional: uses qrcodejs if the page loaded it */ if (window.QRCode && el) { el.innerHTML = ""; new window.QRCode(el, { text, width: 140, height: 140 }); } };
 })();
