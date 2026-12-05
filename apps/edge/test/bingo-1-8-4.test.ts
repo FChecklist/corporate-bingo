@@ -65,12 +65,13 @@ describe("audit 1.8.3 L2: the timers run whatever the flag says", () => {
     }
   });
   test("an expired credit lapses while the flag holds an odd value", async () => {
-    const { lifecycleTick } = await import("../src/lifecycle");
+    const { runTick } = await import("../src/worker");
+    await runTick(W.env as any, T - 60_000); // the tick builds its tables first
     (W.env as any).PAY_VIA_CONSOLE = "yes";
     const { CREDIT_SCHEMA } = await import("../src/credit");
     for (const sql of CREDIT_SCHEMA) W.raw.exec(sql);
     W.raw.prepare("INSERT INTO credit(id, org, eid, total_inr, remaining_inr, currency, status, expires_ms, created_ms) VALUES ('c1','o1','e1',100,100,'INR','active',?,?)").run(T - 1000, T - 400 * 86_400_000);
-    const out: any = await lifecycleTick(W.env as any, T);
+    const out: any = await runTick(W.env as any, T);
     expect(out.creditLapsed).toBe(1);
     expect((W.raw.prepare("SELECT status FROM credit WHERE id='c1'").get() as any).status).toBe("expired");
   });
