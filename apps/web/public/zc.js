@@ -200,20 +200,31 @@
     return f;
   }
   const getP = (path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), S.f);
-  const setP = (path, v) => { const ks = path.split("."), last = ks.pop(); const o = ks.reduce((x, k) => x[k], S.f); o[last] = v; if (S.bad) delete S.bad[path.split(".")[0]]; };
+  const setP = (path, v) => { const ks = path.split("."), last = ks.pop(); const o = ks.reduce((x, k) => x[k], S.f); o[last] = v; qClear(path); };
   /* 1.8.1 (owner, 5 Dec): every question in steps 1-4 says where it stands. A dark blue "Completed" once it is saved and unchanged;
      a maroon "Please recheck" with one line saying what to fix, only after a Save found it wrong (never before the person has tried). */
   const qTop = (path) => String(path).split(".")[0];
-  const qStep = (top) => [1, 2, 3, 4].find((n) => GROUPS[n].includes(top)) || 0;
-  const fieldErr = (field, msg) => Object.assign(new Error(msg), { field });
-  const qDone = (top) => { const n = qStep(top); if (!n || !S.f || !S.fBase || !isDone(n)) return false; const v = S.f[top]; if (v === undefined || v === null || v === "") return false; return JSON.stringify(v) === JSON.stringify(S.fBase[top]); };
-  const qMark = (path) => { const top = qTop(path); if (S.bad && S.bad[top]) return `<span class="zc-qm zc-qm-bad" data-qm="${top}"><span aria-hidden="true">&#10007;</span> Please recheck</span>`; return qDone(top) ? `<span class="zc-qm zc-qm-ok" data-qm="${top}"><span aria-hidden="true">&#10003;</span> Completed</span>` : ""; };
-  const qWhy = (path) => { const top = qTop(path); return S.bad && S.bad[top] ? `<span class="zc-qbad" id="qbad-${top}" role="alert">${esc(S.bad[top])}</span>` : ""; };
-  const badIn = (n) => (GROUPS[n] ? GROUPS[n].filter((k) => S.bad && S.bad[k]).length : 0);
+  const Q_EXTRA = { brandcolor: 4 }; // a question with its own mark that is not a saved key of its own (the accent colour is part of "brand")
+  const qStep = (top) => Q_EXTRA[top] || [1, 2, 3, 4].find((n) => GROUPS[n].includes(top)) || 0;
+  const fieldErr = (field, msg) => Object.assign(new Error(msg), { field }); // field: one question key, or a list of them
+  // answers that belong together: changing one takes the cross off the other (the chip and its own typed box; a switch and the questions it shows)
+  const Q_LINK = { day: ["dayo"], dayo: ["day"], time: ["timeo"], timeo: ["time"], occ: ["oname"], oname: ["occ"], inv: ["cats", "per"], bundle: ["hs"], brand: ["brandcolor"] };
+  const qClear = (path) => { if (!S.bad) return; const p = String(path), top = qTop(p); for (const k of Object.keys(S.bad)) if (k === top || p === k || p.startsWith(k + ".") || (Q_LINK[top] || []).includes(k)) delete S.bad[k]; };
+  /** Is the question of this key on the screen now? (a cross on a question that is not shown is never counted) */
+  const qShown = (k) => {
+    const f = S.f || {}; if (k === "oname") return f.occ === "Other"; if (k === "dayo") return f.day === "other"; if (k === "timeo") return f.time === "other"; if (k === "cats" || k === "per") return !!f.inv;
+    const m = /^(op|mid|cl)\.(\d+)$/.exec(k); if (m) return Number(m[2]) < (Number(f[m[1] + "N"]) || 0);
+    return true;
+  };
+  const qDone = (top) => { const n = qStep(top); if (!n || !S.f || !S.fBase || !isDone(n)) return false; const v = S.f[top]; if (v === undefined || v === null || v === "") return false; const j = JSON.stringify(v); return j === JSON.stringify(S.fBase[top]) || !!(S.saved && S.saved[top] === j); };
+  const qMark = (key) => { if (S.bad && S.bad[key]) return `<span class="zc-qm zc-qm-bad" data-qm="${key}"><span aria-hidden="true">&#10007;</span> Please recheck</span>`; return !String(key).includes(".") && qDone(key) ? `<span class="zc-qm zc-qm-ok" data-qm="${key}"><span aria-hidden="true">&#10003;</span> Completed</span>` : ""; };
+  const qWhy = (key) => (S.bad && S.bad[key] ? `<span class="zc-qbad" id="qbad-${String(key).replace(/\./g, "-")}" role="alert">${esc(S.bad[key])}</span>` : "");
+  const badIn = (n) => Object.keys(S.bad || {}).filter((k) => qStep(qTop(k)) === n && qShown(k)).length;
   const usedMoments = () => { const f = S.f, t = Number(f.tix) || 1, lim = maxFor(t); const n = (rows, N, cap) => rows.slice(0, Math.min(N, cap)).filter((m) => !momentEmpty(m)).length; return n(f.op, f.opN, lim.op) + n(f.mid, f.midN, lim.mid) + f.lucky.length + n(f.cl, f.clN, lim.cl); };
 
   // ---------- small pieces ----------
-  const lbl = (id, t) => { const top = String(id).startsWith("f-") ? String(id).slice(2).split("-")[0] : ""; return top && qStep(top) ? `<span class="zc-lblrow"><label class="zc-lbl" for="${id}">${t}</label>${qMark(top)}</span>${qWhy(top)}` : `<label class="zc-lbl" for="${id}">${t}</label>`; };
+  const LBL_KEY = { "f-brand-name": "brand" }; // a label whose box is part of a bigger answer
+  const lbl = (id, t) => { const s = String(id), key = LBL_KEY[s] || (s.startsWith("f-") && !s.slice(2).includes("-") ? s.slice(2) : ""); return key && qStep(key) ? `<span class="zc-lblrow"><label class="zc-lbl" for="${id}">${t}</label>${qMark(key)}</span>${qWhy(key)}` : `<label class="zc-lbl" for="${id}">${t}</label>`; };
   const fid = (path) => "f-" + path.replace(/\./g, "-");
   const inp = (path, o = {}) => `<input id="${fid(path)}" class="zc-in" data-fi="${path}"${o.type ? ` type="${o.type}"` : ""}${o.ph ? ` placeholder="${esc(o.ph)}"` : ""}${o.max ? ` maxlength="${o.max}"` : ""}${o.attrs ? " " + o.attrs : ""} value="${esc(getP(path))}">`;
   const chip = (path, v, l, multi) => { const cur = getP(path); const on = multi ? (cur || []).includes(v) : String(cur) === String(v); return `<button type="button" class="zc-chip${on ? " on" : ""}" data-ck="${path}" data-v="${esc(v)}"${multi ? ' data-multi="1"' : ""} aria-pressed="${on}">${esc(l)}</button>`; };
@@ -227,7 +238,7 @@
     inv: "Each guest sends the invites on WhatsApp. The people they invite can play, but cannot invite anyone else.", per: "The most people one guest can invite.", cats: "The kinds of guests they may invite.",
   };
   const hintOf = (path) => (HINTS[path] ? `<span class="zc-hint2">${HINTS[path]}</span>` : "");
-  const grp = (path, label, opts, multi) => `<span class="zc-lblrow"><span class="zc-lbl" id="${gid(path)}">${label}</span>${qMark(path)}</span>${qWhy(path)}<div class="zc-chips" role="group" aria-labelledby="${gid(path)}">${opts.map(([v, l]) => chip(path, v, l, multi)).join("")}</div>${hintOf(path)}`;
+  const grp = (path, label, opts, multi) => `<span class="zc-lblrow"><span class="zc-lbl" id="${gid(path)}">${label}</span>${path.includes(".") ? "" : qMark(path)}</span>${path.includes(".") ? "" : qWhy(path)}<div class="zc-chips" role="group" aria-labelledby="${gid(path)}">${opts.map(([v, l]) => chip(path, v, l, multi)).join("")}</div>${hintOf(path)}`;
   const bchip = (path, label) => { const on = !!getP(path); return `<button type="button" class="zc-chip${on ? " on" : ""}" data-bool="${path}" aria-pressed="${on}">${esc(label)}</button>${hintOf(path)}`; };
   const cont = (n, label) => `<div class="zc-foot"><button class="zc-btn" type="button" data-save="${n}">${label || "Continue"}</button></div>`;
   const save = (n, label) => `<div class="zc-foot"><button class="zc-btn" type="button" data-save="${n}">${label || "Save and continue"}</button></div>`;
@@ -341,7 +352,7 @@
   function brandBox() {
     const b = S.f.brand;
     return `<div class="zc-block" id="brandbox"><h3>Your brand on the card</h3>${small("Shown at the top of every guest's card. All of it is optional.")}${lbl("f-brand-name", "Company name")}${inp("brand.name", { max: 40, ph: "Company name" })}
-      <span class="zc-lbl" id="gl-brandcolor">Accent colour</span><div class="zc-chips" role="group" aria-labelledby="gl-brandcolor">${BRAND_COLORS.map(([v, l]) => `<button type="button" class="zc-chip${b.color === v ? " on" : ""}" data-ck="brand.color" data-v="${v}" aria-pressed="${b.color === v}"><span class="zc-sw" style="background:${v}" aria-hidden="true"></span>${l}</button>`).join("")}</div>
+      <span class="zc-lblrow"><span class="zc-lbl" id="gl-brandcolor">Accent colour</span>${qMark("brandcolor")}</span>${qWhy("brandcolor")}<div class="zc-chips" role="group" aria-labelledby="gl-brandcolor">${BRAND_COLORS.map(([v, l]) => `<button type="button" class="zc-chip${b.color === v ? " on" : ""}" data-ck="brand.color" data-v="${v}" aria-pressed="${b.color === v}"><span class="zc-sw" style="background:${v}" aria-hidden="true"></span>${l}</button>`).join("")}</div>
       ${lbl("brandlogo", "Small logo (optional)")}<input id="brandlogo" class="zc-in" type="file" accept="image/png,image/jpeg,image/webp">${small(LOGO_RULES)}${b.logo ? `<div class="zc-logo"><img src="${esc(b.logo)}" alt="Your logo" width="48" height="48"><button type="button" class="zc-mini zc-danger" id="logorm">Remove logo</button></div>` : ""}${S.logoNote ? `<p class="zc-small zc-warnt" id="logonote" role="status">${esc(S.logoNote)}</p>` : small("It is made small for you, under 30 KB.")}
       ${previewButton()}</div>`;
   }
@@ -390,7 +401,7 @@
       : `<div class="zc-inline"><label class="zc-sr" for="${fid(p + ".v")}">${m.k === "yt" ? "The YouTube link" : m.k === "aud" ? "The audio file link" : m.k === "slides" ? "The slides link" : "The video file link"}</label>${inp(p + ".v", { ph: m.k === "yt" ? "Paste the YouTube link" : m.k === "aud" ? "Paste the audio file link" : "Paste the video file link", max: 300 })}<button type="button" class="zc-mini" data-test="${p}">Test it</button></div>
          <p class="zc-small" data-lk="${p}">${noteHtml(p)}</p>${lbl(fid(p + ".t"), "Title guests see")}${inp(p + ".t", { ph: "Title", max: 80 })}`;
     const secs = g === "cl" ? "" : `${lbl(fid(p + ".s"), "How long (seconds, optional)")}${inp(p + ".s", { type: "number", attrs: `min="15" max="${g === "op" ? 120 : 600}" step="3"`, ph: "60" })}`;
-    return `<div class="zc-box"><b class="zc-bt">${esc(title)}</b>${grp(p + ".k", "What is it?", kinds)}${inputs}${secs}${m.after ? small("Set earlier to play after number " + m.after + ".") : ""}</div>`;
+    return `<div class="zc-box"><span class="zc-lblrow"><b class="zc-bt">${esc(title)}</b>${qMark(p)}</span>${grp(p + ".k", "What is it?", kinds)}${qWhy(p)}${inputs}${secs}${m.after ? small("Set earlier to play after number " + m.after + ".") : ""}</div>`;
   }
   const countChips = (path, max) => grp(path, "How many?", Array.from({ length: max + 1 }, (_, n) => [String(n), String(n)]));
   function stepBrand() {
@@ -1199,7 +1210,7 @@
   /** Brings the form in line with what the server holds, step by step, but never over a step the person has started changing (an AI may be changing the draft at the same time). */
   function syncForm() {
     const fresh = formFromServer();
-    if (!S.f || S.fFor !== eid) { S.f = fresh; S.fBase = JSON.parse(JSON.stringify(fresh)); S.fFor = eid; return; }
+    if (!S.f || S.fFor !== eid) { S.bad = {}; S.saved = {}; S.f = fresh; S.fBase = JSON.parse(JSON.stringify(fresh)); S.fFor = eid; return; }
     for (const n of [1, 2, 3, 4]) { if (GROUPS[n].every((k) => JSON.stringify(S.f[k]) === JSON.stringify(S.fBase[k]))) GROUPS[n].forEach((k) => (S.f[k] = fresh[k])); }
     S.f.legacy = fresh.legacy; S.fBase = JSON.parse(JSON.stringify(fresh)); // what the server holds decides which of the four quiet choices an older game still shows
   }
@@ -1348,7 +1359,9 @@
   const MSG_PAST = "Please choose a start time in the future (at least 2 hours ahead is best).";
   function startOf(f) {
     const date = f.day === "other" ? f.dayo : f.day, time = f.time === "other" ? f.timeo : f.time;
-    if (!date || !time) throw new Error("Pick the day and the time.");
+    const dk = f.day === "other" ? "dayo" : "day", tk = f.time === "other" ? "timeo" : "time"; // the cross goes on the box the person fills in
+    if (!date && !time) throw fieldErr([dk, tk], "Pick the day and the time.");
+    if (!date) throw fieldErr(dk, "Pick the day."); if (!time) throw fieldErr(tk, "Pick the time.");
     const [y, mo, d] = date.split("-").map(Number), [h, mi] = time.split(":").map(Number);
     return localToUtc(y, mo, d, h, mi);
   }
@@ -1366,25 +1379,48 @@
     const lucky = f.lucky.map((l) => ({ kind: "lucky", title: prizeText(l.pt, l.pd) || "Lucky draw", winners: Number(l.win) || 3, ...(l.style === "scratch" ? { style: "scratch" } : {}), ...(l.after ? { after: l.after, seconds: l.sec || 60 } : {}) }));
     return { tickets: t, opening: rows("op", f.opN, lim.op, false), breaks: [...rows("mid", f.midN, lim.mid, true), ...lucky], closing: rows("cl", f.clN, lim.cl, false) };
   }
+  /** The question a known server refusal is about ("" when it is not known: the message then stays at the top only). */
+  function serverField(n, m) {
+    const f = S.f; if (!f) return "";
+    if (n === 2 && /participants|people/i.test(m)) return "cap";
+    if (n === 4 && /brand colours/i.test(m)) return "brandcolor";
+    if (n === 4 && /brand name|logo/i.test(m)) return "brand";
+    if (n !== 4) return "";
+    const lim = maxFor(Number(f.tix) || 1), v = (x) => String(x.v || "").trim();
+    const pick = (ok) => { for (const g of ["op", "mid", "cl"]) { const N = Math.min(Number(f[g + "N"]) || 0, lim[g]); for (let i = 0; i < N; i++) { const x = f[g][i]; if (x && !momentEmpty(x) && ok(x, g)) return g + "." + i; } } return ""; };
+    if (/must start with https/i.test(m)) return pick((x) => x.k !== "msg" && v(x) && !v(x).startsWith("/") && !/^https:\/\/[^\s<>"'`]+$/i.test(v(x)));
+    if (/not a YouTube video link/i.test(m)) return pick((x) => x.k === "yt" && v(x) && !ytC(v(x)));
+    if (/needs a link/i.test(m)) return pick((x) => x.k !== "msg" && x.k !== "slides" && !v(x));
+    if (/seconds/i.test(m)) return pick((x, g) => { const t = String(x.s || "").trim(), z = Number(t); return g !== "cl" && t !== "" && (!Number.isInteger(z) || z < 15 || z % 3 !== 0 || z > (g === "op" ? 120 : 600)); });
+    return "";
+  }
   async function saveStep(n) {
     S.toast = "";
     try {
       const f = S.f;
       if (role() === "cohost") { markDone(n); return advance(n); }
-      if (n === 1) { const name = f.occ === "Other" ? (f.oname || "").trim() : f.occ, ms = startOf(f); if (!(ms > Date.now())) throw fieldErr("time", MSG_PAST); const lastMs = S.info && S.info.moveUntilMs ? S.info.moveUntilMs - 1 : Date.now() + 30 * 86400000; if (ms > lastMs) throw fieldErr("day", S.info && S.info.moveUntilMs ? "Your credit and your game last 365 days from the payment, so a paid game can be moved to any day within 365 days of it. Please pick an earlier date." : "A game that is not paid for yet can start at most 30 days from today. Once it is paid, the Organizer can move it to any day within 365 days of the payment."); await call("PATCH", `/api/z/${eid}/settings`, { name, startRound: ZG.roundAt(ms), tz: TZ }); }
+      if (n === 1) { const name = f.occ === "Other" ? (f.oname || "").trim() : f.occ; if (!name) throw fieldErr("oname", "Please write a name for your game."); const ms = startOf(f); if (!(ms > Date.now())) throw fieldErr(f.time === "other" ? "timeo" : "time", MSG_PAST); const lastMs = S.info && S.info.moveUntilMs ? S.info.moveUntilMs - 1 : Date.now() + 30 * 86400000; if (ms > lastMs) throw fieldErr(f.day === "other" ? "dayo" : "day", S.info && S.info.moveUntilMs ? "Your credit and your game last 365 days from the payment, so a paid game can be moved to any day within 365 days of it. Please pick an earlier date." : "A game that is not paid for yet can start at most 30 days from today. Once it is paid, the Organizer can move it to any day within 365 days of the payment."); await call("PATCH", `/api/z/${eid}/settings`, { name, startRound: ZG.roundAt(ms), tz: TZ }); }
       else if (n === 2) { { const c = Number(f.cap); if (!Number.isInteger(c) || c < 1) throw fieldErr("cap", "Please give the number of participants, for example 180."); if (c > 10000) throw fieldErr("cap", "For more than 10,000 participants, please write from the contact page and it will be arranged."); } if (f.inv && !f.cats.length) throw fieldErr("cats", "Pick at least one kind of guest."); await call("PATCH", `/api/z/${eid}/settings`, { cap: Number(f.cap), callSeconds: Number(f.spd), tickets: Number(f.tix), mark: f.mk === "tap" ? "tap" : "auto", join: f.gj === "phone" ? "phone" : "name", rounds: Number(f.rnd), whoCanJoin: "list", verify: "id", idKind: f.idk === "email" ? "email" : "emp", employeesOnly: f.inv ? false : !!f.emp, roomMode: !!f.room, invites: { on: !!f.inv, per: Number(f.per) || 4, cats: f.cats } }); } // 20 Nov 2026: every game is for the people on its list, by ID; an ID that is not listed waits for a yes
       else if (n === 3) { const rewards = rewardsOut(f); if (!rewards.length) throw fieldErr("hs", "Tick at least one prize."); await call("PATCH", `/api/z/${eid}/settings`, { tickets: Number(f.tix), rewards }); }
       else if (n === 4) {
         const bn = (f.brand.name || "").trim(), bc = f.brand.color || "", bl = f.brand.logo || "", brandChanged = JSON.stringify(f.brand) !== JSON.stringify((S.fBase || {}).brand);
         if (brandChanged && (bn || bc || bl) && !bn) throw fieldErr("brand", "Add your company name for the top of the card, or clear the colour and logo.");
-        if (brandChanged && (bn || bl) && !bc) throw fieldErr("brand", "Pick an accent colour for your company strip.");
+        if (brandChanged && (bn || bl) && !bc) throw fieldErr("brandcolor", "Pick an accent colour for your company strip.");
         await call("PATCH", `/api/z/${eid}/settings`, { ...momentsOut(f), ...(brandChanged ? { brand: bn ? { name: bn, color: bc, ...(bl ? { logo: bl } : {}) } : {} } : {}) });
       }
-      if (S.bad && GROUPS[n]) for (const k of GROUPS[n]) delete S.bad[k];
+      if (n <= 4 && GROUPS[n]) { S.saved = S.saved || {}; for (const k of GROUPS[n]) S.saved[k] = JSON.stringify(S.f[k] === undefined ? null : S.f[k]); } // what was really saved: "Completed" while the answer stays the same
+      if (S.bad) for (const k of Object.keys(S.bad)) if (qStep(qTop(k)) === n) delete S.bad[k];
       if (n === 1 && S.cloneNew === eid) S.cloneDated = eid;
       if (n <= 4) { markDone(n); S.note = "Saved."; await refreshEng(); return advance(n); }
       markDone(n); advance(n);
-    } catch (e) { S.toast = friendly(e); S.bad = S.bad || {}; if (e && e.field) S.bad[e.field] = e.message; redraw(); if (e && e.field) { const q = document.getElementById("qbad-" + e.field); if (q && q.scrollIntoView) { try { q.scrollIntoView({ block: "center", behavior: "auto" }); } catch { /* not every browser */ } const c = q.nextElementSibling; const t = c && (c.matches("input,select,textarea,button") ? c : c.querySelector("input,select,textarea,button")); if (t && t.focus) t.focus(); return; } } go("sec" + n); }
+    } catch (e) {
+      S.toast = friendly(e); S.bad = S.bad || {};
+      const keys = e && e.field ? [].concat(e.field) : e && e.status >= 400 && e.status < 500 ? [serverField(n, String(e.message || ""))].filter(Boolean) : []; // a known refusal of the server goes on its question; anything else stays the message at the top
+      for (const k of keys) S.bad[k] = e.message;
+      redraw();
+      if (keys.length) { const q = document.getElementById("qbad-" + String(keys[0]).replace(/\./g, "-")); if (q && q.scrollIntoView) { try { q.scrollIntoView({ block: "center", behavior: "auto" }); } catch { /* not every browser */ } const c = q.nextElementSibling; const t = c && (c.matches("input,select,textarea,button") ? c : c.querySelector("input,select,textarea,button")); if (t && t.focus) t.focus(); return; } }
+      go("sec" + n);
+    }
   }
 
   // ---------- quick setup: make the draft ----------
@@ -1450,9 +1486,9 @@
   };
   function applyBundle(b) { applyBundleTo(S.f, b); }
   function onField(el) {
-    const path = el.dataset.fi, had = !!(S.bad && S.bad[qTop(path)]);
+    const path = el.dataset.fi, had = S.bad ? Object.keys(S.bad).length : 0;
     setP(path, el.value);
-    if (had) { const id = el.id, at = el.selectionStart; redraw(); const k = id && document.getElementById(id); if (k) { k.focus(); try { if (at != null) k.setSelectionRange(at, at); } catch { /* a number or date box has no caret position */ } } return; } // the "Please recheck" goes as soon as the answer changes
+    if (had !== (S.bad ? Object.keys(S.bad).length : 0)) { const id = el.id, at = el.selectionStart; redraw(); const k = id && document.getElementById(id); if (k) { k.focus(); try { if (at != null) k.setSelectionRange(at, at); } catch { /* a number or date box has no caret position */ } } return; } // the "Please recheck" goes as soon as the answer changes
     if (/^hs\.[a-z0-9]+\.(pd|per\.\d+\.pd)$/.test(path)) S.f.hs[path.split(".")[1]].dirty = true;
     const lk = document.querySelector(`[data-lk="${path.replace(/\.(v|t|s)$/, "")}"]`);
     if (lk && /\.v$/.test(path)) lk.innerHTML = noteHtml(path.replace(/\.v$/, ""));

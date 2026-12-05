@@ -61,3 +61,137 @@ describe("question marks in the organizer steps", () => {
     expect(p.$(".zc-qm-bad")).toBeNull();
   });
 });
+
+// Fix round 1 (audit A of c1f7dd2, findings F1-F9): each test below failed on c1f7dd2.
+const IST = 5.5 * 3600000, ymd = (ms: number) => new Date(ms + IST).toISOString().slice(0, 10);
+const marksOf = (p: Page) => [...p.win.document.querySelectorAll("[data-qm]")].map((m: any) => m.getAttribute("data-qm") + ":" + (m.classList.contains("zc-qm-ok") ? "ok" : "bad"));
+const head = (p: Page, n: number) => { const h = p.$(`#sec${n} .zc-qm-head`); return h ? h.textContent.trim() : ""; };
+const focused = (p: Page) => { const a = p.win.document.activeElement; return a ? a.id || `${a.getAttribute("data-ck")}=${a.getAttribute("data-v")}` : ""; };
+async function game(id: string, over: Record<string, unknown> = {}) {
+  const o = await organizer();
+  for (const g of [id, ...(over.also ? [over.also as string] : [])]) expect((await o.api("POST", "/api/z", { id: g, startRound: roundAt(T) + 1200, callSeconds: 12, cap: 100 }, o.aiKey)).status).toBe(200);
+  const p = await page(o, "/zc?e=" + id); await p.waitFor((x) => /Hello/.test(x));
+  return p;
+}
+async function openStep(p: Page, n: number, ready: string) { p.click(`.zc-dot[data-open="${n}"]`); await until(() => !!p.$(ready)); }
+const pressSave = async (p: Page, n: number, done: () => boolean) => { p.click(`[data-save="${n}"]`); await until(done); };
+
+describe("fix round 1: the cross sits on the right question, clears on change, and Completed is never false", () => {
+  test("F1/F2: an empty other date and other time each get a cross on their own box; typing a date clears only the date cross", async () => {
+    const p = await game("QM-F1");
+    await openStep(p, 1, '[data-ck="day"]');
+    p.click('[data-ck="day"][data-v="other"]'); p.click('[data-ck="time"][data-v="other"]');
+    typeIn(p, "#f-dayo", ""); typeIn(p, "#f-timeo", "");
+    await pressSave(p, 1, () => !!p.$(".zc-qm-bad"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad")).sort()).toEqual(["dayo:bad", "timeo:bad"]);
+    expect(head(p, 1)).toContain("2 to recheck");
+    expect(focused(p)).toBe("f-dayo");
+    typeIn(p, "#f-dayo", ymd(T + 2 * 86400000));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["timeo:bad"]);
+    expect(head(p, 1)).toContain("1 to recheck");
+  });
+
+  test("F2: a date too far ahead is marked on the date box, focus goes there, and a new date clears it", async () => {
+    const p = await game("QM-F2");
+    await openStep(p, 1, '[data-ck="day"]');
+    p.click('[data-ck="day"][data-v="other"]'); typeIn(p, "#f-dayo", ymd(T + 60 * 86400000)); p.click('[data-ck="time"][data-v="10:00"]');
+    await pressSave(p, 1, () => !!p.$(".zc-qm-bad"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["dayo:bad"]);
+    expect(focused(p)).toBe("f-dayo");
+    typeIn(p, "#f-dayo", ymd(T + 3 * 86400000));
+    expect(p.$(".zc-qm-bad")).toBeNull();
+  });
+
+  test("F3: Other with no name is refused with a cross on the name question, never Saved; typing the name clears it", async () => {
+    const p = await game("QM-F3");
+    await openStep(p, 1, '[data-ck="occ"]');
+    p.click('[data-ck="occ"][data-v="Other"]'); typeIn(p, "#f-oname", "  ");
+    p.click('[data-ck="day"][data-v="other"]'); typeIn(p, "#f-dayo", ymd(T + 3 * 86400000)); p.click('[data-ck="time"][data-v="10:00"]');
+    await pressSave(p, 1, () => !!p.$(".zc-qm-bad"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["oname:bad"]);
+    expect(p.$("#qbad-oname").textContent).toBe("Please write a name for your game.");
+    expect(p.text()).not.toContain("Saved.");
+    expect(focused(p)).toBe("f-oname");
+    typeIn(p, "#f-oname", "Diwali night");
+    expect(p.$(".zc-qm-bad")).toBeNull();
+  });
+
+  test("F4/F9: no prize ticked gives one cross (one line, one id); a bundle clears it; after a real save the prizes say Completed", async () => {
+    const p = await game("QM-F4");
+    await openStep(p, 3, "[data-hc]");
+    for (const c of [...p.win.document.querySelectorAll("[data-hc]")] as any[]) if (c.checked) { c.checked = false; c.dispatchEvent(new p.win.Event("change", { bubbles: true })); }
+    await pressSave(p, 3, () => !!p.$(".zc-qm-bad"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["hs:bad"]);
+    p.click('[data-ck="bundle"][data-v="Classic"]');
+    expect(p.$(".zc-qm-bad")).toBeNull();
+    expect(p.win.document.querySelectorAll(".zc-qbad").length).toBe(0);
+    expect(head(p, 3)).toBe("");
+    await pressSave(p, 3, () => !p.$('[data-save="3"]') || p.text().includes("Saved."));
+    await until(() => { if (!p.$("[data-hc]")) p.click('.zc-dot[data-open="3"]'); return !!p.$('.zc-qm-ok[data-qm="hs"]'); });
+    expect(p.win.document.querySelectorAll('[data-qm="hs"]').length).toBe(1);
+  });
+
+  test("F5: a name with no accent colour is marked on the colour question and focus goes to the first colour", async () => {
+    const p = await game("QM-F5");
+    await openStep(p, 4, "#f-brand-name");
+    typeIn(p, "#f-brand-name", "Acme");
+    await pressSave(p, 4, () => !!p.$(".zc-qm-bad"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["brandcolor:bad"]);
+    expect(p.$("#qbad-brandcolor").textContent).toContain("accent colour");
+    expect(p.win.document.activeElement.getAttribute("data-ck")).toBe("brand.color");
+    p.click('[data-ck="brand.color"][data-v="#0B3D91"]');
+    expect(p.$(".zc-qm-bad")).toBeNull();
+  });
+
+  test("F6: switching invites off takes away the guest-kind cross and the heading count", async () => {
+    const p = await game("QM-F6");
+    await openStep(p, 2, "#f-cap");
+    if (!p.$('[data-ck="cats"]')) p.click('[data-bool="inv"]');
+    await until(() => !!p.$('[data-ck="cats"]'));
+    for (const b of [...p.win.document.querySelectorAll('[data-ck="cats"][aria-pressed="true"]')].map((x: any) => x.getAttribute("data-v"))) p.click(`[data-ck="cats"][data-v="${b}"]`);
+    await pressSave(p, 2, () => !!p.$(".zc-qm-bad"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["cats:bad"]);
+    p.click('[data-bool="inv"]');
+    expect(head(p, 2)).toBe("");
+    expect(p.$(".zc-qm-bad")).toBeNull();
+  });
+
+  test("F7: a moment link the server refuses (http://) is marked on that moment; changing the link clears it", async () => {
+    const p = await game("QM-F7");
+    await openStep(p, 4, '[data-ck="opN"]');
+    p.click('[data-ck="opN"][data-v="1"]'); await until(() => !!p.$('[data-ck="op.0.k"]'));
+    p.click('[data-ck="op.0.k"][data-v="yt"]'); await until(() => !!p.$("#f-op-0-v"));
+    typeIn(p, "#f-op-0-v", "http://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    await pressSave(p, 4, () => !!p.$(".zc-qm-bad") || !!p.$(".zc-toast"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["op.0:bad"]);
+    expect(p.$("#qbad-op-0").textContent).toContain("https://");
+    expect(head(p, 4)).toContain("1 to recheck");
+    expect(focused(p)).toBe("f-op-0-v");
+    typeIn(p, "#f-op-0-v", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    expect(p.$(".zc-qm-bad")).toBeNull();
+  });
+
+  test("F8: a cross on game A never shows on game B", async () => {
+    const p = await game("QM-A", { also: "QM-B" });
+    await openStep(p, 2, "#f-cap");
+    typeIn(p, "#f-cap", "0");
+    await pressSave(p, 2, () => !!p.$(".zc-qm-bad"));
+    p.click("#back"); await until(() => !!p.$('[data-open-game="QM-B"]'));
+    p.click('[data-open-game="QM-B"]'); await p.waitFor((x) => /Hello/.test(x));
+    await openStep(p, 2, "#f-cap");
+    expect(p.$(".zc-qm-bad")).toBeNull(); expect(p.$(".zc-qbad")).toBeNull(); expect(head(p, 2)).toBe("");
+  });
+
+  test("F9: after a real save of step 1 the occasion and the day say Completed", async () => {
+    const p = await game("QM-F9");
+    await openStep(p, 1, '[data-ck="occ"]');
+    p.click('[data-ck="occ"][data-v="Holiday party"]');
+    p.click('[data-ck="day"][data-v="other"]'); typeIn(p, "#f-dayo", ymd(T + 3 * 86400000)); p.click('[data-ck="time"][data-v="10:00"]');
+    await pressSave(p, 1, () => !p.$('[data-save="1"]') || p.text().includes("Saved."));
+    await until(() => { if (!p.$('[data-ck="occ"]')) p.click('.zc-dot[data-open="1"]'); return !!p.$('.zc-qm-ok[data-qm="occ"]'); });
+    const ok = marksOf(p).filter((m) => m.endsWith(":ok"));
+    for (const k of ["occ:ok", "day:ok", "time:ok"]) expect(ok).toContain(k);
+    expect(p.$(".zc-qm-bad")).toBeNull();
+  });
+});
+
