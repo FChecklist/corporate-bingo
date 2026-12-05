@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.3 (5 Dec 2026) - Small safety fixes after the 1.8.2 audits.
+
+**What changed for you**
+- The agreement line under every button that agrees to the Terms now also says "Corporate Bingo Terms, Version 2026-12-05". `/terms` still opens the one legal document on home.corporatetambola.com (owner decision, 1 Nov 2026), so this is where the Bingo version is shown.
+- `autoupdate.js` clears every older `cb-game-*` copy and keeps only the current one; the service worker cache is now `cb-game-v35`.
+- `checkout.razorpay.com` is gone from every Content-Security-Policy (`pages/build.mjs`, `apps/web/public/_headers`); the IT Services frame the console path needs stays.
+- One shared helper (`apps/edge/src/pay-flag.ts`) reads `PAY_VIA_CONSOLE`: exactly "1" = console, unset or "0" = old own path, anything else = nothing is payable. `GET /api/payments/status` now answers `viaConsole: null` for an odd value (was `false`, which the screens read as the own pay path).
+- Prices, the seller name, the brand and the test switch are not changed.
+
 ## 1.8.2 (5 Dec 2026) - Every game is paid only through the console.
 
 **What changed for you**

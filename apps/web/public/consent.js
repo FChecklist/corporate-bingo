@@ -23,13 +23,13 @@
   const style = () => {
     if (document.getElementById("cbc-style")) return;
     const s = document.createElement("style"); s.id = "cbc-style";
-    s.textContent = ".cbc{margin:10px 0;text-align:left}.cbc-note{margin:0;font-size:12px;line-height:1.45;color:#5b6b73}.cbc-note a{color:inherit;text-decoration:underline}";
+    s.textContent = ".cbc{margin:10px 0;text-align:left}.cbc-note{margin:0;font-size:12px;line-height:1.45;color:#5b6b73}.cbc-note a{color:inherit;text-decoration:underline}.cbc-ver{margin:2px 0 0;font-size:11px;color:#5b6b73}";
     document.head.appendChild(s);
   };
-  /** The notice, as HTML: one small line with three links. Nothing to tick. */
+  /** The notice, as HTML: one small line with three links, and (1.8.3) the Bingo Terms version under it, because /terms itself redirects to the one legal document on the home site (owner, 1 Nov 2026). Nothing to tick. */
   C.html = (kind) => {
     style();
-    return `<div class="cbc" data-cbc="${esc(kind)}" role="note"><p class="cbc-note">By continuing, you agree to the <a href="${DOC}/terms#terms" target="_blank" rel="noopener">Terms and Conditions</a>, <a href="${DOC}/privacy#privacy" target="_blank" rel="noopener">Privacy and Data</a>, and <a href="${DOC}/terms#game-rules" target="_blank" rel="noopener">Game rules</a>.</p></div>`;
+    return `<div class="cbc" data-cbc="${esc(kind)}" role="note"><p class="cbc-note">By continuing, you agree to the <a href="${DOC}/terms#terms" target="_blank" rel="noopener">Terms and Conditions</a>, <a href="${DOC}/privacy#privacy" target="_blank" rel="noopener">Privacy and Data</a>, and <a href="${DOC}/terms#game-rules" target="_blank" rel="noopener">Game rules</a>.</p><p class="cbc-ver">Corporate Bingo Terms, Version ${esc(C.version)}</p></div>`;
   };
   /** Going ahead is the agreement: every point counts as agreed. */
   C.ticked = (root, kind) => Object.keys(C.text[kind] || {});

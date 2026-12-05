@@ -6,6 +6,7 @@
 // An entitlement is what lets an organizer create one engagement of up to `pack` participants; without one, creating is refused.
 // Needs the `nodejs_compat` flag (billing uses node:crypto HMAC). Test mode (env.TEST_MODE = "1", never in production) fulfils without Razorpay.
 import { recordFunnelForOrg } from "./visits";
+import { payFlag, payViaConsole, ownPayAllowed } from "./pay-flag";
 import { recordFun } from "./funnel";
 import { accountEmail, refusedMail } from "./emailkey";
 import { plainToHtml, tagSubject, withFooter, withMarkText } from "./brand";
@@ -67,7 +68,7 @@ const rzpOf = (env: PayEnv): (RazorpayConfig) | null => (env.RAZORPAY_KEY_ID && 
  * Without PAY_SERVICE_KEY, or if the central service cannot be reached, the order is opened directly with Razorpay exactly as before (the webhook still reaches the ledger).
  */
 async function placeOrder(env: PayEnv, rzp: RazorpayConfig, o: { amountMinor: number; currency: "INR" | "USD"; receipt: string; notes: Record<string, string>; plan: string; user?: string | null; email?: string; gameId?: string | null }): Promise<CreatedOrder> {
-  if (env.PAY_VIA_CONSOLE === "1") throw new Error(PAY_IN_CONSOLE); // no central or direct-Razorpay order while the console takes the payment
+  if (!ownPayAllowed(env)) throw new Error(PAY_IN_CONSOLE); // no central or direct-Razorpay order while the console takes the payment
   const c = centralOf(env);
   if (c) {
     try {
@@ -431,8 +432,8 @@ export async function payRoute(req: Request, env: PayEnv, now: number, spend: (n
   const rzp = rzpOf(env); const mode = payMode(env);
   const busy = () => json({ error: "It is very busy right now. Please try again in a few minutes." }, 503);
 
-  if (req.method === "GET" && p === "/api/payments/status") { const co = company(env); return json({ mode: (await getMode(env)) === "TEST" ? "test" : mode, siteMode: await getMode(env), freeLaunch: freeLaunch(env), freeCap: FREE_CAP, brand: brand.name, legalEntity: co.legalName, missingCompanyDetails: companyGaps(co), international: env.RAZORPAY_INTERNATIONAL === "1", viaConsole: env.PAY_VIA_CONSOLE === "1", consoleOrigin: ((env as { CONSOLE_ORIGIN?: string }).CONSOLE_ORIGIN || "https://console.corporatetambola.com").replace(/\/$/, "") }); } // viaConsole (1.8.2): the screens show no pay link and no own checkout while it is true, and none either until this answer has come
-  if (env.PAY_VIA_CONSOLE === "1" && req.method === "POST" && OWN_ORDER.test(p)) return json({ error: PAY_IN_CONSOLE, code: "pay-in-console" }, 410); // 1.8.2: no own order and no direct Razorpay order, fail closed (the webhook still records money already paid)
+  if (req.method === "GET" && p === "/api/payments/status") { const co = company(env); return json({ mode: (await getMode(env)) === "TEST" ? "test" : mode, siteMode: await getMode(env), freeLaunch: freeLaunch(env), freeCap: FREE_CAP, brand: brand.name, legalEntity: co.legalName, missingCompanyDetails: companyGaps(co), international: env.RAZORPAY_INTERNATIONAL === "1", viaConsole: payFlag(env) === "closed" ? null : payViaConsole(env), consoleOrigin: ((env as { CONSOLE_ORIGIN?: string }).CONSOLE_ORIGIN || "https://console.corporatetambola.com").replace(/\/$/, "") }); } // viaConsole (1.8.2): the screens show no pay link and no own checkout while it is true, and none either until this answer has come
+  if (!ownPayAllowed(env) && req.method === "POST" && OWN_ORDER.test(p)) return json({ error: PAY_IN_CONSOLE, code: "pay-in-console" }, 410); // 1.8.2: no own order and no direct Razorpay order, fail closed (the webhook still records money already paid)
 
   // The public pay link (paylink.ts): anyone holding the token sees the game's name, start and price, and may pay for THIS game only.
   const plm = p.match(/^\/api\/paylink\/([0-9a-f]{48})(\/checkout)?$/);

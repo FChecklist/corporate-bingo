@@ -1,0 +1,47 @@
+// 1.8.3 (5 Dec 2026): Bingo's own terms address redirects to the one legal document (owner, 1 Nov 2026), so the Bingo Terms version is shown where consent is shown;
+// autoupdate.js clears every old cb-game-* copy except the current one; the service worker is on cb-game-v35.
+// FALSIFIED BY: a consent notice without "Corporate Bingo Terms, Version <TERMS_VERSION>"; autoupdate keeping an old cb-game-* cache or deleting the current one; zsw.js and autoupdate.js naming different caches.
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Window } from "happy-dom";
+import { TERMS_VERSION } from "../../edge/src/brand";
+
+const PUB = join(import.meta.dir, "../public");
+const rd = (f: string) => readFileSync(join(PUB, f), "utf8");
+
+describe("fix 1: the Bingo Terms version is shown where consent is shown", () => {
+  test("every consent notice shows Corporate Bingo Terms, Version = TERMS_VERSION (2026-12-05), under the unchanged notice line", () => {
+    const win: any = new Window({ url: "http://localhost/" });
+    new Function("window", "document", rd("consent.js"))(win, win.document);
+    expect(TERMS_VERSION).toBe("2026-12-05");
+    for (const kind of ["K1", "K2", "K3", "K4", "K5", "K6"]) {
+      const host = win.document.createElement("div"); host.innerHTML = win.CBConsent.html(kind); win.document.body.appendChild(host);
+      expect([kind, host.querySelector(".cbc-ver")?.textContent]).toEqual([kind, `Corporate Bingo Terms, Version ${TERMS_VERSION}`]);
+      expect([kind, host.querySelector(".cbc-note")?.textContent]).toEqual([kind, "By continuing, you agree to the Terms and Conditions, Privacy and Data, and Game rules."]);
+    }
+    win.close();
+  });
+});
+
+describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept", () => {
+  test("zsw.js is on cb-game-v35 and autoupdate.js keeps exactly that name", () => {
+    expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v35");
+    expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v35");
+  });
+  test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps cb-game-v35 and other caches", async () => {
+    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "ct-game-v1", "tb-app-v2", "other-cache"]);
+    let reloaded = 0, calls = 0;
+    const caches = { keys: async () => [...store], delete: async (k: string) => store.delete(k) };
+    const fetch = async () => ({ ok: true, json: async () => ({ commit: "c" + ++calls, builtAt: "b", rev: "r" }) });
+    const win: any = { caches, addEventListener() {} };
+    const doc = { activeElement: null, hidden: false, addEventListener() {}, readyState: "complete" };
+    const loc = { pathname: "/zc", reload: () => { reloaded++; } };
+    const ss = { getItem: () => "", setItem() {} };
+    const src = rd("autoupdate.js").replace(/(["'`])__BUILT__/, JSON.stringify("old|x|"));
+    new Function("window", "document", "location", "caches", "fetch", "sessionStorage", "setInterval", src)(win, doc, loc, caches, fetch, ss, () => 0);
+    const t0 = Date.now(); while (!reloaded && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20));
+    expect(reloaded).toBe(1);
+    expect([...store].sort()).toEqual(["cb-game-v35", "other-cache"]);
+  });
+});
