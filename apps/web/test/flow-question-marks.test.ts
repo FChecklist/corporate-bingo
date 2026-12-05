@@ -60,3 +60,17 @@ test("the maroon line has a light colour in dark mode (contrast at least 4.5:1 o
   const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
   expect(ratio(m![1]!, "#101a30")).toBeGreaterThanOrEqual(4.5);
 });
+
+test("after a good save, typing a new game name takes Completed off the occasion at once; typing the saved name back brings it back", async () => {
+  const { d, F, win } = page();
+  F.form.occ = "Other"; F.form.oname = "Party A"; F.form.date = later; F.form.time = "11:00"; F.draw();
+  await save(d);
+  F.state.open = 1; F.draw();
+  expect(marks(d)).toEqual(["occ:ok", "when:ok"]);
+  const type = (v: string) => { const box = d.getElementById("zf-oname"); box.focus(); box.value = v; box.dispatchEvent(new win.Event("input", { bubbles: true })); };
+  type("Party B");
+  expect(marks(d)).toEqual(["when:ok"]);
+  expect(d.activeElement && d.activeElement.id).toBe("zf-oname");
+  type("Party A");
+  expect(marks(d)).toEqual(["occ:ok", "when:ok"]);
+});

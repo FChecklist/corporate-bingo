@@ -1,15 +1,15 @@
 {
  "note": "Copied from the console repo (packages/game-pack). Do not edit here: change it there, then run tools/vendor-pack.mjs --game <this game>.",
- "localChanges": "Bingo 1.8.1: zc-flow.js and zc-flow.css carry the step-1 question marks (Completed / Please recheck). The same change is in the console repo, branch game-pack-question-marks (packages/game-pack). This copy was already older than the console source and was edited here in 1.8.0, so the hashes below are the console source of the last re-vendor, not these files; a full re-vendor is a separate decision.",
+ "localChanges": "These hashes are the files in this folder (Bingo 1.8.1), not the console source. zc-flow.js and zc-flow.css carry the step-1 question marks (Completed / Please recheck); the step-1 code is byte-identical to the console repo, branch game-pack-question-marks (packages/game-pack). The rest of this pack was already older than the console source and was edited here in 1.8.0 (7 of 9 files differed before 1.8.1). Risk of copying the whole console pack over this folder: the console source says \"Published, free game\", \"It is a free game\" and \"Free game\" (Bingo allows only \"Free up to 10 people\"), adds a Pay step, and would drop the other Bingo 1.8.0 edits here (zone labels, fallback prices); until game-pack-question-marks is merged in the console repo it would also drop these question marks.",
  "files": {
   "confirm.js": "67057b6682771d49fb70dd5ad9c33b911a401a30c15db6a026054923d23f4e55",
-  "employee-id.js": "64856da498e8dc55623ebdbd89d5b8fc16b4146f0fd413f180acb69b717b7cf9",
-  "gamelog.html": "dd9e7de8be39b6e471f5ac2e4f7826029f652badd1bd0d21489116c5e4af021b",
-  "gamelog.js": "43d529d556b847b48cba0d70a63326fdfeaee4b65c2d94d7bf5b907869c7bb53",
+  "employee-id.js": "95a1da2a49dc5ae98a8b068392a3b01d69125be61f3e01eede4f5c2ba17b3895",
+  "gamelog.html": "0441e6600e8c0f58183093b0c80093bb2e96ff17756f5da27f3886ed0958665b",
+  "gamelog.js": "37446991606c49657d834a41ded7dd4c464741e8bd20ab56ef64b2d48b0c97a9",
   "pack.css": "b14ac831b8a133ee67e3e10e93aba009e70d1bd2c8c12a59de4c114b61908fc0",
-  "polish.js": "2023f6c7bb2f64a3ea31942c614838e0967006c7be46775bbd810f29de337bd3",
-  "runbar.js": "eedb015d9f64feb03e751ae458b4743a02b72660995abeb8ad861cd5d5e3451d",
-  "zc-flow.css": "d66882929f2ab75c0da0360f7ee71c4afecfab2099e2b5d9c62ee694a2a6f71a",
-  "zc-flow.js": "28178ad9990508ef1e090aae843aa53b3f8990da38e2f2417d6c9eaa9d1647a6"
+  "polish.js": "6d321900b30befe111c1d8b8a7f7a0198bf1e342886382d36de80deb5b67322f",
+  "runbar.js": "7006a3be9aa0492c04bc3e640aeef81dba2a9622f6badcbb10e82d4c0e2a64c5",
+  "zc-flow.css": "356f8a0256a3896372e80487b1418a18fab25a8dc34b8923ab6acda25e3af94f",
+  "zc-flow.js": "c40949bb9f8aabf80f25de37a0b47fbe1beba2fe86cde71f6de3b2b21acf81bc"
  }
 }

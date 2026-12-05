@@ -432,7 +432,7 @@
     const head = (t, bad, id) => { const h = el("h3", { class: "zf-qhead" }, t); const m = mark(bad, id); if (m) h.append(m); return h; };
     const why = (bad, id) => (bad.length ? el("p", { class: "zc-qbad", id: "qbad-" + id, role: "alert", text: bad[0] }) : null);
     box.append(head("What is the occasion?", occBad, "occ")); { const w = why(occBad, "occ"); if (w) box.append(w); } box.append(occ);
-    if (form.occ === "Other") box.append(el("label", { for: "zf-oname", text: "Write the occasion (it becomes the name of your game)" }), el("input", { id: "zf-oname", type: "text", maxlength: "40", value: form.oname, oninput: (e) => { form.oname = e.target.value; if (form.tried) { const at = e.target.selectionStart; redo(); const k = document.getElementById("zf-oname"); if (k) { try { k.setSelectionRange(at, at); } catch {} } } } }));
+    if (form.occ === "Other") box.append(el("label", { for: "zf-oname", text: "Write the occasion (it becomes the name of your game)" }), el("input", { id: "zf-oname", type: "text", maxlength: "40", value: form.oname, oninput: (e) => { const before = same("occ"); form.oname = e.target.value; if (form.tried || before !== same("occ")) { const at = e.target.selectionStart; redo(); const k = document.getElementById("zf-oname"); if (k) { try { k.setSelectionRange(at, at); } catch {} } } } }));
     if (!okZone) { box.append(el("p", { class: "zf-msg", text: "Choose a time zone to see the times." })); }
     const zsel = el("select", { id: "zf-zone", "aria-label": "Time zone", onchange: (e) => { form.zone = e.target.value; form.time = ""; redo(); } });
     for (const z of ZONES) zsel.append(el("option", { value: z.id, ...(form.zone === z.id ? { selected: "" } : {}) }, z.label));

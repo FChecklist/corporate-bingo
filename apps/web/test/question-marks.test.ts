@@ -195,3 +195,70 @@ describe("fix round 1: the cross sits on the right question, clears on change, a
   });
 });
 
+// Fix round 2 (audit B of b6bb55e): each test below failed on b6bb55e.
+describe("fix round 2: Completed goes the moment a saved answer changes; a past day is marked on the day", () => {
+  test("B1/B3: after a good save, typing a new number or a new own date removes Completed at once; typing the saved value back brings it back", async () => {
+    const p = await game("QM-B1");
+    await openStep(p, 2, "#f-cap");
+    typeIn(p, "#f-cap", "180");
+    await pressSave(p, 2, () => !p.$('[data-save="2"]') || p.text().includes("Saved."));
+    await until(() => { if (!p.$("#f-cap")) p.click('.zc-dot[data-open="2"]'); return !!p.$('.zc-qm-ok[data-qm="cap"]'); });
+    typeIn(p, "#f-cap", "200");
+    expect(p.$('.zc-qm-ok[data-qm="cap"]')).toBeNull();
+    expect(focused(p)).toBe("f-cap"); expect(p.$("#f-cap").value).toBe("200");
+    typeIn(p, "#f-cap", "180");
+    expect(p.$('.zc-qm-ok[data-qm="cap"]')).not.toBeNull();
+    await openStep(p, 1, '[data-ck="day"]');
+    p.click('[data-ck="day"][data-v="other"]'); typeIn(p, "#f-dayo", ymd(T + 3 * 86400000)); p.click('[data-ck="time"][data-v="10:00"]');
+    await pressSave(p, 1, () => !p.$('[data-save="1"]') || p.text().includes("Saved."));
+    await until(() => { if (!p.$("#f-dayo")) p.click('.zc-dot[data-open="1"]'); return !!p.$('.zc-qm-ok[data-qm="day"]'); });
+    typeIn(p, "#f-dayo", ymd(T + 4 * 86400000));
+    const ok = marksOf(p).filter((m) => m.endsWith(":ok"));
+    expect(ok).not.toContain("day:ok"); expect(ok).not.toContain("dayo:ok");
+    expect(focused(p)).toBe("f-dayo");
+  });
+
+  test("B2: a past own date is marked on the date box (not the time), Which day? shows no Completed, fixing the date clears it", async () => {
+    const p = await game("QM-B2");
+    await openStep(p, 1, '[data-ck="day"]');
+    p.click('[data-ck="day"][data-v="other"]'); typeIn(p, "#f-dayo", ymd(T - 2 * 86400000)); p.click('[data-ck="time"][data-v="10:00"]');
+    await pressSave(p, 1, () => !!p.$(".zc-qm-bad"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["dayo:bad"]);
+    expect(p.$("#qbad-dayo").textContent).toContain("day has already passed");
+    expect(marksOf(p)).not.toContain("day:ok");
+    expect(focused(p)).toBe("f-dayo");
+    typeIn(p, "#f-dayo", ymd(T + 2 * 86400000));
+    expect(p.$(".zc-qm-bad")).toBeNull();
+  });
+
+  test("B4: typing the company name does not take away the Pick an accent colour cross", async () => {
+    const p = await game("QM-B4");
+    await openStep(p, 4, "#f-brand-name");
+    typeIn(p, "#f-brand-name", "Acme");
+    await pressSave(p, 4, () => !!p.$(".zc-qm-bad"));
+    typeIn(p, "#f-brand-name", "Acme Ltd");
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["brandcolor:bad"]);
+  });
+
+  test("B5: today with a passed time, then a later day: the passed-time cross goes", async () => {
+    const p = await game("QM-B5");
+    await openStep(p, 1, '[data-ck="day"]');
+    const days = [...p.win.document.querySelectorAll('[data-ck="day"]')].map((b: any) => b.getAttribute("data-v"));
+    p.click(`[data-ck="day"][data-v="${days[0]}"]`); p.click('[data-ck="time"][data-v="10:00"]'); // today 10 am, already passed (the harness clock is 3:30 pm India time)
+    await pressSave(p, 1, () => !!p.$(".zc-qm-bad"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["time:bad"]);
+    p.click(`[data-ck="day"][data-v="${days[1]}"]`);
+    expect(p.$(".zc-qm-bad")).toBeNull();
+  });
+
+  test("B6: a refused opening length puts the cursor in that moment's seconds box", async () => {
+    const p = await game("QM-B6");
+    await openStep(p, 4, '[data-ck="opN"]');
+    p.click('[data-ck="opN"][data-v="1"]'); await until(() => !!p.$("#f-op-0-s"));
+    typeIn(p, "#f-op-0-t", "Welcome everyone"); typeIn(p, "#f-op-0-s", "20");
+    await pressSave(p, 4, () => !!p.$(".zc-qm-bad") || !!p.$(".zc-toast"));
+    expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["op.0:bad"]);
+    expect(focused(p)).toBe("f-op-0-s");
+  });
+});
+
