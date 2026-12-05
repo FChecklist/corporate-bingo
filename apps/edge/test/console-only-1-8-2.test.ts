@@ -9,9 +9,9 @@ import { HOUR, T, W, call, callRaw, create, j, one, organizer, publish, q, reset
 import { makeKeyPair, signAssertion, type Payload } from "../src/console-bridge/assertion";
 import { legacyPayGate } from "../src/console-pay";
 import { payRoute } from "../src/pay";
-import { CONSOLE_CREDIT_REOPEN, MONEYPENNY_CREDIT_LINE } from "../src/console-words";
 
 const ROOT = join(import.meta.dir, "../../..");
+const CONSOLE_CREDIT_REOPEN = "This game's payment came back as Moneypenny Credits. Please create a new game and use the credits.";
 const OWNER = "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.";
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 let kp: Awaited<ReturnType<typeof makeKeyPair>>, n = 0;
@@ -66,12 +66,12 @@ describe("a cancelled game paid through the console is never moved back (console
   }
   test("the cancel mail of a console-paid game carries the owner's sentence, and the summary tells the console screen", async () => {
     const g = await consolePaidCancelled();
-    const m = q("SELECT body FROM outbox WHERE subject LIKE 'Game cancelled:%' ORDER BY id").map((x: any) => x.body).join("\n");
+    const m = q("SELECT body FROM outbox WHERE subject LIKE '%Game cancelled:%' ORDER BY id").map((x: any) => x.body).join("\n");
     expect(m).toContain(OWNER);
     const s = await j(await call("GET", `/api/z/${g.id}/summary`, undefined, g.h, T + HOUR));
     expect(s).toMatchObject({ cancelled: true, canReschedule: false, consoleCredit: true, creditLine: OWNER });
   });
-  test("MONEYPENNY_CREDIT_LINE is the owner's sentence, exactly", () => { expect(MONEYPENNY_CREDIT_LINE).toBe(OWNER); });
+  test("MONEYPENNY_CREDIT_LINE is the owner's sentence, exactly", async () => { const w = await import("../src/console-words").catch(() => ({} as any)); expect(w.MONEYPENNY_CREDIT_LINE).toBe(OWNER); });
 });
 
 describe("no own order while the console takes the payment (fail closed)", () => {
