@@ -20,7 +20,7 @@ for (const f of FILES) {
 for (const d of ["fonts", "img", "vendor"]) cpSync(join(SRC, d), join(OUT, d), { recursive: true });
 // security headers; styles allow inline because the pages set a few style attributes, scripts stay locked to our own files
 const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://cloudflareinsights.com https://api.drand.sh https://api2.drand.sh https://api3.drand.sh https://drand.cloudflare.com https://api.razorpay.com; frame-src https://api.razorpay.com https://itservices-rajat-agarwal.pages.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
-const PAYCSP = CSP; // 1.8.3: the pay pages only send the organizer to the console (console -> Moneypenny -> IT Services by Rajat Agarwal), so no page allows checkout.razorpay.com any more
+const PAYCSP = CSP; // 1.8.3: the pay pages only send the organizer to the console (console -> Moneypenny -> IT Services by Rajat Agarwal), so no page allows Razorpay's own checkout script any more
 const GAMECSP = CSP.replace(/ frame-src[^;]*;/, " frame-src https://www.youtube-nocookie.com;").replace("media-src 'self' blob:;", "media-src 'self' blob: https:;"); // the phone page may play a break video
 const PLAINCSP = CSP.replace(/ frame-src[^;]*;/, "");
 // "Continue with Google" (Google Identity Services): its script, frame, connection and style are allowed ONLY on the pages that show the button (signin, index, zc; the Host setup lives in zc)

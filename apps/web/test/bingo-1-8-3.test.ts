@@ -38,7 +38,7 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
     const doc = { activeElement: null, hidden: false, addEventListener() {}, readyState: "complete" };
     const loc = { pathname: "/zc", reload: () => { reloaded++; } };
     const ss = { getItem: () => "", setItem() {} };
-    const src = rd("autoupdate.js").replace(/(["'`])__BUILT__/, JSON.stringify("old|x|"));
+    const src = rd("autoupdate.js").replace(/"__BUILT__"/, JSON.stringify("old|x|"));
     new Function("window", "document", "location", "caches", "fetch", "sessionStorage", "setInterval", src)(win, doc, loc, caches, fetch, ss, () => 0);
     const t0 = Date.now(); while (!reloaded && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20));
     expect(reloaded).toBe(1);
