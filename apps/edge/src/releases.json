@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.8.4",
+    "date": "2026-12-06",
+    "commit": "this release",
+    "title": "Prices in rupees for India and US$ for the rest of the world",
+    "changes": [
+      "The price pages show rupees in India and US$ everywhere else, picked from the country of the connection; when the country is not known, rupees are shown",
+      "An INR / US$ switch on the price pages; the host's choice is remembered in this browser",
+      "The figures are the one price list for all 8 sizes, from ₹2,399 / US$34 up to ₹29,499 / US$421; no tax line is shown with US$",
+      "The pay button opens the console with the chosen currency; payment stays only through the console, then Moneypenny, then IT Services by Rajat Agarwal, then Razorpay",
+      "The credit expiry and ledger timers keep running whatever the payment switch says",
+      "The saved copy of the game files is renewed (cb-game-v36)",
+      "Prices, the seller name, the brand and the test switch are not changed"
+    ]
+  },
+  {
     "version": "1.8.3",
     "date": "2026-12-05",
     "commit": "this release",

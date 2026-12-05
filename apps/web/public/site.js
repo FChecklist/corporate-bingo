@@ -2,7 +2,7 @@
 (function () {
   const $ = TB.$, esc = TB.esc, ic = TB.ic;
   const nf = (n) => Number(n).toLocaleString("en-IN");
-  const S = { cur: TB.guessCurrency(), pack: 1000 };
+  const S = { cur: TB.currency(), pack: 1000 }; // 1.8.4: IP-picked (cookie cb-ipcur), or the host's own remembered choice
   const DEMO = "demo"; // the first choice in both size lists: a demo game, a real game for 10 people at US$ 0; every other step is the same
   const isDemo = () => S.pack === DEMO;
   const packOptions = (sel) => `<option value="${DEMO}" ${sel === DEMO ? "selected" : ""}>Free up to 10 people</option>` + TB.PACKS.map(([n]) => `<option value="${n}" ${n === sel ? "selected" : ""}>Up to ${nf(n)} participants</option>`).join("");
@@ -44,7 +44,7 @@
     $("priceNote").textContent = S.cur === "INR" ? "Prices in Indian rupees. Billed in India." : "Prices in US dollars. Billed outside India.";
   }
   document.addEventListener("click", (e) => {
-    const c = e.target.closest("[data-c]"); if (c) { S.cur = c.dataset.c; renderPrices(); if ($("ordSum")) sumRefresh(); return; }
+    const c = e.target.closest("[data-c]"); if (c) { S.cur = TB.setCurrency(c.dataset.c); renderPrices(); if ($("ordSum")) sumRefresh(); return; }
     if (e.target.closest("[data-demo]")) { startDemo(); return; }
     const b = e.target.closest("[data-buy]"); if (b) { S.pack = +b.dataset.buy; renderPrices(); openCheckout(S.pack); return; }
     if (e.target.closest("[data-close]")) TB.closeSheet();
@@ -120,7 +120,7 @@
   TB.api("GET", "/api/payments/status").then((s) => { if (s && typeof s.viaConsole === "boolean") { PAYMODE = s.mode; PAYVIA = s.viaConsole; } }).catch(() => {});
   const CONSOLE_PAY = "https://console.corporatetambola.com/?from=bingo";
   function openConsolePay() {
-    TB.sheet(`${xbtn}<div class="eyebrow">Your order</div><h2>Pay in the console</h2>${PAYVIA === true ? `<p id="consolepay">Every game is paid in the console. Open the console, choose your game and press Pay.</p><a class="btn block" style="margin-top:16px" id="consolepaygo" href="${CONSOLE_PAY}">Open the console</a>` : `<p id="paycheck" role="status">The system is still checking how this game is paid. Please try again in a moment.</p>`}<p class="proto">If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.</p>`);
+    TB.sheet(`${xbtn}<div class="eyebrow">Your order</div><h2>Pay in the console</h2>${PAYVIA === true ? `<p id="consolepay">Every game is paid in the console. Open the console, choose your game and press Pay.</p><a class="btn block" style="margin-top:16px" id="consolepaygo" href="${TB.consolePayUrl(CONSOLE_PAY, S.cur)}">Open the console</a>` : `<p id="paycheck" role="status">The system is still checking how this game is paid. Please try again in a moment.</p>`}<p class="proto">If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.</p>`);
   }
   // ---------- free launch: create an organizer account with a e-mail; the key arrives only through the e-mailed code ----------
   function openFree() {

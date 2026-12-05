@@ -392,7 +392,9 @@
   // ---------- payment is made in the console only (owner rule, 20 Nov 2026) ----------
   // The game has no payment screen and no payment link of its own: Pay goes to the console, naming this game. There is no "anyone with this link can pay".
   const CONSOLE_PAY_URL = "https://console.corporatetambola.com/";
-  const payHref = (id) => CONSOLE_PAY_URL + "?game=bingo&eid=" + encodeURIComponent(id);
+  /** 1.8.4: the currency the host sees (own remembered choice cb-cur, else the IP pick cb-ipcur, else INR) goes to the console with the game. */
+  const payCur = () => (() => { try { const c = localStorage.getItem("cb-cur"); if (c === "INR" || c === "USD") return c; } catch {} try { const m = /(?:^|;\s*)cb-ipcur=(INR|USD)(?:;|$)/.exec(document.cookie || ""); if (m) return m[1]; } catch {} return "INR"; })();
+  const payHref = (id) => CONSOLE_PAY_URL + "?game=bingo&eid=" + encodeURIComponent(id) + "&currency=" + payCur();
   function payLinkBlock() { return ""; }
   // ---------- step 4: brand moments ----------
   const ytC = (u) => /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/))([A-Za-z0-9_-]{11})/.test(u);

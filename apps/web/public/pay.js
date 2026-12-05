@@ -33,7 +33,7 @@
      Unknown (no answer yet, an error, or no answer in 8 seconds): no pay screen and no pay link either, only a calm line (fail closed). */
   const CONSOLE_PAY = "https://console.corporatetambola.com/";
   const PAY_TRY = "The system is still checking how this game is paid. Please try again in a moment.";
-  const consoleCard = () => `${back()}${head("Pay in your console")}<section class="pk-card pk-single" id="payconsole"><p class="pk-sub">Every game is paid in the console. Open the console and press Pay for this game.</p><a class="pk-btn" id="payconsolego" href="${esc(CONSOLE_PAY + "?game=bingo&eid=" + encodeURIComponent(eid))}">Open the console</a></section>`;
+  const consoleCard = () => `${back()}${head("Pay in your console")}<section class="pk-card pk-single" id="payconsole"><p class="pk-sub">Every game is paid in the console. Open the console and press Pay for this game.</p><a class="pk-btn" id="payconsolego" href="${esc(TB.consolePayUrl(CONSOLE_PAY + "?game=bingo&eid=" + encodeURIComponent(eid), TB.currency()))}">Open the console</a></section>`;
   const checkCard = () => `${back()}${head("One moment")}<section class="pk-card pk-single" id="paycheck" role="status"><p class="pk-sub">${esc(PAY_TRY)}</p></section>`;
   /** GET /api/payments/status: true or false only from a good answer with a real true/false viaConsole; anything else (or no answer in 8 s) is unknown (null). */
   const readStatus = () => Promise.race([fetch("/api/payments/status").then((r) => (r.ok ? r.json() : null)).catch(() => null), new Promise((res) => setTimeout(() => res(null), window.CB_STATUS_MS || 8000))]).then((st) => st && typeof st.viaConsole === "boolean" ? st : null);

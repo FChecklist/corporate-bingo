@@ -85,10 +85,13 @@
     { id: "family", name: "Your people and their families", line: "Each person can bring up to 4 family members. Every ticket is one participant.", invites: true, cats: ["family"] },
     { id: "extended", name: "Extended family", line: "Your people, their families and friends, wherever they are.", invites: true, cats: ["family", "colleagues"] },
   ];
-  const FALLBACK_PACKS = [{ upTo: 100, inr: 2399 }, { upTo: 250, inr: 3499 }, { upTo: 500, inr: 4699 }, { upTo: 1000, inr: 7099 }];
+  const FALLBACK_PACKS = [{ upTo: 100, inr: 2399, usd: 34 }, { upTo: 250, inr: 3499, usd: 51 }, { upTo: 500, inr: 4699, usd: 67 }, { upTo: 1000, inr: 7099, usd: 101 }];
   const money = (n) => "₹" + Number(n).toLocaleString("en-IN");
+  /** Bingo 1.8.4: the size list shows the host's currency (own remembered choice cb-cur, else the IP pick cb-ipcur, else INR); US$ never carries a tax line. */
+  const sizeCur = () => (() => { try { const c = localStorage.getItem("cb-cur"); if (c === "INR" || c === "USD") return c; } catch {} try { const m = /(?:^|;\s*)cb-ipcur=(INR|USD)(?:;|$)/.exec(document.cookie || ""); if (m) return m[1]; } catch {} return "INR"; })();
+  const sizePrice = (k) => (sizeCur() === "USD" ? (k.usd ? "US$" + Number(k.usd).toLocaleString("en-US") : "") : k.inr ? money(k.inr) : "");
   /** The size choices, from the game's real pack ladder (smallest first). */
-  const packChoices = (packs) => (Array.isArray(packs) && packs.length ? packs : FALLBACK_PACKS).filter((k) => Number(k.upTo) > 0).map((k) => ({ upTo: Number(k.upTo), inr: Number(k.inr) || 0, label: "Up to " + k.upTo + " participants" + (k.inr ? " · " + money(k.inr) : "") })).sort((a, b) => a.upTo - b.upTo);
+  const packChoices = (packs) => (Array.isArray(packs) && packs.length ? packs : FALLBACK_PACKS).filter((k) => Number(k.upTo) > 0).map((k) => ({ upTo: Number(k.upTo), inr: Number(k.inr) || 0, usd: Number(k.usd) || 0, label: "Up to " + k.upTo + " participants" + (sizePrice(k) ? " · " + sizePrice(k) : "") })).sort((a, b) => a.upTo - b.upTo);
   /** What the system saves for a card: only people the organizer lets in take part; family cards allow 4 more people each. */
   function audienceSettings(cardId, upTo, idKind) {
     const c = CARDS.find((x) => x.id === cardId) || CARDS[0];

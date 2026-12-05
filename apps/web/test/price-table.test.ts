@@ -103,7 +103,7 @@ describe("one price table: cups, size list, pay screen and server are identical"
       for (const cur of ["USD", "INR"]) {
         const tds = ids.map((n) => ({ n, text: "" })); const th = { text: "" };
         const doc = { querySelectorAll: (q: string) => q === "[data-cup]" ? tds.map((x) => ({ getAttribute: () => String(x.n), set textContent(v: string) { x.text = v; } })) : [{ set textContent(v: string) { th.text = v; } }] };
-        const TB: any = { PACKS: mirror, guessCurrency: () => cur }; new Function("TB", "document", body)(TB, doc); TB.cups();
+        const TB: any = { PACKS: mirror, currency: () => cur }; new Function("TB", "document", body)(TB, doc); TB.cups();
         if (cur === "USD") { expect(tds.map((x) => x.text)).toEqual(["US$ 34", "US$ 51", "US$ 67"]); expect(th.text).toBe("Price (US dollars)"); for (const x of tds) expect(x.text).toBe("US$ " + tableRow(x.n)[2]); }
         else { expect(tds.map((x) => x.text)).toEqual(["₹2,399", "₹3,499", "₹4,699"]); expect(th.text).toBe("Price in India (₹)"); }
       }
