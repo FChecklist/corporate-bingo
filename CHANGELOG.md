@@ -2,6 +2,12 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.1 (5 Dec 2026) - Every question in the organizer steps shows Completed (dark blue) or Please recheck (maroon) with what to fix.
+
+**What changed for you**
+- Every question in the organizer steps shows Completed (dark blue) or Please recheck (maroon) with what to fix. A question that is saved and unchanged shows a small dark blue **Completed** mark. When Save finds an answer wrong, that question shows a small maroon **Please recheck** mark, one short line under it saying what to fix (the same words Save already gives), a maroon outline, and the page moves to that question. The cross never shows before Save is pressed and goes as soon as that answer is changed. A step heading with an answer to recheck shows "1 to recheck" in maroon instead of its tick or circle. Words are always shown, not colour alone. The same marks show on step 1 of the new organizer flow.
+- The occasion list, prices, refund wording, the seller name and payment are not changed.
+
 ## 1.8.0 (2 Dec 2026) - Corporate Games standard: one free button, the three prices, own legal links, the games lists through the console, plain wording, the 139 mark.
 
 **What changed for you**

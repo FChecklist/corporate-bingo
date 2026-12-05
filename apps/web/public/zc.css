@@ -178,3 +178,12 @@ a.zc-chip::before,.zc-chips .zc-chip[data-mode]::before{display:none}
 @media (prefers-reduced-motion:reduce){.zc-secb .zc-box,.zc-secb .zc-hint2{animation:none}}
 .zc-secb a.zc-chip::before,.zc-secb .zc-chips .zc-chip[data-mode]::before{display:none}
 .zc-hide{display:none !important}
+/* 1.8.1 (owner, 5 Dec): a mark beside every question. Dark blue "Completed", maroon "Please recheck" with one line saying what to fix. */
+.zc-lblrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0 5px}
+.zc-lblrow .zc-lbl{margin:0}
+.zc-qm{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.5;color:#fff;white-space:nowrap}
+.zc-qm-ok{background:#0B2F6B}
+.zc-qm-bad{background:#7A1F2B}
+.zc-qm-head{margin-left:8px;flex:none}
+.zc-qbad{display:block;margin:0 0 6px;font-size:13px;color:#7A1F2B}
+.zc-qbad + .zc-chips,.zc-qbad + .zc-in,.zc-qbad + select,.zc-qbad + .zc-box{outline:2px solid #7A1F2B;outline-offset:2px;border-radius:8px}
