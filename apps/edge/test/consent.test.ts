@@ -245,3 +245,16 @@ describe("a Co-host who has not accepted the role cannot pay or use credit (foun
     expect((await j(after)).code).not.toBe("consent-required"); // after the tick the normal payment rules apply
   });
 });
+
+describe("M1 (1.8.2): consents given under the earlier Terms version still count", () => {
+  test("a K5 row stored under 2026-11-01 is still honoured after the bump to 2026-12-05; an unknown version is not", async () => {
+    expect(TERMS_VERSION).toBe("2026-12-05");
+    await env.DB.prepare("SELECT 1").first(); // the schema is created on first use by the worker; "C:\Users\Dell\AppData\Local\snip\bin\snip.exe" run -- make sure the table exists
+    raw.exec("CREATE TABLE IF NOT EXISTS consent_log (id TEXT PRIMARY KEY, subject TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT, version TEXT NOT NULL, boxes TEXT, text_hash TEXT, at_ms INTEGER)");
+    raw.prepare("INSERT INTO consent_log(id,subject,kind,ref,version,boxes,text_hash,at_ms) VALUES(?,?,?,?,?,?,?,?)").run("old1", "c:old", "K5", null, "2026-11-01", "A", "h", T);
+    raw.prepare("INSERT INTO consent_log(id,subject,kind,ref,version,boxes,text_hash,at_ms) VALUES(?,?,?,?,?,?,?,?)").run("bad1", "c:bad", "K5", null, "2020-01-01", "A", "h", T);
+    expect(await hasConsent(env.DB as any, "c:old", "K5")).toBe(true);
+    expect(await hasConsent(env.DB as any, "c:bad", "K5")).toBe(false);
+    expect(await hasConsent(env.DB as any, "c:bad", "K5", true)).toBe(true);
+  });
+});

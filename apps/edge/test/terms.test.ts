@@ -44,6 +44,15 @@ describe("the document pages", () => {
     const esc = (s: string) => s.replace(/&/g, "&amp;");
     for (const k of ["K1", "K2", "K3", "K4", "K5", "K6"]) for (const t of Object.values(agreed[k]) as string[]) expect([k, t.length > 0]).toEqual([k, true]);
   });
+  test("M1 (1.8.2): the refund clause changed, so the Terms version is 2026-12-05 on the page, in brand.ts, in the consent wording and in the browser consent script", () => {
+    const h = rd("terms.html"), agreed = JSON.parse(readFileSync(new URL("../src/consent-text.json", import.meta.url), "utf8"));
+    expect(TERMS_VERSION).toBe("2026-12-05");
+    expect(h).toContain(`data-version="${TERMS_VERSION}"`);
+    expect(h).toContain(`<p class="version">Version ${TERMS_VERSION}, 5 December 2026</p>`);
+    expect(agreed.version).toBe(TERMS_VERSION);
+    expect(rd("consent.js")).toContain(`C.version = "${TERMS_VERSION}";`);
+    expect(h).not.toContain("2026-11-01");
+  });
   test("the pages are named in the footer of every page that has a legal footer, in the sitemap, and in the build", () => {
     for (const f of LEGAL_PAGES) expect([f, rd(f).includes('<a href="/legal-position">Legal position</a>')]).toEqual([f, true]);
     for (const f of ["index.html", "legal.html"]) for (const l of LINKS) expect(rd(f)).toContain(`href="${l}"`);

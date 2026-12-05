@@ -3,7 +3,9 @@
 // The name is always exactly "Corporate Bingo". The palette is the Corporate Games one (studio blue, marigold, warm white), the same as the website.
 
 /** The version of the Terms in force (the date at the top of /terms.html). Stored with the organizer when they continue. */
-export const TERMS_VERSION = "2026-11-01";
+export const TERMS_VERSION = "2026-12-05";
+/** Earlier Terms versions still honoured for consents already given (2026-11-01: before the refund clause became Moneypenny Credits). */
+export const PREVIOUS_TERMS_VERSIONS: readonly string[] = ["2026-11-01"];
 
 export const BRAND = {
   name: "Corporate Bingo",
