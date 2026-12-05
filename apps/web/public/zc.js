@@ -219,11 +219,19 @@
     return true;
   };
   const qSame = (k) => { const j = JSON.stringify(S.f[k] === undefined ? null : S.f[k]); return j === JSON.stringify(S.fBase[k] === undefined ? null : S.fBase[k]) || !!(S.saved && S.saved[k] === j); };
-  const qDone = (top) => { const n = qStep(top); if (!n || !S.f || !S.fBase || !isDone(n)) return false; const v = S.f[top]; if (v === undefined || v === null || v === "") return false; return qSame(top) && (Q_PAIR[top] || []).every(qSame); };
+  const qDone = (top) => { const n = qStep(top); if (!n || !S.f || !S.fBase || !isDone(n)) return false; const v = S.f[top]; if (v === undefined || v === null || v === "") return false; return qSame(top) && (Q_PAIR[top] || []).filter(qShown).every(qSame); }; // a hidden own box (a chip is chosen) does not count
   /** What the marks of one step say now (a cross, or Completed, for each question): a typed change that alters it redraws the step. */
   const qSig = (top) => { const n = qStep(top); return JSON.stringify([Object.keys(S.bad || {}).sort(), n ? GROUPS[n].map((k) => (qDone(k) ? 1 : 0)) : []]); };
-  const qMark = (key) => { if (S.bad && S.bad[key]) return `<span class="zc-qm zc-qm-bad" data-qm="${key}"><span aria-hidden="true">&#10007;</span> Please recheck</span>`; return !String(key).includes(".") && qDone(key) ? `<span class="zc-qm zc-qm-ok" data-qm="${key}"><span aria-hidden="true">&#10003;</span> Completed</span>` : ""; };
-  const qWhy = (key) => (S.bad && S.bad[key] ? `<span class="zc-qbad" id="qbad-${String(key).replace(/\./g, "-")}" role="alert">${esc(S.bad[key])}</span>` : "");
+  const qMarkIn = (key) => { if (S.bad && S.bad[key]) return `<span class="zc-qm zc-qm-bad" data-qm="${key}"><span aria-hidden="true">&#10007;</span> Please recheck</span>`; return !String(key).includes(".") && qDone(key) ? `<span class="zc-qm zc-qm-ok" data-qm="${key}"><span aria-hidden="true">&#10003;</span> Completed</span>` : ""; };
+  const qMark = (key) => `<span class="zc-qmw" data-qmw="${key}">${qMarkIn(key)}</span>`; // a holder, so a mark can change in place while the person types (no redraw)
+  const qWhy = (key) => (S.bad && S.bad[key] ? `<span class="zc-qbad" id="qbad-${String(key).replace(/\./g, "-")}" data-qb="${key}" role="alert">${esc(S.bad[key])}</span>` : "");
+  /** While the person types: update every mark, take away a line whose cross has gone, and update the step heading, all in place.
+      The box being typed in is never rebuilt or refocused (a rebuilt date or time box would send the next key to the wrong part). */
+  function qPatch() {
+    document.querySelectorAll("[data-qmw]").forEach((w) => { const h = qMarkIn(w.getAttribute("data-qmw")); if (w.innerHTML !== h) w.innerHTML = h; });
+    document.querySelectorAll(".zc-qbad[data-qb]").forEach((q) => { if (!(S.bad && S.bad[q.getAttribute("data-qb")])) q.remove(); });
+    document.querySelectorAll("[data-qhead]").forEach((w) => { const h = qHeadIn(Number(w.getAttribute("data-qhead"))); if (w.innerHTML !== h) w.innerHTML = h; });
+  }
   const badIn = (n) => Object.keys(S.bad || {}).filter((k) => qStep(qTop(k)) === n && qShown(k)).length;
   const usedMoments = () => { const f = S.f, t = Number(f.tix) || 1, lim = maxFor(t); const n = (rows, N, cap) => rows.slice(0, Math.min(N, cap)).filter((m) => !momentEmpty(m)).length; return n(f.op, f.opN, lim.op) + n(f.mid, f.midN, lim.mid) + f.lucky.length + n(f.cl, f.clN, lim.cl); };
 
@@ -1005,9 +1013,11 @@
     return steps().map((s) => { const d = isDone(s[0]); return `<button type="button" class="zc-syn${S.open === s[0] ? " act" : ""}" data-open="${s[0]}">${badge(s)}<span class="zc-syntx"><b>${esc(s[1])}</b><br><span class="zc-muted">${esc(sum(s[0]) || (d ? "Done" : "To do"))}</span></span><span class="zc-st${d ? " ok" : ""}" aria-label="${d ? "Done" : "To do"}">${d ? "&#10003;" : "&#9675;"}</span></button>`; }).join("");
   }
   const stepBody = (n) => (role() === "cohost" ? cohStep(n) : [stepGame, stepPlay, stepPrizes, stepBrand, stepTeam, stepShare, stepPublish, stepPay, stepDay, stepAfter][n - 1]());
+  /** The step heading's state: "N to recheck" while a question in it is wrong, else its tick (Done) or circle (To do). */
+  const qHeadIn = (n) => { const d = isDone(n); return badIn(n) ? `<span class="zc-qm zc-qm-bad zc-qm-head"><span aria-hidden="true">&#10007;</span> ${badIn(n)} to recheck</span>` : `<span class="zc-st${d ? " ok" : " pend"}" aria-label="${d ? "Done" : "To do"}">${d ? "&#10003;<span class=\"zc-sr\"> Done</span>" : "&#9675;<span class=\"zc-sr\"> To do</span>"}</span>`; };
   function secHtml(s) {
     const n = s[0], isOpen = S.open === n, d = isDone(n), c = s[2], sm = sum(n);
-    return `<section class="zc-card${isOpen ? " open" : ""}" id="sec${n}" style="${isOpen ? `border-color:var(--text-tint-${c})` : ""}"><button type="button" class="zc-sech" data-open="${n}" aria-expanded="${isOpen}" aria-controls="secb${n}" style="background:var(--bg-tint-${c});color:var(--text-tint-${c})">${badge(s)}<span class="zc-syntx"><b>${esc(s[1])}</b><br><span class="zc-hint">${esc(isOpen || !sm ? s[3] : sm)}</span></span>${badIn(n) ? `<span class="zc-qm zc-qm-bad zc-qm-head"><span aria-hidden="true">&#10007;</span> ${badIn(n)} to recheck</span>` : `<span class="zc-st${d ? " ok" : " pend"}" aria-label="${d ? "Done" : "To do"}">${d ? "&#10003;<span class=\"zc-sr\"> Done</span>" : "&#9675;<span class=\"zc-sr\"> To do</span>"}</span>`}<span class="zc-caret" aria-hidden="true">${isOpen ? "&#9650;" : "&#9660;"}</span></button>`
+    return `<section class="zc-card${isOpen ? " open" : ""}" id="sec${n}" style="${isOpen ? `border-color:var(--text-tint-${c})` : ""}"><button type="button" class="zc-sech" data-open="${n}" aria-expanded="${isOpen}" aria-controls="secb${n}" style="background:var(--bg-tint-${c});color:var(--text-tint-${c})">${badge(s)}<span class="zc-syntx"><b>${esc(s[1])}</b><br><span class="zc-hint">${esc(isOpen || !sm ? s[3] : sm)}</span></span><span class="zc-qhw" data-qhead="${n}">${qHeadIn(n)}</span><span class="zc-caret" aria-hidden="true">${isOpen ? "&#9650;" : "&#9660;"}</span></button>`
       + (isOpen ? `<div class="zc-secb" id="secb${n}" style="border-left:5px solid var(--text-tint-${c});background-color:var(--bg-tint-${c})"><div class="zc-say" style="background:var(--bg-tint-${c});color:var(--text-tint-${c})">${d ? "Saved. You can change it any time." : esc(s[4])}</div>${aboutBox(n)}${S.toast ? `<div class="zc-toast" role="status">${esc(S.toast)}</div>` : ""}${stepBody(n)}</div>` : "") + `</section>`;
   }
   function nextHtml() {
@@ -1495,7 +1505,7 @@
   function onField(el) {
     const path = el.dataset.fi, had = qSig(qTop(path));
     setP(path, el.value);
-    if (had !== qSig(qTop(path))) { const id = el.id, at = el.selectionStart; redraw(); const k = id && document.getElementById(id); if (k) { k.focus(); try { if (at != null) k.setSelectionRange(at, at); } catch { /* a number or date box has no caret position */ } } return; } // the "Please recheck" goes as soon as the answer changes
+    if (had !== qSig(qTop(path))) qPatch(); // a cross or Completed that changes with this answer changes in place: the box keeps its focus and its cursor
     if (/^hs\.[a-z0-9]+\.(pd|per\.\d+\.pd)$/.test(path)) S.f.hs[path.split(".")[1]].dirty = true;
     const lk = document.querySelector(`[data-lk="${path.replace(/\.(v|t|s)$/, "")}"]`);
     if (lk && /\.v$/.test(path)) lk.innerHTML = noteHtml(path.replace(/\.v$/, ""));

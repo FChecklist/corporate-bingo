@@ -23,7 +23,7 @@ async function page(o: Awaited<ReturnType<typeof organizer>>, url: string) {
   open.push(p); return p;
 }
 const until = async (cond: () => boolean, ms = 20000) => { const t0 = Date.now(); while (!cond()) { if (Date.now() - t0 > ms) throw new Error("timed out"); await new Promise((r) => setTimeout(r, 50)); } };
-const typeIn = (p: Page, sel: string, v: string) => { const el = p.$(sel); el.value = v; el.dispatchEvent(new p.win.Event("input", { bubbles: true })); };
+const typeIn = (p: Page, sel: string, v: string) => { const el = p.$(sel); if (el.focus) el.focus(); el.value = v; el.dispatchEvent(new p.win.Event("input", { bubbles: true })); };
 
 describe("question marks in the organizer steps", () => {
   test("wrong answer + Save -> maroon mark and a line on that question; changing it clears the mark; a good Save -> Completed", async () => {
@@ -259,6 +259,59 @@ describe("fix round 2: Completed goes the moment a saved answer changes; a past 
     await pressSave(p, 4, () => !!p.$(".zc-qm-bad") || !!p.$(".zc-toast"));
     expect(marksOf(p).filter((m) => m.endsWith(":bad"))).toEqual(["op.0:bad"]);
     expect(focused(p)).toBe("f-op-0-s");
+  });
+});
+
+// Fix round 3 (audit C of d3f10ed): typing over a saved answer must never rebuild the box being typed in.
+describe("fix round 3: the box being typed in is never rebuilt", () => {
+  test("C1: after a good save, typing over a text, number, date and time box keeps the SAME box with the focus, while Completed goes and comes back", async () => {
+    const p = await game("QM-C1");
+    await openStep(p, 1, '[data-ck="occ"]');
+    p.click('[data-ck="occ"][data-v="Other"]'); typeIn(p, "#f-oname", "Diwali night");
+    p.click('[data-ck="day"][data-v="other"]'); typeIn(p, "#f-dayo", ymd(T + 3 * 86400000));
+    p.click('[data-ck="time"][data-v="other"]'); typeIn(p, "#f-timeo", "10:30");
+    await pressSave(p, 1, () => !p.$('[data-save="1"]') || p.text().includes("Saved."));
+    await until(() => { if (!p.$("#f-dayo")) p.click('.zc-dot[data-open="1"]'); return !!p.$('.zc-qm-ok[data-qm="dayo"]'); });
+    const keepsBox = (sel: string, other: string, saved: string, key: string) => {
+      const box = p.$(sel); box.focus();
+      typeIn(p, sel, other);
+      expect([sel, p.$(sel) === box, p.win.document.activeElement === box, !!p.$(`.zc-qm-ok[data-qm="${key}"]`)]).toEqual([sel, true, true, false]);
+      typeIn(p, sel, saved);
+      expect([sel, p.$(sel) === box, p.win.document.activeElement === box, !!p.$(`.zc-qm-ok[data-qm="${key}"]`)]).toEqual([sel, true, true, true]);
+    };
+    keepsBox("#f-oname", "Diwali nights", "Diwali night", "oname");
+    keepsBox("#f-dayo", ymd(T + 4 * 86400000), ymd(T + 3 * 86400000), "dayo");
+    keepsBox("#f-timeo", "11:45", "10:30", "timeo");
+    await openStep(p, 2, "#f-cap");
+    typeIn(p, "#f-cap", "180");
+    await pressSave(p, 2, () => !p.$('[data-save="2"]') || p.text().includes("Saved."));
+    await until(() => { if (!p.$("#f-cap")) p.click('.zc-dot[data-open="2"]'); return !!p.$('.zc-qm-ok[data-qm="cap"]'); });
+    keepsBox("#f-cap", "200", "180", "cap");
+  });
+
+  test("C1: a cross that goes while typing goes in place: same box, focus kept, the line and the heading count go too", async () => {
+    const p = await game("QM-C1B");
+    await openStep(p, 2, "#f-cap");
+    typeIn(p, "#f-cap", "0");
+    await pressSave(p, 2, () => !!p.$(".zc-qm-bad"));
+    const box = p.$("#f-cap"); box.focus();
+    typeIn(p, "#f-cap", "150");
+    expect(p.$("#f-cap") === box).toBe(true); expect(p.win.document.activeElement === box).toBe(true);
+    expect(p.$(".zc-qm-bad")).toBeNull(); expect(p.$("#qbad-cap")).toBeNull(); expect(head(p, 2)).toBe("");
+    expect(p.$("#sec2 .zc-sech .zc-st")).not.toBeNull();
+  });
+
+  test("C2: back to the saved preset occasion after trying Other shows Completed again (the hidden name does not count)", async () => {
+    const p = await game("QM-C2");
+    await openStep(p, 1, '[data-ck="occ"]');
+    p.click('[data-ck="occ"][data-v="Holiday party"]');
+    p.click('[data-ck="day"][data-v="other"]'); typeIn(p, "#f-dayo", ymd(T + 3 * 86400000)); p.click('[data-ck="time"][data-v="10:00"]');
+    await pressSave(p, 1, () => !p.$('[data-save="1"]') || p.text().includes("Saved."));
+    await until(() => { if (!p.$('[data-ck="occ"]')) p.click('.zc-dot[data-open="1"]'); return !!p.$('.zc-qm-ok[data-qm="occ"]'); });
+    p.click('[data-ck="occ"][data-v="Other"]'); typeIn(p, "#f-oname", "Something else");
+    expect(p.$('.zc-qm-ok[data-qm="occ"]')).toBeNull();
+    p.click('[data-ck="occ"][data-v="Holiday party"]');
+    expect(p.$('.zc-qm-ok[data-qm="occ"]')).not.toBeNull();
   });
 });
 
