@@ -200,11 +200,44 @@
     return f;
   }
   const getP = (path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), S.f);
-  const setP = (path, v) => { const ks = path.split("."), last = ks.pop(); const o = ks.reduce((x, k) => x[k], S.f); o[last] = v; };
+  const setP = (path, v) => { const ks = path.split("."), last = ks.pop(); const o = ks.reduce((x, k) => x[k], S.f); o[last] = v; qClear(path); };
+  /* 1.8.1 (owner, 5 Dec): every question in steps 1-4 says where it stands. A dark blue "Completed" once it is saved and unchanged;
+     a maroon "Please recheck" with one line saying what to fix, only after a Save found it wrong (never before the person has tried). */
+  const qTop = (path) => String(path).split(".")[0];
+  const Q_EXTRA = { brandcolor: 4 }; // a question with its own mark that is not a saved key of its own (the accent colour is part of "brand")
+  const qStep = (top) => Q_EXTRA[top] || [1, 2, 3, 4].find((n) => GROUPS[n].includes(top)) || 0;
+  const fieldErr = (field, msg) => Object.assign(new Error(msg), { field }); // field: one question key, or a list of them
+  // answers that belong together: changing one takes the cross off the other (the chip and its own typed box; a switch and the questions it shows)
+  const Q_LINK = { day: ["dayo"], dayo: ["day"], time: ["timeo"], timeo: ["time"], occ: ["oname"], oname: ["occ"], inv: ["cats", "per"], bundle: ["hs"] };
+  const Q_LINK_PATH = { "brand.color": ["brandcolor"] }; // only picking a colour answers "Pick an accent colour" (typing the name does not)
+  const Q_PAIR = { day: ["dayo"], dayo: ["day"], time: ["timeo"], timeo: ["time"], occ: ["oname"], oname: ["occ"] }; // one answer in two parts: Completed only while both parts are as saved
+  const qClear = (path) => { if (!S.bad) return; const p = String(path), top = qTop(p); for (const k of Object.keys(S.bad)) if (k === top || p === k || p.startsWith(k + ".") || (Q_LINK[top] || []).includes(k) || (Q_LINK_PATH[p] || []).includes(k) || ((top === "day" || top === "dayo") && (k === "time" || k === "timeo") && S.bad[k] === MSG_PAST)) delete S.bad[k]; }; // a new day also answers "that time has already passed" (not an empty time)
+  /** Is the question of this key on the screen now? (a cross on a question that is not shown is never counted) */
+  const qShown = (k) => {
+    const f = S.f || {}; if (k === "oname") return f.occ === "Other"; if (k === "dayo") return f.day === "other"; if (k === "timeo") return f.time === "other"; if (k === "cats" || k === "per") return !!f.inv;
+    const m = /^(op|mid|cl)\.(\d+)$/.exec(k); if (m) return Number(m[2]) < (Number(f[m[1] + "N"]) || 0);
+    return true;
+  };
+  const qSame = (k) => { const j = JSON.stringify(S.f[k] === undefined ? null : S.f[k]); return j === JSON.stringify(S.fBase[k] === undefined ? null : S.fBase[k]) || !!(S.saved && S.saved[k] === j); };
+  const qDone = (top) => { const n = qStep(top); if (!n || !S.f || !S.fBase || !isDone(n)) return false; const v = S.f[top]; if (v === undefined || v === null || v === "") return false; return qSame(top) && (Q_PAIR[top] || []).filter(qShown).every(qSame); }; // a hidden own box (a chip is chosen) does not count
+  /** What the marks of one step say now (a cross, or Completed, for each question): a typed change that alters it redraws the step. */
+  const qSig = (top) => { const n = qStep(top); return JSON.stringify([Object.keys(S.bad || {}).sort(), n ? GROUPS[n].map((k) => (qDone(k) ? 1 : 0)) : []]); };
+  const qMarkIn = (key) => { if (S.bad && S.bad[key]) return `<span class="zc-qm zc-qm-bad" data-qm="${key}"><span aria-hidden="true">&#10007;</span> Please recheck</span>`; return !String(key).includes(".") && qDone(key) ? `<span class="zc-qm zc-qm-ok" data-qm="${key}"><span aria-hidden="true">&#10003;</span> Completed</span>` : ""; };
+  const qMark = (key) => `<span class="zc-qmw" data-qmw="${key}">${qMarkIn(key)}</span>`; // a holder, so a mark can change in place while the person types (no redraw)
+  const qWhy = (key) => (S.bad && S.bad[key] ? `<span class="zc-qbad" id="qbad-${String(key).replace(/\./g, "-")}" data-qb="${key}" role="alert">${esc(S.bad[key])}</span>` : "");
+  /** While the person types: update every mark, take away a line whose cross has gone, and update the step heading, all in place.
+      The box being typed in is never rebuilt or refocused (a rebuilt date or time box would send the next key to the wrong part). */
+  function qPatch() {
+    document.querySelectorAll("[data-qmw]").forEach((w) => { const h = qMarkIn(w.getAttribute("data-qmw")); if (w.innerHTML !== h) w.innerHTML = h; });
+    document.querySelectorAll(".zc-qbad[data-qb]").forEach((q) => { if (!(S.bad && S.bad[q.getAttribute("data-qb")])) q.remove(); });
+    document.querySelectorAll("[data-qhead]").forEach((w) => { const h = qHeadIn(Number(w.getAttribute("data-qhead"))); if (w.innerHTML !== h) w.innerHTML = h; });
+  }
+  const badIn = (n) => Object.keys(S.bad || {}).filter((k) => qStep(qTop(k)) === n && qShown(k)).length;
   const usedMoments = () => { const f = S.f, t = Number(f.tix) || 1, lim = maxFor(t); const n = (rows, N, cap) => rows.slice(0, Math.min(N, cap)).filter((m) => !momentEmpty(m)).length; return n(f.op, f.opN, lim.op) + n(f.mid, f.midN, lim.mid) + f.lucky.length + n(f.cl, f.clN, lim.cl); };
 
   // ---------- small pieces ----------
-  const lbl = (id, t) => `<label class="zc-lbl" for="${id}">${t}</label>`;
+  const LBL_KEY = { "f-brand-name": "brand" }; // a label whose box is part of a bigger answer
+  const lbl = (id, t) => { const s = String(id), key = LBL_KEY[s] || (s.startsWith("f-") && !s.slice(2).includes("-") ? s.slice(2) : ""); return key && qStep(key) ? `<span class="zc-lblrow"><label class="zc-lbl" for="${id}">${t}</label>${qMark(key)}</span>${qWhy(key)}` : `<label class="zc-lbl" for="${id}">${t}</label>`; };
   const fid = (path) => "f-" + path.replace(/\./g, "-");
   const inp = (path, o = {}) => `<input id="${fid(path)}" class="zc-in" data-fi="${path}"${o.type ? ` type="${o.type}"` : ""}${o.ph ? ` placeholder="${esc(o.ph)}"` : ""}${o.max ? ` maxlength="${o.max}"` : ""}${o.attrs ? " " + o.attrs : ""} value="${esc(getP(path))}">`;
   const chip = (path, v, l, multi) => { const cur = getP(path); const on = multi ? (cur || []).includes(v) : String(cur) === String(v); return `<button type="button" class="zc-chip${on ? " on" : ""}" data-ck="${path}" data-v="${esc(v)}"${multi ? ' data-multi="1"' : ""} aria-pressed="${on}">${esc(l)}</button>`; };
@@ -218,7 +251,7 @@
     inv: "Each guest sends the invites on WhatsApp. The people they invite can play, but cannot invite anyone else.", per: "The most people one guest can invite.", cats: "The kinds of guests they may invite.",
   };
   const hintOf = (path) => (HINTS[path] ? `<span class="zc-hint2">${HINTS[path]}</span>` : "");
-  const grp = (path, label, opts, multi) => `<span class="zc-lbl" id="${gid(path)}">${label}</span><div class="zc-chips" role="group" aria-labelledby="${gid(path)}">${opts.map(([v, l]) => chip(path, v, l, multi)).join("")}</div>${hintOf(path)}`;
+  const grp = (path, label, opts, multi) => `<span class="zc-lblrow"><span class="zc-lbl" id="${gid(path)}">${label}</span>${path.includes(".") ? "" : qMark(path)}</span>${path.includes(".") ? "" : qWhy(path)}<div class="zc-chips" role="group" aria-labelledby="${gid(path)}">${opts.map(([v, l]) => chip(path, v, l, multi)).join("")}</div>${hintOf(path)}`;
   const bchip = (path, label) => { const on = !!getP(path); return `<button type="button" class="zc-chip${on ? " on" : ""}" data-bool="${path}" aria-pressed="${on}">${esc(label)}</button>${hintOf(path)}`; };
   const cont = (n, label) => `<div class="zc-foot"><button class="zc-btn" type="button" data-save="${n}">${label || "Continue"}</button></div>`;
   const save = (n, label) => `<div class="zc-foot"><button class="zc-btn" type="button" data-save="${n}">${label || "Save and continue"}</button></div>`;
@@ -285,8 +318,8 @@
     const f = S.f, cats = ZG.INVITE_CATEGORIES || [];
     const caps = capOptions().map((p) => `<button type="button" class="zc-chip${String(f.cap) === String(p.n) ? " on" : ""}" data-ck="cap" data-v="${p.n}" aria-pressed="${String(f.cap) === String(p.n)}"><span>${p.demo ? "Free up to 10 people · ₹ 0" : `Up to ${p.n} people`}${noPauseTag(p.n)}</span></button>`).join("");
     const free10 = Number(f.cap) > 0 && Number(f.cap) <= DEMO_CAP;
-    const own = `<div class="zc-gap">${lbl("f-cap", "Or type your own number of participants")}${inp("cap", { type: "number", ph: "For example 180", attrs: 'inputmode="numeric" min="1" max="10000" step="1"' })}</div>`;
-    return `<span class="zc-lbl zc-sec zc-sub">How many participants</span><span class="zc-lbl" id="gl-cap">How many people at most?</span><div class="zc-chips" role="group" aria-labelledby="gl-cap">${caps}</div>` + own + small(free10 ? "Invited guests count too. A game for 10 people or fewer is ₹ 0: nothing to pay." : "Invited guests count too. The price is shown when you pay." + (Number(f.cap) > PAUSE_MAX ? " A game for more than " + PAUSE_MAX.toLocaleString("en-IN") + " people cannot be paused. You can still end it." : ""))
+    const own = `<div class="zc-gap"><label class="zc-lbl" for="f-cap">Or type your own number of participants</label>${qWhy("cap")}${inp("cap", { type: "number", ph: "For example 180", attrs: 'inputmode="numeric" min="1" max="10000" step="1"' })}</div>`;
+    return `<span class="zc-lbl zc-sec zc-sub">How many participants</span><span class="zc-lblrow"><span class="zc-lbl" id="gl-cap">How many people at most?</span>${qMark("cap")}</span><div class="zc-chips" role="group" aria-labelledby="gl-cap">${caps}</div>` + own + small(free10 ? "Invited guests count too. A game for 10 people or fewer is ₹ 0: nothing to pay." : "Invited guests count too. The price is shown when you pay." + (Number(f.cap) > PAUSE_MAX ? " A game for more than " + PAUSE_MAX.toLocaleString("en-IN") + " people cannot be paused. You can still end it." : ""))
       + quiet(f, "tix", `<span class="zc-lbl zc-sec zc-sub">How the game runs</span>` + grp("tix", "Cards for each person (participant)", [["1", "1 card"], ["2", "2 cards (more chances)"]]))
       + quiet(f, "mk", grp("mk", "How the card marks the numbers", [["auto", "Automatically (squares light up)"], ["tap", "Tap to daub (guests tap the squares)"]])
       + small("Tap to daub is only the feeling of dabbing a card: the software always works out the winners, so a missed tap never loses a prize."))
@@ -321,7 +354,7 @@
     if (!S.f) return small("Loading…");
     if (lockedGame()) return lockedNote() + readBack();
     return grp("bundle", "Start from", ["Classic", "Simple", "Rich", "You choose"].map((b) => [b, b]))
-      + `<span class="zc-lbl">Tick the prizes. Each one says how to win.</span>` + HS.map(houseBox).join("")
+      + `<span class="zc-lblrow"><span class="zc-lbl">Tick the prizes. Each one says how to win.</span>${qMark("hs")}</span>${qWhy("hs")}` + HS.map(houseBox).join("")
       + small("You give the prizes. Corporate Bingo provides the software.") + save(3);
   }
 
@@ -332,7 +365,7 @@
   function brandBox() {
     const b = S.f.brand;
     return `<div class="zc-block" id="brandbox"><h3>Your brand on the card</h3>${small("Shown at the top of every guest's card. All of it is optional.")}${lbl("f-brand-name", "Company name")}${inp("brand.name", { max: 40, ph: "Company name" })}
-      <span class="zc-lbl" id="gl-brandcolor">Accent colour</span><div class="zc-chips" role="group" aria-labelledby="gl-brandcolor">${BRAND_COLORS.map(([v, l]) => `<button type="button" class="zc-chip${b.color === v ? " on" : ""}" data-ck="brand.color" data-v="${v}" aria-pressed="${b.color === v}"><span class="zc-sw" style="background:${v}" aria-hidden="true"></span>${l}</button>`).join("")}</div>
+      <span class="zc-lblrow"><span class="zc-lbl" id="gl-brandcolor">Accent colour</span>${qMark("brandcolor")}</span>${qWhy("brandcolor")}<div class="zc-chips" role="group" aria-labelledby="gl-brandcolor">${BRAND_COLORS.map(([v, l]) => `<button type="button" class="zc-chip${b.color === v ? " on" : ""}" data-ck="brand.color" data-v="${v}" aria-pressed="${b.color === v}"><span class="zc-sw" style="background:${v}" aria-hidden="true"></span>${l}</button>`).join("")}</div>
       ${lbl("brandlogo", "Small logo (optional)")}<input id="brandlogo" class="zc-in" type="file" accept="image/png,image/jpeg,image/webp">${small(LOGO_RULES)}${b.logo ? `<div class="zc-logo"><img src="${esc(b.logo)}" alt="Your logo" width="48" height="48"><button type="button" class="zc-mini zc-danger" id="logorm">Remove logo</button></div>` : ""}${S.logoNote ? `<p class="zc-small zc-warnt" id="logonote" role="status">${esc(S.logoNote)}</p>` : small("It is made small for you, under 30 KB.")}
       ${previewButton()}</div>`;
   }
@@ -381,7 +414,7 @@
       : `<div class="zc-inline"><label class="zc-sr" for="${fid(p + ".v")}">${m.k === "yt" ? "The YouTube link" : m.k === "aud" ? "The audio file link" : m.k === "slides" ? "The slides link" : "The video file link"}</label>${inp(p + ".v", { ph: m.k === "yt" ? "Paste the YouTube link" : m.k === "aud" ? "Paste the audio file link" : "Paste the video file link", max: 300 })}<button type="button" class="zc-mini" data-test="${p}">Test it</button></div>
          <p class="zc-small" data-lk="${p}">${noteHtml(p)}</p>${lbl(fid(p + ".t"), "Title guests see")}${inp(p + ".t", { ph: "Title", max: 80 })}`;
     const secs = g === "cl" ? "" : `${lbl(fid(p + ".s"), "How long (seconds, optional)")}${inp(p + ".s", { type: "number", attrs: `min="15" max="${g === "op" ? 120 : 600}" step="3"`, ph: "60" })}`;
-    return `<div class="zc-box"><b class="zc-bt">${esc(title)}</b>${grp(p + ".k", "What is it?", kinds)}${inputs}${secs}${m.after ? small("Set earlier to play after number " + m.after + ".") : ""}</div>`;
+    return `<div class="zc-box"><span class="zc-lblrow"><b class="zc-bt">${esc(title)}</b>${qMark(p)}</span>${grp(p + ".k", "What is it?", kinds)}${qWhy(p)}${inputs}${secs}${m.after ? small("Set earlier to play after number " + m.after + ".") : ""}</div>`;
   }
   const countChips = (path, max) => grp(path, "How many?", Array.from({ length: max + 1 }, (_, n) => [String(n), String(n)]));
   function stepBrand() {
@@ -980,9 +1013,11 @@
     return steps().map((s) => { const d = isDone(s[0]); return `<button type="button" class="zc-syn${S.open === s[0] ? " act" : ""}" data-open="${s[0]}">${badge(s)}<span class="zc-syntx"><b>${esc(s[1])}</b><br><span class="zc-muted">${esc(sum(s[0]) || (d ? "Done" : "To do"))}</span></span><span class="zc-st${d ? " ok" : ""}" aria-label="${d ? "Done" : "To do"}">${d ? "&#10003;" : "&#9675;"}</span></button>`; }).join("");
   }
   const stepBody = (n) => (role() === "cohost" ? cohStep(n) : [stepGame, stepPlay, stepPrizes, stepBrand, stepTeam, stepShare, stepPublish, stepPay, stepDay, stepAfter][n - 1]());
+  /** The step heading's state: "N to recheck" while a question in it is wrong, else its tick (Done) or circle (To do). */
+  const qHeadIn = (n) => { const d = isDone(n); return badIn(n) ? `<span class="zc-qm zc-qm-bad zc-qm-head"><span aria-hidden="true">&#10007;</span> ${badIn(n)} to recheck</span>` : `<span class="zc-st${d ? " ok" : " pend"}" aria-label="${d ? "Done" : "To do"}">${d ? "&#10003;<span class=\"zc-sr\"> Done</span>" : "&#9675;<span class=\"zc-sr\"> To do</span>"}</span>`; };
   function secHtml(s) {
     const n = s[0], isOpen = S.open === n, d = isDone(n), c = s[2], sm = sum(n);
-    return `<section class="zc-card${isOpen ? " open" : ""}" id="sec${n}" style="${isOpen ? `border-color:var(--text-tint-${c})` : ""}"><button type="button" class="zc-sech" data-open="${n}" aria-expanded="${isOpen}" aria-controls="secb${n}" style="background:var(--bg-tint-${c});color:var(--text-tint-${c})">${badge(s)}<span class="zc-syntx"><b>${esc(s[1])}</b><br><span class="zc-hint">${esc(isOpen || !sm ? s[3] : sm)}</span></span><span class="zc-st${d ? " ok" : " pend"}" aria-label="${d ? "Done" : "To do"}">${d ? "&#10003;<span class=\"zc-sr\"> Done</span>" : "&#9675;<span class=\"zc-sr\"> To do</span>"}</span><span class="zc-caret" aria-hidden="true">${isOpen ? "&#9650;" : "&#9660;"}</span></button>`
+    return `<section class="zc-card${isOpen ? " open" : ""}" id="sec${n}" style="${isOpen ? `border-color:var(--text-tint-${c})` : ""}"><button type="button" class="zc-sech" data-open="${n}" aria-expanded="${isOpen}" aria-controls="secb${n}" style="background:var(--bg-tint-${c});color:var(--text-tint-${c})">${badge(s)}<span class="zc-syntx"><b>${esc(s[1])}</b><br><span class="zc-hint">${esc(isOpen || !sm ? s[3] : sm)}</span></span><span class="zc-qhw" data-qhead="${n}">${qHeadIn(n)}</span><span class="zc-caret" aria-hidden="true">${isOpen ? "&#9650;" : "&#9660;"}</span></button>`
       + (isOpen ? `<div class="zc-secb" id="secb${n}" style="border-left:5px solid var(--text-tint-${c});background-color:var(--bg-tint-${c})"><div class="zc-say" style="background:var(--bg-tint-${c});color:var(--text-tint-${c})">${d ? "Saved. You can change it any time." : esc(s[4])}</div>${aboutBox(n)}${S.toast ? `<div class="zc-toast" role="status">${esc(S.toast)}</div>` : ""}${stepBody(n)}</div>` : "") + `</section>`;
   }
   function nextHtml() {
@@ -1190,7 +1225,7 @@
   /** Brings the form in line with what the server holds, step by step, but never over a step the person has started changing (an AI may be changing the draft at the same time). */
   function syncForm() {
     const fresh = formFromServer();
-    if (!S.f || S.fFor !== eid) { S.f = fresh; S.fBase = JSON.parse(JSON.stringify(fresh)); S.fFor = eid; return; }
+    if (!S.f || S.fFor !== eid) { S.bad = {}; S.saved = {}; S.f = fresh; S.fBase = JSON.parse(JSON.stringify(fresh)); S.fFor = eid; return; }
     for (const n of [1, 2, 3, 4]) { if (GROUPS[n].every((k) => JSON.stringify(S.f[k]) === JSON.stringify(S.fBase[k]))) GROUPS[n].forEach((k) => (S.f[k] = fresh[k])); }
     S.f.legacy = fresh.legacy; S.fBase = JSON.parse(JSON.stringify(fresh)); // what the server holds decides which of the four quiet choices an older game still shows
   }
@@ -1339,7 +1374,9 @@
   const MSG_PAST = "Please choose a start time in the future (at least 2 hours ahead is best).";
   function startOf(f) {
     const date = f.day === "other" ? f.dayo : f.day, time = f.time === "other" ? f.timeo : f.time;
-    if (!date || !time) throw new Error("Pick the day and the time.");
+    const dk = f.day === "other" ? "dayo" : "day", tk = f.time === "other" ? "timeo" : "time"; // the cross goes on the box the person fills in
+    if (!date && !time) throw fieldErr([dk, tk], "Pick the day and the time.");
+    if (!date) throw fieldErr(dk, "Pick the day."); if (!time) throw fieldErr(tk, "Pick the time.");
     const [y, mo, d] = date.split("-").map(Number), [h, mi] = time.split(":").map(Number);
     return localToUtc(y, mo, d, h, mi);
   }
@@ -1357,24 +1394,50 @@
     const lucky = f.lucky.map((l) => ({ kind: "lucky", title: prizeText(l.pt, l.pd) || "Lucky draw", winners: Number(l.win) || 3, ...(l.style === "scratch" ? { style: "scratch" } : {}), ...(l.after ? { after: l.after, seconds: l.sec || 60 } : {}) }));
     return { tickets: t, opening: rows("op", f.opN, lim.op, false), breaks: [...rows("mid", f.midN, lim.mid, true), ...lucky], closing: rows("cl", f.clN, lim.cl, false) };
   }
+  /** The question a known server refusal is about ("" when it is not known: the message then stays at the top only). */
+  function serverField(n, m) {
+    const f = S.f; if (!f) return "";
+    if (n === 2 && /number of people must be|limit cannot be lower than the people|That many participants needs/i.test(m)) return "cap";
+    if (n === 4 && /brand colours/i.test(m)) return "brandcolor";
+    if (n === 4 && /brand name|logo/i.test(m)) return "brand";
+    if (n !== 4) return "";
+    const lim = maxFor(Number(f.tix) || 1), v = (x) => String(x.v || "").trim();
+    const pick = (ok) => { for (const g of ["op", "mid", "cl"]) { const N = Math.min(Number(f[g + "N"]) || 0, lim[g]); for (let i = 0; i < N; i++) { const x = f[g][i]; if (x && !momentEmpty(x) && ok(x, g)) return g + "." + i; } } return ""; };
+    if (/must start with https/i.test(m)) return pick((x) => x.k !== "msg" && v(x) && !v(x).startsWith("/") && !/^https:\/\/[^\s<>"'`]+$/i.test(v(x)));
+    if (/not a YouTube video link/i.test(m)) return pick((x) => x.k === "yt" && v(x) && !ytC(v(x)));
+    if (/needs a link/i.test(m)) return pick((x) => x.k !== "msg" && x.k !== "slides" && !v(x));
+    if (/seconds/i.test(m)) return pick((x, g) => { const t = String(x.s || "").trim(), z = Number(t); return g !== "cl" && t !== "" && (!Number.isInteger(z) || z < 15 || z % 3 !== 0 || z > (g === "op" ? 120 : 600)); });
+    return "";
+  }
+  /** The box to put the cursor in for a refusal about one moment: its seconds box for a length, its link box for a link. */
+  const focusFor = (key, m) => (/^(op|mid|cl)\.\d+$/.test(key) ? (/seconds/i.test(m) ? fid(key + ".s") : /link/i.test(m) ? fid(key + ".v") : "") : "");
   async function saveStep(n) {
     S.toast = "";
     try {
       const f = S.f;
       if (role() === "cohost") { markDone(n); return advance(n); }
-      if (n === 1) { const name = f.occ === "Other" ? (f.oname || "").trim() : f.occ, ms = startOf(f); if (!(ms > Date.now())) throw new Error(MSG_PAST); const lastMs = S.info && S.info.moveUntilMs ? S.info.moveUntilMs - 1 : Date.now() + 30 * 86400000; if (ms > lastMs) throw new Error(S.info && S.info.moveUntilMs ? "Your credit and your game last 365 days from the payment, so a paid game can be moved to any day within 365 days of it. Please pick an earlier date." : "A game that is not paid for yet can start at most 30 days from today. Once it is paid, the Organizer can move it to any day within 365 days of the payment."); await call("PATCH", `/api/z/${eid}/settings`, { name, startRound: ZG.roundAt(ms), tz: TZ }); }
-      else if (n === 2) { { const c = Number(f.cap); if (!Number.isInteger(c) || c < 1) throw new Error("Please give the number of participants, for example 180."); if (c > 10000) throw new Error("For more than 10,000 participants, please write from the contact page and it will be arranged."); } if (f.inv && !f.cats.length) throw new Error("Pick at least one kind of guest."); await call("PATCH", `/api/z/${eid}/settings`, { cap: Number(f.cap), callSeconds: Number(f.spd), tickets: Number(f.tix), mark: f.mk === "tap" ? "tap" : "auto", join: f.gj === "phone" ? "phone" : "name", rounds: Number(f.rnd), whoCanJoin: "list", verify: "id", idKind: f.idk === "email" ? "email" : "emp", employeesOnly: f.inv ? false : !!f.emp, roomMode: !!f.room, invites: { on: !!f.inv, per: Number(f.per) || 4, cats: f.cats } }); } // 20 Nov 2026: every game is for the people on its list, by ID; an ID that is not listed waits for a yes
-      else if (n === 3) { const rewards = rewardsOut(f); if (!rewards.length) throw new Error("Tick at least one prize."); await call("PATCH", `/api/z/${eid}/settings`, { tickets: Number(f.tix), rewards }); }
+      if (n === 1) { const name = f.occ === "Other" ? (f.oname || "").trim() : f.occ; if (!name) throw fieldErr("oname", "Please write a name for your game."); const ms = startOf(f); if (!(ms > Date.now())) { const dt = f.day === "other" ? f.dayo : f.day; if (dt < istDateStr(istNow())) throw fieldErr(f.day === "other" ? "dayo" : "day", "That day has already passed. Please choose a start time in the future, on today or a later day."); throw fieldErr(f.time === "other" ? "timeo" : "time", MSG_PAST); } const lastMs = S.info && S.info.moveUntilMs ? S.info.moveUntilMs - 1 : Date.now() + 30 * 86400000; if (ms > lastMs) throw fieldErr(f.day === "other" ? "dayo" : "day", S.info && S.info.moveUntilMs ? "Your credit and your game last 365 days from the payment, so a paid game can be moved to any day within 365 days of it. Please pick an earlier date." : "A game that is not paid for yet can start at most 30 days from today. Once it is paid, the Organizer can move it to any day within 365 days of the payment."); await call("PATCH", `/api/z/${eid}/settings`, { name, startRound: ZG.roundAt(ms), tz: TZ }); }
+      else if (n === 2) { { const c = Number(f.cap); if (!Number.isInteger(c) || c < 1) throw fieldErr("cap", "Please give the number of participants, for example 180."); if (c > 10000) throw fieldErr("cap", "For more than 10,000 participants, please write from the contact page and it will be arranged."); } if (f.inv && !f.cats.length) throw fieldErr("cats", "Pick at least one kind of guest."); await call("PATCH", `/api/z/${eid}/settings`, { cap: Number(f.cap), callSeconds: Number(f.spd), tickets: Number(f.tix), mark: f.mk === "tap" ? "tap" : "auto", join: f.gj === "phone" ? "phone" : "name", rounds: Number(f.rnd), whoCanJoin: "list", verify: "id", idKind: f.idk === "email" ? "email" : "emp", employeesOnly: f.inv ? false : !!f.emp, roomMode: !!f.room, invites: { on: !!f.inv, per: Number(f.per) || 4, cats: f.cats } }); } // 20 Nov 2026: every game is for the people on its list, by ID; an ID that is not listed waits for a yes
+      else if (n === 3) { const rewards = rewardsOut(f); if (!rewards.length) throw fieldErr("hs", "Tick at least one prize."); await call("PATCH", `/api/z/${eid}/settings`, { tickets: Number(f.tix), rewards }); }
       else if (n === 4) {
         const bn = (f.brand.name || "").trim(), bc = f.brand.color || "", bl = f.brand.logo || "", brandChanged = JSON.stringify(f.brand) !== JSON.stringify((S.fBase || {}).brand);
-        if (brandChanged && (bn || bc || bl) && !bn) throw new Error("Add your company name for the top of the card, or clear the colour and logo.");
-        if (brandChanged && (bn || bl) && !bc) throw new Error("Pick an accent colour for your company strip.");
+        if (brandChanged && (bn || bc || bl) && !bn) throw fieldErr("brand", "Add your company name for the top of the card, or clear the colour and logo.");
+        if (brandChanged && (bn || bl) && !bc) throw fieldErr("brandcolor", "Pick an accent colour for your company strip.");
         await call("PATCH", `/api/z/${eid}/settings`, { ...momentsOut(f), ...(brandChanged ? { brand: bn ? { name: bn, color: bc, ...(bl ? { logo: bl } : {}) } : {} } : {}) });
       }
+      if (n <= 4 && GROUPS[n]) { S.saved = S.saved || {}; for (const k of GROUPS[n]) S.saved[k] = JSON.stringify(S.f[k] === undefined ? null : S.f[k]); } // what was really saved: "Completed" while the answer stays the same
+      if (S.bad) for (const k of Object.keys(S.bad)) if (qStep(qTop(k)) === n) delete S.bad[k];
       if (n === 1 && S.cloneNew === eid) S.cloneDated = eid;
       if (n <= 4) { markDone(n); S.note = "Saved."; await refreshEng(); return advance(n); }
       markDone(n); advance(n);
-    } catch (e) { S.toast = friendly(e); redraw(); go("sec" + n); }
+    } catch (e) {
+      S.toast = friendly(e); S.bad = S.bad || {};
+      const keys = e && e.field ? [].concat(e.field) : e && e.status >= 400 && e.status < 500 ? [serverField(n, String(e.message || ""))].filter(Boolean) : []; // a known refusal of the server goes on its question; anything else stays the message at the top
+      for (const k of keys) S.bad[k] = e.message;
+      redraw();
+      if (keys.length) { const q = document.getElementById("qbad-" + String(keys[0]).replace(/\./g, "-")); if (q && q.scrollIntoView) { try { q.scrollIntoView({ block: "center", behavior: "auto" }); } catch { /* not every browser */ } const c = q.nextElementSibling; const own = focusFor(keys[0], String(e.message || "")); const t = (own && document.getElementById(own)) || (c && (c.matches("input,select,textarea,button") ? c : c.querySelector("input,select,textarea,button"))); if (t && t.focus) t.focus(); return; } }
+      go("sec" + n);
+    }
   }
 
   // ---------- quick setup: make the draft ----------
@@ -1440,8 +1503,9 @@
   };
   function applyBundle(b) { applyBundleTo(S.f, b); }
   function onField(el) {
-    const path = el.dataset.fi;
+    const path = el.dataset.fi, had = qSig(qTop(path));
     setP(path, el.value);
+    if (had !== qSig(qTop(path))) qPatch(); // a cross or Completed that changes with this answer changes in place: the box keeps its focus and its cursor
     if (/^hs\.[a-z0-9]+\.(pd|per\.\d+\.pd)$/.test(path)) S.f.hs[path.split(".")[1]].dirty = true;
     const lk = document.querySelector(`[data-lk="${path.replace(/\.(v|t|s)$/, "")}"]`);
     if (lk && /\.v$/.test(path)) lk.innerHTML = noteHtml(path.replace(/\.v$/, ""));
@@ -1495,7 +1559,7 @@
     all("[data-bool]", (b) => (b.onclick = () => { setP(b.dataset.bool, !getP(b.dataset.bool)); if (/^hs\.[a-z0-9]+\.diff$/.test(b.dataset.bool)) { const h = S.f.hs[b.dataset.bool.split(".")[1]]; h.dirty = true; if (h.diff) perFill(h); } redraw(); if ($("qk-summary")) quickSummary(); }));
     all("[data-fi]", (el) => (el.oninput = () => onField(el)));
     all("[data-qkprize]", (el) => (el.oninput = () => { const h = S.f.hs[el.dataset.qkprize]; h.pt = el.value.trim() ? "other" : "later"; h.pd = el.value; quickSummary(); }));
-    all("[data-hc]", (c) => (c.onchange = () => { const h = S.f.hs[c.dataset.hc]; h.on = c.checked; if (c.checked) S.f.ph = c.dataset.hc; h.dirty = true; redraw(); if ($("qk-summary")) quickSummary(); }));
+    all("[data-hc]", (c) => (c.onchange = () => { const h = S.f.hs[c.dataset.hc]; h.on = c.checked; if (S.bad) delete S.bad.hs; if (c.checked) S.f.ph = c.dataset.hc; h.dirty = true; redraw(); if ($("qk-summary")) quickSummary(); }));
     all("[data-ph]", (b) => (b.onclick = () => { S.f.ph = b.dataset.ph; redraw(); }));
     all("[data-luckyadd]", (b) => (b.onclick = () => { S.f.lucky.push({ win: "3", style: "draw", pt: "phone", pd: "" }); redraw(); }));
     all("[data-luckydel]", (b) => (b.onclick = () => { S.f.lucky.splice(Number(b.dataset.luckydel), 1); redraw(); }));
@@ -1621,10 +1685,10 @@
       const f = $("brandlogo").files && $("brandlogo").files[0]; if (!f) return;
       if (!/^image\/(png|jpeg|webp)$/.test(f.type || "")) { S.logoNote = "Please choose a PNG, JPEG or WebP picture."; return redraw(); }
       if (f.size > 5 * 1024 * 1024) { S.logoNote = "That picture is bigger than 5 MB. Please choose a smaller one."; return redraw(); }
-      try { S.f.brand.logo = await fitLogo(f); S.logoNote = ""; } catch (e) { S.logoNote = e && e.message === "small" ? "That picture is too small. It must be at least 64 x 64 pixels." : e && e.message === "thin" ? "That picture is too long and thin. It may be at most 4 times wider than tall." : "That picture could not be used. Try a smaller or simpler one."; }
+      if (S.bad) delete S.bad.brand; try { S.f.brand.logo = await fitLogo(f); S.logoNote = ""; } catch (e) { S.logoNote = e && e.message === "small" ? "That picture is too small. It must be at least 64 x 64 pixels." : e && e.message === "thin" ? "That picture is too long and thin. It may be at most 4 times wider than tall." : "That picture could not be used. Try a smaller or simpler one."; }
       redraw();
     };
-    if ($("logorm")) $("logorm").onclick = () => { S.f.brand.logo = ""; S.logoNote = ""; redraw(); };
+    if ($("logorm")) $("logorm").onclick = () => { if (S.bad) delete S.bad.brand; S.f.brand.logo = ""; S.logoNote = ""; redraw(); };
     if ($("admitall")) $("admitall").onclick = () => { S.pp.bulk = "admit"; redraw(); };
     if ($("declineall")) $("declineall").onclick = () => { S.pp.bulk = "decline"; redraw(); };
     if ($("bulkno")) $("bulkno").onclick = () => { S.pp.bulk = ""; redraw(); };

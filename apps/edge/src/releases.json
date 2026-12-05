@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.8.1",
+    "date": "2026-12-05",
+    "commit": "this release",
+    "title": "Every question in the organizer steps shows Completed (dark blue) or Please recheck (maroon) with what to fix",
+    "changes": [
+      "Every question in the organizer steps shows Completed (dark blue) or Please recheck (maroon) with what to fix. The cross shows only after Save, goes as soon as that answer changes, and the step heading says how many answers to recheck. Occasions, prices, refund wording and payment are not changed"
+    ]
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-02",
     "commit": "this release",
