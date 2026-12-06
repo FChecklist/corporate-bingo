@@ -39,11 +39,12 @@ describe("one price table: cups, size list, pay screen and server are identical"
     }
   });
 
-  test("the size list on the pricing page lists every other size with its table INR and USD price, and nothing else", () => {
+  test("the size list on the pricing page lists every other size with its table INR price (1.8.4: the US$ figure comes from TB.PACKS through data-cup, see bingo-1-8-4.test.ts), and nothing else", () => {
     const html = pub("pricing.html"), list = rows(html, "all-sizes");
     expect(html).toContain('href="#all-sizes"'); expect(pub("index.html")).toContain('href="/pricing#all-sizes"');
     expect(list.map((r) => r.n)).toEqual(PACKS.map((p) => p[0]).filter((n) => ![100, 250, 500].includes(n)));
-    for (const r of list) expect([r.n, r.inr, r.usd]).toEqual([r.n, tableRow(r.n)[1], tableRow(r.n)[2]]);
+    for (const r of list) expect([r.n, r.inr]).toEqual([r.n, tableRow(r.n)[1]]);
+    for (const n of list.map((r) => r.n)) expect(html).toContain(`<td data-cup="${n}">`);
     const everyShown = [...cupsOf(html), ...list].map((r) => r.n).sort((a, b) => a - b);
     expect(everyShown).toEqual(PACKS.map((p) => p[0]).sort((a, b) => a - b)); // cups + list = the whole table, each size once
   });
@@ -103,7 +104,7 @@ describe("one price table: cups, size list, pay screen and server are identical"
       for (const cur of ["USD", "INR"]) {
         const tds = ids.map((n) => ({ n, text: "" })); const th = { text: "" };
         const doc = { querySelectorAll: (q: string) => q === "[data-cup]" ? tds.map((x) => ({ getAttribute: () => String(x.n), set textContent(v: string) { x.text = v; } })) : [{ set textContent(v: string) { th.text = v; } }] };
-        const TB: any = { PACKS: mirror, guessCurrency: () => cur }; new Function("TB", "document", body)(TB, doc); TB.cups();
+        const TB: any = { PACKS: mirror, currency: () => cur }; new Function("TB", "document", body)(TB, doc); TB.cups();
         if (cur === "USD") { expect(tds.map((x) => x.text)).toEqual(["US$ 34", "US$ 51", "US$ 67"]); expect(th.text).toBe("Price (US dollars)"); for (const x of tds) expect(x.text).toBe("US$ " + tableRow(x.n)[2]); }
         else { expect(tds.map((x) => x.text)).toEqual(["₹2,399", "₹3,499", "₹4,699"]); expect(th.text).toBe("Price in India (₹)"); }
       }

@@ -2,6 +2,20 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.4 (6 Dec 2026) - Prices in rupees for India and US$ for the rest of the world.
+
+**What changed for you**
+- The price pages (home, `/pricing`, the console's size list) show rupees in India and US$ everywhere else, picked by IP: the Pages middleware (`pages/functions/_middleware.ts`, `apps/edge/src/ip-currency.ts`) reads `request.cf.country`, else `CF-IPCountry`, and sets the cookie `cb-ipcur` (IN -> INR, any other country -> USD, unknown -> INR, kept one day, no personal data).
+- An INR / US$ switch on home and `/pricing`; the host's choice is kept in `localStorage` `cb-cur` and always wins over the IP.
+- The figures are the one price list (housie `TB.PACKS`), all 8 sizes: ₹2,399 / US$34 up to ₹29,499 / US$421. US$ is written "US$", never "USD", and no tax line is shown with US$. `/pricing`'s "All sizes" table now follows the chosen currency too.
+- Every pay button that opens the console (home order sheet, `/pay`, the organizer console's Pay) adds `currency=INR` or `currency=USD`. Payment stays only through the console, then Moneypenny, then IT Services by Rajat Agarwal, then Razorpay; the old pay routes still answer 410.
+- Audit 1.8.3 L1: `apps/web/public/pack/MANIFEST.json` now says Bingo 1.8.4 (and carries the new `zc-flow.js` hash). L2: the credit-expiry timer and the ledger C timer now run whatever `PAY_VIA_CONSOLE` says ("1", "0", unset or an odd value).
+- The saved copy of the game files is renewed (`cb-game-v36`).
+- Prices, the seller name, the brand and the test switch are not changed.
+
+**Still open**
+- The console's entry page (0.4.9) reads the currency only in its own pay step (`sessionStorage` `zf-paycur`) and in `/pay/quote?currency=`; it does not yet read `currency=` from the address, so until it does, the console starts from its own IP pick.
+
 ## 1.8.3 (5 Dec 2026) - Small safety fixes after the 1.8.2 audits.
 
 **What changed for you**

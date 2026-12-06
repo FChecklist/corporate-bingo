@@ -188,13 +188,21 @@
       "keys": [
         "cbz-zcflow"
       ]
+    },
+    {
+      "id": "price-currency",
+      "store": "localStorage",
+      "say": "On the price pages and the organizer's console: the currency the host chose for prices (rupees or US$), so the choice stays.",
+      "keys": [
+        "cb-cur"
+      ]
     }
   ],
   "cookies": [
     {
       "name": "cbv",
       "maxAgeSeconds": 31536000,
-      "say": "The only cookie: cbv, a random visitor id, first party, kept one year, on the public pages only."
+      "say": "The only cookie set by the scripts: cbv, a random visitor id, first party, kept one year, on the public pages only. The site itself also sets cb-ipcur (INR or USD, from the country of the connection, kept one day), only to pick the starting currency of prices; it holds no personal data."
     }
   ]
 }

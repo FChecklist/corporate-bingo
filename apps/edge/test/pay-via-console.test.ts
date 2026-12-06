@@ -88,10 +88,10 @@ describe("with PAY_VIA_CONSOLE=1 the game takes no payment itself", () => {
     expect(outbound.filter((u) => /razorpay|rzp\.test|api\/pay\/order/i.test(u))).toEqual([]);
     expect(one("SELECT pack FROM engagement WHERE id=?", g.id).pack).toBe(0);
   });
-  test("the credit-expiry and ledger C jobs are skipped; with the flag off the ledger C job runs", async () => {
+  test("1.8.4 (audit 1.8.3 L2): the credit-expiry and ledger C jobs run with the flag on, and with the flag off", async () => {
     const { runTick } = await import("../src/worker");
     const on: any = await runTick(W.env as any, T);
-    expect(on.ledgerC).toBeNull(); expect(on.creditLapsed).toBeUndefined();
+    expect(on.ledgerC).not.toBeNull(); expect(typeof on.creditLapsed).toBe("number");
     (W.env as any).PAY_VIA_CONSOLE = undefined;
     expect(((await runTick(W.env as any, T)) as any).ledgerC).not.toBeNull();
   });

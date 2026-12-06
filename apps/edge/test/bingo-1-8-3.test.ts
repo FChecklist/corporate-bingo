@@ -78,15 +78,15 @@ describe("fix 6 (L6): the consent test has no stray tool path", () => {
   });
 });
 
-describe("fix 7: version 1.8.3 everywhere", () => {
+describe("fix 7: one version everywhere (1.8.4 since 6 Dec 2026)", () => {
   test("version.json, both package.json files, releases.json top entry, CHANGELOG and the page footers", () => {
     const rd = (p: string) => readFileSync(join(ROOT, p), "utf8");
-    expect(JSON.parse(rd("version.json")).version).toBe("1.8.3");
-    expect(JSON.parse(rd("package.json")).version).toBe("1.8.3");
-    expect(JSON.parse(rd("apps/edge/package.json")).version).toBe("1.8.3");
-    expect(JSON.parse(rd("apps/edge/src/releases.json"))[0].version).toBe("1.8.3");
-    expect(rd("CHANGELOG.md")).toMatch(/^## 1\.8\.3 /m);
-    expect(rd("apps/web/public/index.html")).toContain("Version 1.8.3, released");
-    expect(rd("apps/edge/src/site-shell.gen.ts")).toContain("Version 1.8.3, released");
+    expect(JSON.parse(rd("version.json")).version).toBe("1.8.4");
+    expect(JSON.parse(rd("package.json")).version).toBe("1.8.4");
+    expect(JSON.parse(rd("apps/edge/package.json")).version).toBe("1.8.4");
+    expect(JSON.parse(rd("apps/edge/src/releases.json"))[0].version).toBe("1.8.4");
+    expect(rd("CHANGELOG.md")).toMatch(/^## 1\.8\.4 /m);
+    expect(rd("apps/web/public/index.html")).toContain("Version 1.8.4, released");
+    expect(rd("apps/edge/src/site-shell.gen.ts")).toContain("Version 1.8.4, released");
   });
 });

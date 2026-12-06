@@ -92,6 +92,13 @@
   TB.GST_ON = false;
   TB.PACKS = [[100, 2399, 34], [250, 3499, 51], [500, 4699, 67], [750, 5899, 84], [1000, 7099, 101], [2500, 11799, 169], [5000, 17699, 253], [10000, 29499, 421]];
   TB.price = (pack, cur) => { const p = TB.PACKS.find((x) => x[0] === pack); if (cur === "INR") { const t = TB.GST_ON ? Math.round(p[1] * 0.18 * 100) / 100 : 0; return { total: Math.round((p[1] + t) * 100) / 100, base: p[1], tax: t }; } return { total: p[2], base: p[2], tax: 0 }; };
+  // 1.8.4 (owner rule, 6 Dec 2026): India pays in rupees, the rest of the world in US$, picked by the visitor's IP. The site's Pages function sets the cookie cb-ipcur (INR or USD) from Cloudflare's country (IN -> INR, any other -> USD, unknown -> INR). The host can switch; the choice is remembered in this browser (localStorage cb-cur) and wins over the IP.
+  TB.CUR_KEY = "cb-cur";
+  TB.ipCurrency = () => { try { const m = /(?:^|;\s*)cb-ipcur=(INR|USD)(?:;|$)/.exec(document.cookie || ""); return m ? m[1] : "INR"; } catch { return "INR"; } };
+  TB.currency = () => { try { const c = localStorage.getItem("cb-cur"); if (c === "INR" || c === "USD") return c; } catch {} return TB.ipCurrency(); };
+  TB.setCurrency = (c) => { if (c !== "INR" && c !== "USD") return TB.currency(); try { localStorage.setItem("cb-cur", c); } catch {} return c; };
+  /** The console pay address carrying the chosen currency. */
+  TB.consolePayUrl = (base, cur) => base + (base.includes("?") ? "&" : "?") + "currency=" + (cur === "USD" || cur === "INR" ? cur : TB.currency());
   TB.guessCurrency = () => { try { return /^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) ? "INR" : "USD"; } catch { return "USD"; } };
 
   // ---- countries (dial codes shown in the number field; the server does the real validation) ----
@@ -197,11 +204,13 @@
 
   // Cups on the public pages: India sees rupees, everyone else sees the table's US dollars (amounts come from TB.PACKS above).
   TB.cups = () => {
-    const cur = TB.guessCurrency();
+    const cur = TB.currency();
+    document.querySelectorAll("[data-cup-switch]").forEach((el) => { el.innerHTML = ["INR", "USD"].map((k) => `<button type="button" class="${cur === k ? "on" : ""}" aria-pressed="${cur === k}" data-cup-c="${k}">${k === "INR" ? "₹ INR" : "US$"}</button>`).join(""); });
     document.querySelectorAll("[data-cup]").forEach((td) => { const p = TB.PACKS.find((x) => x[0] === Number(td.getAttribute("data-cup"))); if (p) td.textContent = cur === "INR" ? "₹" + p[1].toLocaleString("en-IN") : "US$ " + p[2]; });
     document.querySelectorAll("[data-cup-head]").forEach((th) => { th.textContent = cur === "INR" ? "Price in India (₹)" : "Price (US dollars)"; });
   };
   if (document.querySelector("[data-cup]")) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", TB.cups); else TB.cups(); }
+  document.addEventListener("click", (e) => { const b = e.target && e.target.closest && e.target.closest("[data-cup-c]"); if (b) { TB.setCurrency(b.getAttribute("data-cup-c")); TB.cups(); } });
 
   TB.QR = (el, text) => { /* optional: uses qrcodejs if the page loaded it */ if (window.QRCode && el) { el.innerHTML = ""; new window.QRCode(el, { text, width: 140, height: 140 }); } };
 })();

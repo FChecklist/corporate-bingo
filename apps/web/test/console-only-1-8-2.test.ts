@@ -79,7 +79,7 @@ describe("the pay page while the console takes payment, and while it is not know
     const o = await organizer({ PAY_VIA_CONSOLE: "1" }); await draftOnly(o, "PG-VIA1", "Console Night");
     const p = await opn(o, "PG-VIA1"); await until(() => !!p.$("#payconsole"));
     expect(p.$("#paygo")).toBeNull();
-    expect(p.$("#payconsolego").getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=PG-VIA1");
+    expect(p.$("#payconsolego").getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=PG-VIA1&currency=INR");
   });
   test("status hangs: no pay button and no pay link, only the try-again line", async () => {
     const o = await organizer(); await draftOnly(o, "PG-VIA2", "Console Night");

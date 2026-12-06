@@ -154,7 +154,7 @@ describe("console (organizer page)", () => {
     p.click("#pubgo"); await p.waitFor((x) => /Published/.test(x)); openStep(p, 8);
     const t = await p.waitFor((x) => /LAST STEP: PAY BEFORE THE START/i.test(x));
     expect(t).toMatch(/will not begin/);
-    expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-DRAFT");
+    expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-DRAFT&currency=INR");
     openStep(p, 6); expect(await p.waitFor((x) => /Guest link/.test(x))).toMatch(/localhost\/z\.html\?e=UI-DRAFT/);
     expect(p.errors).toEqual([]);
   });
@@ -248,7 +248,7 @@ describe("console (organizer page)", () => {
     openStep(p, 2); const t2 = await p.waitFor((x) => /Your own invite link/.test(x));
     expect(t2).toMatch(/localhost\/z\.html\?e=UI-COH&from=\d+/); expect(t2).toMatch(/People you brought\s*1(?!\d)/); expect(t2).toMatch(/You can invite as many people as you like/);
     expect(t2).toContain("Want your guests to invite their own friends? Ask the Organizer or a Host to switch it on. You cannot switch it on yourself.");
-    openStep(p, 3); const t3 = await p.waitFor((x) => /Status: Payment pending for this game/.test(x)); expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-COH"); expect(t3).toMatch(/₹ 2,399\.00\. Pay once, from any one of you/);
+    openStep(p, 3); const t3 = await p.waitFor((x) => /Status: Payment pending for this game/.test(x)); expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-COH&currency=INR"); expect(t3).toMatch(/₹ 2,399\.00\. Pay once, from any one of you/);
     for (const banned of [/Publish/, /Erase/, /Controls/, /guest list/i, /Your team/, /AI assistant/, /Message to everyone/, /Close your account/]) expect(p.text()).not.toMatch(banned);
     expect(p.errors).toEqual([]);
     o.world.raw.prepare("UPDATE engagement SET pack=100 WHERE id='UI-COH'").run(); o.world.raw.prepare("INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)").run("paidby/UI-COH", JSON.stringify({ by: "organizer", ms: START_MS - HOUR }));
@@ -1450,7 +1450,7 @@ describe("console phase 3: brand on the card, See what guests see, payment link 
     const o = await organizer(); await make(o, "UI-PAYL"); await publish(o, "UI-PAYL"); const w = spy();
     const p = await consolePage(o, "UI-PAYL", o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 8);
     expect(p.$("#copypaylink")).toBeNull(); expect(p.text()).not.toMatch(/Copy payment link|Anyone with this link can pay/);
-    expect((p.$('#sec8 a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-PAYL");
+    expect((p.$('#sec8 a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-PAYL&currency=INR");
     expect(Object.keys(w.st.last).filter((k) => /paylink/.test(k))).toEqual([]);
     const h = await consolePage(o, "UI-PAYL", await hostKey(o)); await h.waitFor((x) => /Last step|Your game at a glance/i.test(x)); openStep(h, 8); expect(h.$("#copypaylink")).toBeNull(); expect(h.$('a[data-pay="console"]')).toBeTruthy();
     const c = await consolePage(o, "UI-PAYL", await cohostKey(o, "UI-PAYL")); await c.waitFor((x) => /Hi\. Here is the game/.test(x)); openStep(c, 3); expect(c.$("#copypaylink")).toBeNull(); expect(c.text()).not.toMatch(/Copy payment link/);
@@ -1533,7 +1533,7 @@ describe("console: ten steps, Pay is its own step, and the price is shown only t
     openStep(p, 8); await p.waitFor((x) => /Publish first/.test(x)); expect(p.text()).not.toMatch(/with GST/); expect(p.$("#pricerow")).toBeNull(); expect(p.$('a[data-pay="console"]')).toBeNull(); expect(p.$("[data-save='8']")).toBeNull();
     await publish(o, "UI-PAY8");
     const q = await consolePage(o, "UI-PAY8"); await q.waitFor((x) => /Last step: pay before the start/i.test(x)); // a published, unpaid game opens on Pay
-    expect(q.$("#sec8")!.className).toMatch(/open/); expect(q.$("#pricerow")!.textContent).toMatch(/₹ 2,399\.00/); expect((q.$('#sec8 a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-PAY8");
+    expect(q.$("#sec8")!.className).toMatch(/open/); expect(q.$("#pricerow")!.textContent).toMatch(/₹ 2,399\.00/); expect((q.$('#sec8 a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-PAY8&currency=INR");
     expect(q.$("#copypaylink")).toBeNull(); expect(q.$("#sec8").textContent).toMatch(/Paid late\? The game starts 2 minutes after your payment is confirmed/); expect(q.$("[data-save='8']")).toBeNull(); // Pay has its own button, no Continue
     expect(q.$("#sec8 .zc-sech b")!.textContent).toBe("Pay");
   });
