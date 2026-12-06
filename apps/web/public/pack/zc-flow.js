@@ -120,6 +120,8 @@
   const GIFTS = ["Gift voucher", "Gift hamper", "Smartphone", "Smart watch", "Earbuds or headphones", "Tablet or laptop", "Holiday or weekend stay", "Dinner or restaurant voucher", "Movie tickets", "Extra day off"]; // no cash, ever
   const OTHER_GIFT = "Other";
   const CURRENCIES = [["INR", "₹", "en-IN"], ["USD", "$", "en-US"], ["EUR", "€", "en-US"], ["GBP", "£", "en-GB"], ["AED", "AED ", "en-US"], ["SGD", "S$", "en-US"]];
+  /** What the organizer sees in the currency list: "US$" for USD (owner rule 5 Dec), "₹ INR" style for the rest. The value stays the code. */
+  const curLabel = (c) => (c[0] === "USD" ? "US$" : c[1].trim() + " " + c[0]);
   const symbolOf = (cur) => (CURRENCIES.find((c) => c[0] === cur) || CURRENCIES[0])[1];
   /** The words saved for one prize: the gift, and "worth up to" when the organizer gave an amount. */
   function prizeLine(gift, other, worth, cur) {
@@ -532,7 +534,7 @@
     if (G.tickets.length > 1) box.append(tx);
     box.append(el("label", { for: "zf-cur", text: "Currency for “Worth up to” (it stays for every prize)" }));
     const cs = el("select", { id: "zf-cur", onchange: (e) => { prizes.cur = e.target.value; draw(); } });
-    for (const c of CURRENCIES) cs.append(el("option", { value: c[0], ...(prizes.cur === c[0] ? { selected: "" } : {}) }, c[1].trim() + " " + c[0]));
+    for (const c of CURRENCIES) cs.append(el("option", { value: c[0], ...(prizes.cur === c[0] ? { selected: "" } : {}) }, curLabel(c)));
     box.append(cs);
     const rowFor = (key, title, how, h, extra, maxN) => {
       const row = el("div", { class: "zf-prize" + (h.on ? " on" : ""), "data-house": key });
