@@ -4,6 +4,8 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 
 ## 1.8.5 (7 Dec 2026) - Small fixes from the full test.
 
+**Live status (added 7 Dec 2026, docs only):** LIVE on 7 Dec 2026. Cloudflare Pages deploy `71da1007-19e0-4c67-ac5b-55afd6bae724`, rollback `1ef0bca5-6015-4de7-ab39-f06b912b7a94` (1.8.4). Live `/version.json` reads 1.8.5, commit `c110135e8993` (PR #24, merge `eccaca2`). Two independent PASS audits plus a replica re-test PASS. Known: the live `version.json` field `releasedAtIST` still holds the placeholder `2026-12-06T20:00:00+05:30` (a code-side stamp, not changed here; gate G12).
+
 **What changed for you**
 - The Fairness page (`/fair`) now carries the same security headers as the other pages (it had none): `pages/build.mjs`.
 - The size list the AI assistant reads says US$ instead of USD: `apps/edge/src/ai-link.ts` (text only; the price code is unchanged).
@@ -12,6 +14,8 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - No price, payment-flow or game-rule change. Claim pause (CLAIM_HOLD) is NOT switched on in this release: the Bingo big screen (`big.js`) and organizer console (`zc.js`) work out call times without the stored holds, so they would disagree with the phones during a hold (Housie 1.17.3 had to fix the same five readers first). Reported to the owner.
 
 ## 1.8.4 (6 Dec 2026) - Prices in rupees for India and US$ for the rest of the world.
+
+**Live status (added 7 Dec 2026, docs only):** LIVE from 6 Dec 2026 07:09:50 IST (01:39:50 UTC) to 7 Dec 2026. Deploy `1ef0bca5-6015-4de7-ab39-f06b912b7a94`; superseded live by 1.8.5.
 
 **What changed for you**
 - The price pages (home, `/pricing`, the console's size list) show rupees in India and US$ everywhere else, picked by IP: the Pages middleware (`pages/functions/_middleware.ts`, `apps/edge/src/ip-currency.ts`) reads `request.cf.country`, else `CF-IPCountry`, and sets the cookie `cb-ipcur` (IN -> INR, any other country -> USD, unknown -> INR, kept one day, no personal data).
