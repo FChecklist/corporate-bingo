@@ -1,1 +1,1 @@
-{ "name": "@bingo/edge", "version": "1.8.4", "type": "module", "main": "src/worker.ts" }
+{ "name": "@bingo/edge", "version": "1.8.5", "type": "module", "main": "src/worker.ts" }

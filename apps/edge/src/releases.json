@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.8.5",
+    "date": "2026-12-07",
+    "commit": "this release",
+    "title": "Small fixes from the full test",
+    "changes": [
+      "The size list given to the AI assistant says US$ instead of USD",
+      "The Fairness page now carries the same security headers as the other pages",
+      "The table of how long things are kept on the legal pages fits a small phone without sideways scrolling"
+    ]
+  },
+  {
     "version": "1.8.4",
     "date": "2026-12-06",
     "commit": "this release",

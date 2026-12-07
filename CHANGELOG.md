@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.5 (7 Dec 2026) - Small fixes from the full test.
+
+**What changed for you**
+- The Fairness page (`/fair`) now carries the same security headers as the other pages (it had none): `pages/build.mjs`.
+- The size list the AI assistant reads says US$ instead of USD: `apps/edge/src/ai-link.ts` (text only; the price code is unchanged).
+- The retention table on the legal pages wraps long words, so a 360 px phone no longer scrolls sideways: `apps/web/public/document.css`.
+- Country code A1 (unknown): already gives INR in Bingo (`payfirst.ts` accepts exactly two letters), so no change; a test now pins it.
+- No price, payment-flow or game-rule change. Claim pause (CLAIM_HOLD) is NOT switched on in this release: the Bingo big screen (`big.js`) and organizer console (`zc.js`) work out call times without the stored holds, so they would disagree with the phones during a hold (Housie 1.17.3 had to fix the same five readers first). Reported to the owner.
+
 ## 1.8.4 (6 Dec 2026) - Prices in rupees for India and US$ for the rest of the world.
 
 **What changed for you**
