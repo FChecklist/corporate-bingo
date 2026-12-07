@@ -198,3 +198,6 @@ select#pack,.pwho select#pack{min-height:48px}
 .heronote{margin:10px 0 0;font:400 14px/1.4 var(--sans);opacity:.88;max-width:34em}
 .snav .links a.how.demogame{background:#16a34a;color:#fff;border-color:#16a34a;font-weight:700}
 .heronote.demonote a{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;margin:8px 8px 0 0;border-radius:999px;background:#fff;color:#0B3D91;font-weight:700;text-decoration:none}.heronote.demonote a:hover{background:#ffe9c7}
+
+/* 1.8.5 (UAT): the retention table of the legal pages. document.css is not linked by any page, so the rule lives here. Fixed columns and wrapping words: a 360 px phone never scrolls sideways. */
+.legal-doc table.retention{width:100%;table-layout:fixed;border-collapse:collapse}.legal-doc table.retention th,.legal-doc table.retention td{overflow-wrap:anywhere;word-break:break-word;vertical-align:top}
