@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.8.6",
+    "date": "2026-12-08",
+    "commit": "this release",
+    "title": "The game waits while a claim is checked",
+    "changes": [
+      "While a claim is checked the game waits for everyone, at most 60 seconds, then goes on",
+      "The big screen says a claim is being checked and keeps the same call times as the phones",
+      "The Organizer's console keeps the same call times; a claim check is not shown as an Organizer pause",
+      "No price or payment change",
+      "The saved copy of the game files is renewed (cb-game-v37)"
+    ]
+  },
+  {
     "version": "1.8.5",
     "date": "2026-12-07",
     "commit": "this release",

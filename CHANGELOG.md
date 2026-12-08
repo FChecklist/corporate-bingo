@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.6 (8 Dec 2026) - The game waits while a claim is checked.
+
+**What changed for you**
+- The claim pause is on (`CLAIM_HOLD="1"` in `pages/wrangler.toml`; owner rule, approved 4 and 7 Dec): at most 60 seconds, then the game goes on for everyone.
+- The big screen (`big.js`) and the Organizer console (`zc.js`) now read the same stored holds as the phones; a claim check is not shown as an Organizer pause.
+- No price or payment change.
+- The saved copy of the game files is renewed (`cb-game-v37`).
+- Roll back: previous Pages deployment, or `CLAIM_HOLD="0"`.
+
 ## 1.8.5 (7 Dec 2026) - Small fixes from the full test.
 
 **What changed for you**

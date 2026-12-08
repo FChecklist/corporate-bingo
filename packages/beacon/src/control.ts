@@ -188,6 +188,10 @@ export function cleanHolds(x: unknown): PauseInterval[] {
   for (const h of x.slice(0, 40)) { const a = (h as any)?.start, b = (h as any)?.end; if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b > a && b - a <= MAX_HOLD_ROUNDS + 1) out.push({ start: a, end: b }); }
   return out;
 }
+/** True while a claim hold from the control file covers this round (the screens say "a claim is being checked", not "paused"). */
+export function claimHoldNow(file: { holds?: unknown } | null | undefined, now: number): boolean {
+  return cleanHolds(file?.holds).some((i) => now >= i.start && now < i.end);
+}
 function withHolds(ivs: PauseInterval[], holds: readonly PauseInterval[]): PauseInterval[] {
   if (!holds.length) return ivs;
   const all = [...ivs, ...holds].sort((a, b) => a.start - b.start || a.end - b.end), out: PauseInterval[] = [];
