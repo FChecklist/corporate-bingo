@@ -9,6 +9,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - The big screen (`big.js`) and the Organizer console (`zc.js`) now read the same stored holds as the phones; a claim check is not shown as an Organizer pause.
 - No price or payment change.
 - The saved copy of the game files is renewed (`cb-game-v37`).
+- The page footers show the current version (they still said 1.8.4); two stale tests and the version pin follow.
 - Roll back: previous Pages deployment, or `CLAIM_HOLD="0"`.
 
 ## 1.8.5 (7 Dec 2026) - Small fixes from the full test.
