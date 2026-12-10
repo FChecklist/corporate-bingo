@@ -6,6 +6,9 @@ import { withDevice } from "../../edge/test/device";
 import { newWorld, openPage, roundAt, roundMs, type Page } from "./harness";
 import { GRACE_ROUNDS } from "../../../packages/beacon/src/config";
 import { claimHoldNow, publicKeyFromSecret } from "../../../packages/beacon/src/control";
+import { setClaimCheckForTests } from "../../edge/src/claim-check";
+// Claims in this file are for storage and routing, not for the check; the check has its own tests (claim-check-1-8-7.test.ts). Test-only seam.
+setClaimCheckForTests((x) => ({ good: x.claims, bad: [] }));
 
 setDefaultTimeout(120_000);
 const root = (f: string) => readFileSync(new URL("../../../" + f, import.meta.url), "utf8");

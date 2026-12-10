@@ -7,6 +7,7 @@ import { callRoundR, checkClaims, type Claim } from "../../../packages/beacon/sr
 import { NUMBERS, pickNumber } from "../../../packages/beacon/src/index";
 import { roundEid, type EngagementCfg } from "../../../packages/beacon/src/config";
 
+// Provenance: the randomness this module uses comes only from lifecycle.ts drandRandomnessMany, which uses fetchRound (signature-verified drand rounds) and never a value the client sent.
 export interface JudgeInput {
   eid: string;
   cfg: EngagementCfg;

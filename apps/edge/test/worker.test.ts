@@ -4,6 +4,9 @@ import { settleByPhones } from "./settle";
 import { type Env } from "../src/worker";
 import { handle } from "./with-terms";
 import { makeD1 } from "./d1-sqlite";
+import { setClaimCheckForTests } from "../src/claim-check";
+// Claims in this file are for storage and routing, not for the check; the check has its own tests (claim-check-1-8-7.test.ts). Test-only seam.
+setClaimCheckForTests((x) => ({ good: x.claims, bad: [] }));
 
 const SECRET = "org-secret";
 let env: Env;
