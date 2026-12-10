@@ -1909,11 +1909,11 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     // 1.8.7: shape first (cheap), then the claim check: each claim must match the public call log rebuilt from the drand rounds.
     // A claim that does not match is not stored and cannot open a hold. If the public numbers cannot be had, the whole batch is refused
     // so the phone keeps its claims and sends them again (the same behaviour as a busy day).
-    const shaped = list.filter((c) => { const round = c?.round === undefined ? 1 : c.round; return PATTERNS.has(c?.pattern) && Number.isInteger(c?.idx) && c.idx >= 0 && c.idx <= 74 && Number.isInteger(round) && round >= 1 && round <= maxRound; });
+    const shaped = list.filter((c: any) => { const round = c?.round === undefined ? 1 : c.round; return PATTERNS.has(c?.pattern) && Number.isInteger(c?.idx) && c.idx >= 0 && c.idx <= 74 && Number.isInteger(round) && round >= 1 && round <= maxRound; });
     if (!shaped.length) return json({ ok: true, stored: 0, rejected: 0 });
     const judged = await judgeClaims({
       eid: eid!, cfg: cfgOf(e), nowRound: beaconRoundAt(now),
-      claims: shaped.map((c) => ({ pid: b.pid, pattern: c.pattern, idx: c.idx, round: c?.round === undefined ? 1 : c.round })),
+      claims: shaped.map((c: any) => ({ pid: b.pid, pattern: c.pattern, idx: c.idx, round: c?.round === undefined ? 1 : c.round })),
       schedule: await claimSchedule(env, e), randomnessOf: (rs) => drandRandomnessMany(env.DB, rs), countFromOf: () => countFromOf(who.jr),
     });
     if (!judged) return json({ error: "The public numbers are not available right now. Your claim is kept on your phone and will be sent again.", stored: 0 }, 503);
