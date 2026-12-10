@@ -7,7 +7,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 **What changed for you**
 - The claim pause is on (`CLAIM_HOLD="1"` in `pages/wrangler.toml`; owner rule, approved 4 and 7 Dec): at most 60 seconds, then the game goes on for everyone.
 - The big screen (`big.js`) and the Organizer console (`zc.js`) now read the same stored holds as the phones; a claim check is not shown as an Organizer pause.
-- Every claim hold is kept for the whole game, so numbers already called never change. One game takes at most 300 holds; after that no new hold starts.
+- Every claim hold is kept for the whole game, so numbers already called never change. One game takes at most 500 holds; after that no new hold starts.
 - The game log lists only the organizer's own pauses, not claim checks.
 - The rebuilt phone file (`zgame.js`) also picks up source released earlier that the old file lacked: the optional `winnerCap` setting from 1.6.0 (API only, no screen offers it) and one ID error line. The server already applies both.
 - The claim pause works in games of up to 500 people (claims are stored only up to that size).
