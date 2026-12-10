@@ -9,6 +9,9 @@ import { makeD1 } from "./d1-sqlite";
 import { ControlTracker, SAFETY_STANDARD, callRound, nextMessage, publicKeyFromSecret, readPublished, signControlWithSecret, type KV } from "../../../packages/beacon/src/control";
 import { CHECK_ROUNDS } from "../src/claimhold";
 import { callTimeMs } from "../src/lifecycle";
+import { setClaimCheckForTests } from "../src/claim-check";
+// 1.8.7: these tests check the hold machinery, not the claim check (tested in claim-check-1-8-7.test.ts). Claims here are not real completions.
+setClaimCheckForTests((x) => ({ good: x.claims, bad: [] }));
 
 const T = Date.UTC(2026, 9, 1, 10, 0, 0);
 const roundAt = (ms: number) => Math.floor((ms / 1000 - 1692803367) / 3) + 1;

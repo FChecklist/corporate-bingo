@@ -15,6 +15,7 @@ import { sweepVisits } from "./visits";
 import { closeAuditFor, isHeld, shredParticipantAudit } from "./audit";
 import { GRACE_ROUNDS, INVITE_CATEGORIES, PRIZE_HOUSES, validateCfg, keysInPlay, linesFor, type EngagementCfg, type PatternKey } from "../../../packages/beacon/src/config";
 import { callRoundR, luckyRound } from "../../../packages/beacon/src/game";
+import { fetchRound } from "../../../packages/beacon/src/index";
 import { storedHolds } from "./claimhold";
 import { cfgOf as controlCfg, readPublished, resolveControl, type KV } from "../../../packages/beacon/src/control";
 import { seatOfPid } from "../../../packages/beacon/src/unique-ticket";
@@ -58,12 +59,30 @@ export function cfgOfRow(e: { tickets?: number; config?: string | null }): Engag
 }
 
 /** The engagement's calls on the clock: the organizer's pauses and stop applied, the brand breaks and rounds included. */
-async function schedule(env: Env, e: any) {
+export async function schedule(env: Env, e: any) {
   const f = await readPublished(d1kv(env), e.id);
   const st = f ? resolveControl(controlCfg(f), f.messages, await storedHolds(env, e.id)) : null;
   const own = f ? resolveControl(controlCfg(f), f.messages).intervals : []; // the organizer's pauses alone (the game log must not call a claim check a pause by the organizer)
   return { cfg: cfgOfRow(e), st, own, start: e.start_round + GRACE_ROUNDS, stride: e.call_seconds / 3 };
 }
+/** 1.8.7: the claim check's schedule: beacon round of call k of round R (pauses and holds included), the same clock the phones use. */
+export async function claimSchedule(env: Env, e: any): Promise<(round: number, k: number) => number | null> {
+  const s = await schedule(env, e);
+  return (round: number, k: number) => callRoundR(s.st, s.start, s.stride, s.cfg.breaks, round, k);
+}
+/**
+ * 1.8.7: the drand randomness of one beacon round, for the claim check. Only a signature-verified round is used (fetchRound checks it).
+ * Cached in the kv table: a drand round never changes once published. Returns null when it cannot be had; the caller then refuses the claim.
+ */
+export async function drandRandomness(db: any, r: number): Promise<string | null> {
+  const key = "drand/" + r;
+  try { const c = await db.prepare("SELECT v FROM kv WHERE k=?").bind(key).first(); if (c?.v) return String(c.v); } catch { /* read failed: fetch it */ }
+  const round = await fetchRound(r, { timeoutMs: 4000 }).catch(() => null);
+  if (!round) return null;
+  try { await db.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(key, round.randomness).run(); } catch { /* cache write is best effort */ }
+  return round.randomness;
+}
+
 export async function callTimeMs(env: Env, e: any, round: number, idx: number, sch?: Awaited<ReturnType<typeof schedule>>): Promise<number | null> {
   const s = sch ?? (await schedule(env, e));
   const r = callRoundR(s.st, s.start, s.stride, s.cfg.breaks, round, idx);

@@ -62,7 +62,10 @@ import { VISIT_SCHEMA, beaconRoute, linkVisitor, parseRange, recordFunnelForOrg,
 import { knownDial } from "./phonekit";
 import { WINNERS_SCHEMA, acceptVotes, auditAi, confirmPrize, listAiAudit, listPrizes, markGiven, myPrizes, overridePrize } from "./winners";
 import { PAUSE_MAX_PARTICIPANTS, safetyForCap, publishControl, readPublished, registerKey, registerHostKey, type KV } from "../../../packages/beacon/src/control";
-import { QUICKNET } from "../../../packages/beacon/src/index";
+import { QUICKNET, roundAt as beaconRoundAt } from "../../../packages/beacon/src/index";
+import { countFromOf } from "../../../packages/beacon/src/prize-engine";
+import { judgeClaims } from "./claim-check";
+import { claimSchedule, drandRandomness } from "./lifecycle";
 import { claimHolds, startClaimHold } from "./claimhold";
 import { cleanPlace, idOnlyNow, setIdOnly } from "./idonly";
 
@@ -1895,7 +1898,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const b = await body(req);
     const list = Array.isArray(b?.claims) ? b.claims.slice(0, 7) : null;
     if (!b || typeof b.pid !== "string" || !list) return json({ error: "Bad claim." }, 400);
-    const who = await env.DB.prepare("SELECT p.pid AS pid, s.blocked AS blocked FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid WHERE p.eid=? AND p.pid=?").bind(eid, b.pid).first<{ pid: string; blocked: number | null }>();
+    const who = await env.DB.prepare("SELECT p.pid AS pid, s.blocked AS blocked, s.jr AS jr FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid WHERE p.eid=? AND p.pid=?").bind(eid, b.pid).first<{ pid: string; blocked: number | null; jr: number | null }>();
     if (!who) return json({ error: "Not a participant of this game." }, 403);
     if (who.blocked) return json({ error: "You were removed from this game by the organizer.", code: "removed", removed: true }, 403); // the seat stays in the public list, the phone stops
     if (checkinRequired(e)) { const st = seatOfPidText(b.pid); if (!st || (await presentMsOf(env.DB, eid!, st)) === null) return json({ error: "Mark yourself present first: the check-in is on your card page.", code: "not-present" }, 403); } if (checkinRequired(e) && !(await deviceMatches(env, eid!, b.pid, b.device))) return json({ error: "This card belongs to another phone.", code: "other-phone" }, 403); // the participant id is public: only the card's own phone may act for it
@@ -1903,15 +1906,24 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!tracks(e)) return json({ ok: true, stored: 0, tracked: false }); // large engagement: winners are worked out from the public numbers, nothing is stored per claim
     let stored = 0;
     const maxRound = cfgOf(e).rounds;
-    for (const c of list) {
-      const round = c?.round === undefined ? 1 : c.round;
-      if (!PATTERNS.has(c?.pattern) || !Number.isInteger(c?.idx) || c.idx < 0 || c.idx > 74 || !Number.isInteger(round) || round < 1 || round > maxRound) continue;
+    // 1.8.7: shape first (cheap), then the claim check: each claim must match the public call log rebuilt from the drand rounds.
+    // A claim that does not match is not stored and cannot open a hold. If the public numbers cannot be had, the whole batch is refused
+    // so the phone keeps its claims and sends them again (the same behaviour as a busy day).
+    const shaped = list.filter((c) => { const round = c?.round === undefined ? 1 : c.round; return PATTERNS.has(c?.pattern) && Number.isInteger(c?.idx) && c.idx >= 0 && c.idx <= 74 && Number.isInteger(round) && round >= 1 && round <= maxRound; });
+    if (!shaped.length) return json({ ok: true, stored: 0, rejected: 0 });
+    const judged = await judgeClaims({
+      eid: eid!, cfg: cfgOf(e), nowRound: beaconRoundAt(now),
+      claims: shaped.map((c) => ({ pid: b.pid, pattern: c.pattern, idx: c.idx, round: c?.round === undefined ? 1 : c.round })),
+      schedule: await claimSchedule(env, e), randomnessOf: (r) => drandRandomness(env.DB, r), countFromOf: () => countFromOf(who.jr),
+    });
+    if (!judged) return json({ error: "The public numbers are not available right now. Your claim is kept on your phone and will be sent again.", stored: 0 }, 503);
+    for (const c of judged.good) {
       if (!(await spend(env, now))) return json({ error: "Busy day. Your claim is kept on your phone and will be sent again.", stored }, 503);
-      const r = await env.DB.prepare("INSERT OR IGNORE INTO claim(eid,pid,pattern,round,idx,at_ms) VALUES(?,?,?,?,?,?)").bind(eid, b.pid, c.pattern, round, c.idx, now).run();
+      const r = await env.DB.prepare("INSERT OR IGNORE INTO claim(eid,pid,pattern,round,idx,at_ms) VALUES(?,?,?,?,?,?)").bind(eid, b.pid, c.pattern, c.round ?? 1, c.idx, now).run();
       stored += r.meta?.changes ?? 0; // a claim sent twice is stored once
     }
     if (stored && (await startClaimHold(env, eid!, now).catch(() => false))) await mirrorControl(env, eid!); /* the game waits for everyone while the claim is checked (flag CLAIM_HOLD) */
-    return json({ ok: true, stored });
+    return json({ ok: true, stored, rejected: judged.bad.length });
   }
   if (action === "results" && req.method === "GET") {
     const r = await env.DB.prepare("SELECT pattern,ordinal,round,idx,pids FROM settled WHERE eid=? ORDER BY round, pattern, ordinal").bind(eid).all<any>();
