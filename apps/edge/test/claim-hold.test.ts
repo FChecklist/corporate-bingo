@@ -1,6 +1,6 @@
 // CLAIM HOLD (owner order, 1 Nov 2026): while a claim is checked the game waits for everyone, then goes on for everyone. Off unless CLAIM_HOLD=1.
 // Every phone gets the same hold intervals through the control file, so every phone works out the same call times (identical logs).
-import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 setDefaultTimeout(60_000);
 import { withDevice } from "./device";
 import { type Env } from "../src/worker";
@@ -12,6 +12,7 @@ import { callTimeMs } from "../src/lifecycle";
 import { setClaimCheckForTests } from "../src/claim-check";
 // 1.8.7: these tests check the hold machinery, not the claim check (tested in claim-check-1-8-7.test.ts). Claims here are not real completions.
 setClaimCheckForTests((x) => ({ good: x.claims, bad: [] }));
+afterAll(() => setClaimCheckForTests(null)); // never leak the seam into another test in the same process
 
 const T = Date.UTC(2026, 9, 1, 10, 0, 0);
 const roundAt = (ms: number) => Math.floor((ms / 1000 - 1692803367) / 3) + 1;

@@ -71,16 +71,27 @@ export async function claimSchedule(env: Env, e: any): Promise<(round: number, k
   return (round: number, k: number) => callRoundR(s.st, s.start, s.stride, s.cfg.breaks, round, k);
 }
 /**
- * 1.8.7: the drand randomness of one beacon round, for the claim check. Only a signature-verified round is used (fetchRound checks it).
- * Cached in the kv table: a drand round never changes once published. Returns null when it cannot be had; the caller then refuses the claim.
+ * 1.8.7: the drand randomness for the claim check, for a set of beacon rounds. Reads the kv cache in one query, then fetches (signature-verified,
+ * in parallel, at most `maxFetch` per request) the rounds that are missing and caches them: a drand round never changes once published.
+ * Each request makes bounded work; a retry makes progress from what is already cached. Returns null if any round is still missing (the claim is refused, the phone resends).
  */
-export async function drandRandomness(db: any, r: number): Promise<string | null> {
-  const key = "drand/" + r;
-  try { const c = await db.prepare("SELECT v FROM kv WHERE k=?").bind(key).first(); if (c?.v) return String(c.v); } catch { /* read failed: fetch it */ }
-  const round = await fetchRound(r, { timeoutMs: 4000 }).catch(() => null);
-  if (!round) return null;
-  try { await db.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(key, round.randomness).run(); } catch { /* cache write is best effort */ }
-  return round.randomness;
+export async function drandRandomnessMany(db: any, rounds: number[], maxFetch = 12): Promise<Map<number, string> | null> {
+  const out = new Map<number, string>();
+  if (!rounds.length) return out;
+  const keys = rounds.map((r) => "drand/" + r);
+  try {
+    const q = await db.prepare(`SELECT k, v FROM kv WHERE k IN (${keys.map(() => "?").join(",")})`).bind(...keys).all();
+    for (const row of q?.results ?? []) if (row?.v) out.set(Number(String(row.k).slice(6)), String(row.v));
+  } catch { /* cache read failed: fetch what we need below */ }
+  const missing = rounds.filter((r) => !out.has(r)).slice(0, maxFetch);
+  const got = await Promise.all(missing.map((r) => fetchRound(r, { timeoutMs: 3000 }).catch(() => null)));
+  for (let i = 0; i < missing.length; i++) {
+    const round = got[i];
+    if (!round) continue;
+    out.set(missing[i]!, round.randomness);
+    try { await db.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind("drand/" + missing[i], round.randomness).run(); } catch { /* cache write is best effort */ }
+  }
+  return rounds.every((r) => out.has(r)) ? out : null;
 }
 
 export async function callTimeMs(env: Env, e: any, round: number, idx: number, sch?: Awaited<ReturnType<typeof schedule>>): Promise<number | null> {

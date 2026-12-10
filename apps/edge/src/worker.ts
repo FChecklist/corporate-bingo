@@ -65,7 +65,7 @@ import { PAUSE_MAX_PARTICIPANTS, safetyForCap, publishControl, readPublished, re
 import { QUICKNET, roundAt as beaconRoundAt } from "../../../packages/beacon/src/index";
 import { countFromOf } from "../../../packages/beacon/src/prize-engine";
 import { judgeClaims } from "./claim-check";
-import { claimSchedule, drandRandomness } from "./lifecycle";
+import { claimSchedule, drandRandomnessMany } from "./lifecycle";
 import { claimHolds, startClaimHold } from "./claimhold";
 import { cleanPlace, idOnlyNow, setIdOnly } from "./idonly";
 
@@ -1914,7 +1914,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const judged = await judgeClaims({
       eid: eid!, cfg: cfgOf(e), nowRound: beaconRoundAt(now),
       claims: shaped.map((c) => ({ pid: b.pid, pattern: c.pattern, idx: c.idx, round: c?.round === undefined ? 1 : c.round })),
-      schedule: await claimSchedule(env, e), randomnessOf: (r) => drandRandomness(env.DB, r), countFromOf: () => countFromOf(who.jr),
+      schedule: await claimSchedule(env, e), randomnessOf: (rs) => drandRandomnessMany(env.DB, rs), countFromOf: () => countFromOf(who.jr),
     });
     if (!judged) return json({ error: "The public numbers are not available right now. Your claim is kept on your phone and will be sent again.", stored: 0 }, 503);
     for (const c of judged.good) {
