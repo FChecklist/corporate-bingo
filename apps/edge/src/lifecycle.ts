@@ -79,10 +79,14 @@ export async function drandRandomnessMany(db: any, rounds: number[], maxFetch = 
   const out = new Map<number, string>();
   if (!rounds.length) return out;
   const keys = rounds.map((r) => "drand/" + r);
-  try {
-    const q = await db.prepare(`SELECT k, v FROM kv WHERE k IN (${keys.map(() => "?").join(",")})`).bind(...keys).all();
-    for (const row of q?.results ?? []) if (row?.v) out.set(Number(String(row.k).slice(6)), String(row.v));
-  } catch { /* cache read failed: fetch what we need below */ }
+  // D1 limits bound parameters per statement, so the cache is read in chunks of 90 keys (a late-game claim can need over 100 rounds)
+  for (let i = 0; i < keys.length; i += 90) {
+    const part = keys.slice(i, i + 90);
+    try {
+      const q = await db.prepare(`SELECT k, v FROM kv WHERE k IN (${part.map(() => "?").join(",")})`).bind(...part).all();
+      for (const row of q?.results ?? []) if (row?.v) out.set(Number(String(row.k).slice(6)), String(row.v));
+    } catch { /* this chunk failed: those rounds are fetched below */ }
+  }
   const missing = rounds.filter((r) => !out.has(r)).slice(0, maxFetch);
   const got = await Promise.all(missing.map((r) => fetchRound(r, { timeoutMs: 3000 }).catch(() => null)));
   for (let i = 0; i < missing.length; i++) {
