@@ -28,8 +28,10 @@ export const CONSENT_SCHEMA: string[] = [
 
 const encoder = new TextEncoder();
 const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
-/** The proof of what was shown: sha256 of the notice line (no tick-boxes since 1 Nov 2026: going ahead is the agreement). Same line for every point. */
-export const wordingHash = async (_kind: ConsentKind): Promise<string> => hex(await crypto.subtle.digest("SHA-256", encoder.encode(NOTICE_TEXT)));
+/** The exact text a point shows that the proof is made of. K3 (payment) shows its approved sentence on the page (consent.js, data-cbc-text="K3"); every other point shows the notice line. */
+export const shownText = (kind: ConsentKind): string => (kind === "K3" ? wordingOf("K3")[0] ?? NOTICE_TEXT : NOTICE_TEXT);
+/** The proof of what was shown: sha256 of shownText(kind) (no tick-boxes since 1 Nov 2026: going ahead is the agreement). Hashes the same string the buyer sees. */
+export const wordingHash = async (kind: ConsentKind): Promise<string> => hex(await crypto.subtle.digest("SHA-256", encoder.encode(shownText(kind))));
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
