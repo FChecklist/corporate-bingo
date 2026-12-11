@@ -30,8 +30,9 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
     expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v38");
     expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v38");
   });
-  test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps the current cb-game-v37 and other caches (v35 cleared since 1.8.4)", async () => {
-    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v37", "ct-game-v1", "tb-app-v2", "other-cache"]);
+  test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps the current cb-game-v38 and other caches (v35 cleared since 1.8.4)", async () => {
+    // Seeded with v38 (the current cache); v37 was the previous current cache, so the seed now holds the live name and the test can see it kept.
+    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v38", "ct-game-v1", "tb-app-v2", "other-cache"]);
     let reloaded = 0, calls = 0;
     const caches = { keys: async () => [...store], delete: async (k: string) => store.delete(k) };
     const fetch = async () => ({ ok: true, json: async () => ({ commit: "c" + ++calls, builtAt: "b", rev: "r" }) });
