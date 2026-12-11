@@ -8,8 +8,9 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - The payment step shows the approved sentence word for word: I agree to the Terms and the Refund Policy. I understand there is no refund except as the Terms say; my payment stays as credit.
 - The record kept for that tick is the proof of exactly that sentence, so what was shown and what was kept always match.
 - The Terms section on credit says the payment stays as credit, the same as the checkout.
-- Section 8 of the Terms: the line on credit was changed to say "the payment stays as credit" (11 Dec 2026, owner decision made 22:49 IST). The Terms version stays `2026-12-05`, unchanged, so existing users are not blocked.
+- Section 2.3 of the Terms ("Credit instead of a refund"; it points to section 8.2 for stopped games): the line on credit was changed to say "the payment stays as credit" (11 Dec 2026, owner decision made 22:49 IST). The Terms version stays `2026-12-05`, unchanged, so existing users are not blocked.
 - The version checks now read the version from one place (version.json).
+- Live base (checked 11 Dec 2026): `https://corporate-bingo.pages.dev/version.json` reports version 1.8.7 at commit `ba86860`, which is an ancestor of this branch. The 1.8.6 and 1.8.7 commits on this branch are live but are not yet on `master`; this release adds only the 1.8.8 commits on top of them.
 - Source: this release branch. Deploy as 1.8.8 needs the owner's approval.
 
 ## 1.8.7 (11 Dec 2026) - Claims are checked before they can pause the game.
