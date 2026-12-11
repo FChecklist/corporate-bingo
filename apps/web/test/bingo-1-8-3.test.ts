@@ -43,6 +43,7 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
     new Function("window", "document", "location", "caches", "fetch", "sessionStorage", "setInterval", src)(win, doc, loc, caches, fetch, ss, () => 0);
     const t0 = Date.now(); while (!reloaded && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20));
     expect(reloaded).toBe(1);
-    expect([...store].sort()).toEqual(["cb-game-v37", "other-cache"]);
+    // Expected name is v38: 1.8.8 (commit 3685eb2) moved zsw.js and autoupdate.js to cb-game-v38 (the saved game files changed shape), so the old v37 expectation was stale.
+    expect([...store].sort()).toEqual(["cb-game-v38", "other-cache"]);
   });
 });
