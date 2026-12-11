@@ -182,11 +182,17 @@ function check(m: ControlMsg, cfg: ControlConfig, cur: Cur | null, stopped: bool
 
 /** Claim holds (the server's, not signed): the game waits while a claim is checked. They join the Organizer's pauses as ordinary pause intervals, so every phone and the server work out the same call times. */
 export const MAX_HOLD_ROUNDS = 20; // 60 s: a hold can never keep a game stuck
+/** The most holds one game keeps, for its whole life. A hold is never forgotten (dropping one would move numbers already called); past this many, no NEW hold is made. */
+export const MAX_HOLDS = 500; // 10 Dec 2026 owner decision: 500 per game, the same as the Housie cap and the claim-tracking limit (CLAIM_TRACKING_MAX_CAP)
 export function cleanHolds(x: unknown): PauseInterval[] {
   if (!Array.isArray(x)) return [];
   const out: PauseInterval[] = [];
-  for (const h of x.slice(0, 40)) { const a = (h as any)?.start, b = (h as any)?.end; if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b > a && b - a <= MAX_HOLD_ROUNDS + 1) out.push({ start: a, end: b }); }
+  for (const h of x.slice(0, MAX_HOLDS)) { const a = (h as any)?.start, b = (h as any)?.end; if (Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b > a && b - a <= MAX_HOLD_ROUNDS + 1) out.push({ start: a, end: b }); }
   return out;
+}
+/** True while a claim hold from the control file covers this round (the screens say "a claim is being checked", not "paused"). */
+export function claimHoldNow(file: { holds?: unknown } | null | undefined, now: number): boolean {
+  return cleanHolds(file?.holds).some((i) => now >= i.start && now < i.end);
 }
 function withHolds(ivs: PauseInterval[], holds: readonly PauseInterval[]): PauseInterval[] {
   if (!holds.length) return ivs;

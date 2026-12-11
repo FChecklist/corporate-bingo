@@ -30,6 +30,7 @@ export interface LogEvent { at: number; kind: string; text: string }
 export interface LogInput {
   id: string; tz?: string; startRound: number; callSeconds: number; rounds: number;
   st: Pick<ControlState, "intervals" | "stopRound"> | null; breaks: unknown[];
+  pauses?: ControlState["intervals"]; // the organizer's own pauses, without claim holds (st has both, for the call times); absent = st.intervals
   endMs: number; endSrc: string; winners: { round: number; pattern: string; ordinal: number; seat: number; idx: number | null }[];
   lines: Record<string, number>; // prize lines per house (to say "2nd Line" only when there are several)
 }
@@ -50,7 +51,7 @@ export function gameLogEvents(g: LogInput): LogEvent[] {
       counts.set(r, k + 1); lastCallAt.set(r, roundMs(br));
     }
   }
-  for (const i of g.st?.intervals ?? []) {
+  for (const i of g.pauses ?? g.st?.intervals ?? []) {
     if (roundMs(i.start) > g.endMs) continue;
     ev.push({ at: roundMs(i.start), kind: "pause", text: `Paused by the organizer at ${T(roundMs(i.start))}. No number is called while the game is paused.` });
     if (roundMs(i.end) <= g.endMs) ev.push({ at: roundMs(i.end), kind: "restart", text: `Play restarted at ${T(roundMs(i.end))}.` });

@@ -1,5 +1,40 @@
 [
   {
+    "version": "1.8.8",
+    "date": "2026-12-11",
+    "commit": "this release",
+    "title": "Checkout shows the agreed words, and the proof matches them",
+    "changes": [
+      "The payment step shows the approved sentence word for word: I agree to the Terms and the Refund Policy. I understand there is no refund except as the Terms say; my payment stays as credit.",
+      "The record kept for that tick is the proof of exactly that sentence, so what was shown and what was kept always match.",
+      "The Terms section on credit says the payment stays as credit, the same as the checkout.",
+      "The version checks now read the version from one place (version.json)."
+    ]
+  },
+  {
+    "version": "1.8.7",
+    "date": "2026-12-11",
+    "commit": "unverified until merge",
+    "title": "Claims are checked before they can pause the game",
+    "changes": [
+      "A claim is checked against the public call log before it is kept. A claim that does not match is not kept and cannot pause the game.",
+      "The check uses the public drand rounds and caches them. If they cannot be had, the phone is asked to try again and keeps its claim."
+    ]
+  },
+  {
+    "version": "1.8.6",
+    "date": "2026-12-08",
+    "commit": "this release",
+    "title": "The game waits while a claim is checked",
+    "changes": [
+      "While a claim is checked the game waits for everyone, at most 60 seconds, then goes on",
+      "The big screen says a claim is being checked and keeps the same call times as the phones",
+      "The Organizer's console keeps the same call times; a claim check is not shown as an Organizer pause",
+      "No price or payment change",
+      "The saved copy of the game files is renewed (cb-game-v37)"
+    ]
+  },
+  {
     "version": "1.8.5",
     "date": "2026-12-07",
     "commit": "this release",

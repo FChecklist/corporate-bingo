@@ -1294,7 +1294,7 @@
       if (HOSTKEY && cf) { const au = { token: secret, base: BASE, prefix: "/api/z" }; try { if (role() === "host") { const o = await TBControl.hostOffer(eid, au); S.hostKeyOk = !!(o && o.approved); } else if (isOrg()) S.hostWait = await TBControl.hostWaiting(eid, au); } catch { /* the Host key is optional */ } }
       const now = await latestRound();
       let st = null;
-      if (cf) { st = ZG.resolveControl(ZG.cfgOf(cf), cf.messages); S.st = st; S.control = { pausedNow: now !== null && st.intervals.some((i) => now >= i.start && now < i.end) }; if (S.control.pausedNow) { const pm = cf.messages.filter((m) => m.action === "pause" && m.atBeaconRound <= now).sort((x, y) => y.atBeaconRound - x.atBeaconRound || y.seq - x.seq)[0]; S.pausedBy = pm && pm.by === "host" ? "host" : "organizer"; } } else S.st = null;
+      if (cf) { st = ZG.resolveControl(ZG.cfgOf(cf), cf.messages, ZG.cleanHolds(cf.holds)); S.st = st; const org = ZG.resolveControl(ZG.cfgOf(cf), cf.messages); /* call times include claim holds; "Paused" and Resume are about the Organizer's or Host's own pause only */ S.control = { pausedNow: now !== null && org.intervals.some((i) => now >= i.start && now < i.end) }; if (S.control.pausedNow) { const pm = cf.messages.filter((m) => m.action === "pause" && m.atBeaconRound <= now).sort((x, y) => y.atBeaconRound - x.atBeaconRound || y.seq - x.seq)[0]; S.pausedBy = pm && pm.by === "host" ? "host" : "organizer"; } } else S.st = null;
       const stride = S.info.callSeconds / 3;
       const schedOf = (r) => Array.from({ length: 75 }, (_, k) => ZG.callRoundR(st, S.info.startRound + ZG.GRACE_ROUNDS, stride, S.cfg.breaks, r, k));
       S.started = now !== null && now >= S.info.startRound + ZG.GRACE_ROUNDS;

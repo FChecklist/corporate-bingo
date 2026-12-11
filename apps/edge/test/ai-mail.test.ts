@@ -74,7 +74,7 @@ describe("the AI link is in the dedicated mails and nowhere else", () => {
     const o = await organizer();
     const sent = outbox();
     expect(sent.length).toBe(1); expect(sent[0]!.to_addr).toBe("boss@acme.com"); expect(sent[0]!.subject).toBe("[Bingo] " + AI_SUBJECT);
-    expect(sent[0]!.body.startsWith(AI_WARNING)).toBe(true); expect(sent[0]!.body).toMatch(/WORKS FOR 24 HOURS ONLY/);
+    expect(sent[0]!.body.startsWith("१३९\n\n" + AI_WARNING)).toBe(true); /* every mail text starts with the mark (1.8.0) */ expect(sent[0]!.body).toMatch(/WORKS FOR 24 HOURS ONLY/);
     expect(sent[0]!.body).not.toContain(o.ai); expect(sent[0]!.body).not.toContain(o.msg); // the lasting key stays in the console; the mail has its own 24-hour key
     const mk = mailedKey(sent[0]!.body); expect(mk).not.toBe(o.ai); expect((await call("GET", `/ai/${mk}`)).status).toBe(200);
   });

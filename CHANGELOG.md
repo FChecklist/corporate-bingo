@@ -2,6 +2,42 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.8 (11 Dec 2026) - Checkout shows the agreed words, and the proof matches them.
+
+**What changed for you**
+- The payment step shows the approved sentence word for word: I agree to the Terms and the Refund Policy. I understand there is no refund except as the Terms say; my payment stays as credit.
+- The record kept for that tick is the proof of exactly that sentence, so what was shown and what was kept always match.
+- The Terms section on credit says the payment stays as credit, the same as the checkout.
+- Section 2.3 of the Terms ("Credit instead of a refund"; it points to section 8.2 for stopped games): the line on credit was changed to say "the payment stays as credit" (11 Dec 2026, owner decision made 22:49 IST). The Terms version stays `2026-12-05`, unchanged, so existing users are not blocked.
+- K3 payment box, Terms row (`tools/legal/terms.frag.html` line 50): the row changed from "there is no refund; my payment stays as credit" to "there is no refund except as the Terms say; my payment stays as credit" (the approved sentence, decided 11 Dec 2026 by the coordinator under the owner-delegated release decision; the wording was made in commits `e9dc133` and `544171a`, which shipped in this 1.8.8 release). The Terms version stays `2026-12-05`, unchanged, so existing users are not blocked.
+- The version checks now read the version from one place (version.json).
+- Live base (checked 11 Dec 2026): `https://corporate-bingo.pages.dev/version.json` reports version 1.8.7 at commit `ba86860`, which is an ancestor of this branch. The 1.8.6 and 1.8.7 commits on this branch are live but are not yet on `master`; this release adds only the 1.8.8 commits on top of them.
+- Source: this release branch. Deploy as 1.8.8 needs the owner's approval.
+- No player-visible change in this part: the claim pause stays on, as already live in 1.8.6 and 1.8.7. `CLAIM_HOLD="1"` (`pages/wrangler.toml` line 30) is kept, not switched on or off. Rulings it rests on: owner order of 1 Nov 2026 (`apps/edge/src/claimhold.ts` header) and the owner rule approved 4 and 7 Dec (the 1.8.6 entry below). Roll back = `CLAIM_HOLD="0"`.
+- Test only: `apps/web/test/bingo-1-8-3.test.ts` lines 31-33, 36-37 and 49-50 now expect `cb-game-v38`, the name `zsw.js` and `autoupdate.js` ship (1.8.8, commit 3685eb2). The version pin in `apps/web/test/bingo-1-8-3.test.ts` (lines 54-61) and in `apps/edge/test/bingo-1-8-3.test.ts` (lines 85-93) is strict again: it writes out `1.8.8`, date `2026-12-11` and `releasedAtIST` `2026-12-11T12:00:00+05:30` from `version.json`, not a check that files agree with each other. Commit-message mismatch: the commit message of 0314041 lists web lines 29-33 and 47-50 as changed in this commit, but its diff only changes the web pin at lines 55-61; those expectations came from earlier commits e494b20 and 82d7812.
+- Test seam (`setClaimCheckForTests` in `apps/edge/src/claim-check.ts`) is test-only; checked 12 Dec 2026. Nothing in production code calls it: the only callers are five test files (`apps/edge/test/claim-hold.test.ts`, `apps/edge/test/usecases.test.ts`, `apps/edge/test/worker.test.ts`, `apps/web/test/claim-hold-readers-1-8-6.test.ts`, `packages/beacon/test/phone-runtime.test.ts`). No request, header or environment variable can set it, because the override is only assigned by that setter. `CLAIM_HOLD` stays `"1"` in `pages/wrangler.toml` line 30, so the real claim check runs in production.
+
+## 1.8.7 (11 Dec 2026) - Claims are checked before they can pause the game.
+
+**What changed for you**
+- A claim is checked against the public call log before it is kept. A claim that does not match is not kept and cannot pause the game.
+- The check uses the public drand rounds and caches them. If they cannot be had, the phone is asked to try again and keeps its claim.
+- Source: commit 72e6c9d (audited, CI green). Deploy as 1.8.7 needs the owner's approval.
+
+## 1.8.6 (8 Dec 2026) - The game waits while a claim is checked.
+
+**What changed for you**
+- The claim pause is on (`CLAIM_HOLD="1"` in `pages/wrangler.toml`; owner rule, approved 4 and 7 Dec): at most 60 seconds, then the game goes on for everyone.
+- The big screen (`big.js`) and the Organizer console (`zc.js`) now read the same stored holds as the phones; a claim check is not shown as an Organizer pause.
+- Every claim hold is kept for the whole game, so numbers already called never change. One game takes at most 500 holds; after that no new hold starts.
+- The game log lists only the organizer's own pauses, not claim checks.
+- The rebuilt phone file (`zgame.js`) also picks up source released earlier that the old file lacked: the optional `winnerCap` setting from 1.6.0 (API only, no screen offers it) and one ID error line. The server already applies both.
+- The claim pause works in games of up to 500 people (claims are stored only up to that size).
+- No price or payment change.
+- The saved copy of the game files is renewed (`cb-game-v37`).
+- The page footers show the current version (they still said 1.8.4); two stale tests and the version pin follow.
+- Roll back: previous Pages deployment, or `CLAIM_HOLD="0"`.
+
 ## 1.8.5 (7 Dec 2026) - Small fixes from the full test.
 
 **Live status (added 7 Dec 2026, docs only):** LIVE on 7 Dec 2026. Cloudflare Pages deploy `71da1007-19e0-4c67-ac5b-55afd6bae724`, rollback `1ef0bca5-6015-4de7-ab39-f06b912b7a94` (1.8.4). Live `/version.json` reads 1.8.5, commit `c110135e8993` (PR #24, merge `eccaca2`). Two independent PASS audits plus a replica re-test PASS. Known: the live `version.json` field `releasedAtIST` still holds the placeholder `2026-12-06T20:00:00+05:30` (a code-side stamp, not changed here; gate G12).

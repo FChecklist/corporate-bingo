@@ -3,7 +3,7 @@
 // the server work out the same call times. It starts a few rounds after the claim (the same lead a Pause has, so no phone shows a number the hold should have stopped),
 // ends when the claim is accepted (a prize settled) or when its check window is over, and never lasts more than 60 seconds. Off unless env.CLAIM_HOLD === "1".
 // Bingo difference: winners are decided by the phones' quorum and a wrong claim leaves no record, so a claim that no prize follows is "checked" when its window ends.
-import { MAX_HOLD_ROUNDS, readPublished, type PauseInterval } from "../../../packages/beacon/src/control";
+import { MAX_HOLDS, MAX_HOLD_ROUNDS, readPublished, type PauseInterval } from "../../../packages/beacon/src/control";
 import { roundAt } from "../../../packages/beacon/src/index";
 
 export const CHECK_ROUNDS = 5; // 15 s: how long the phones are given to agree on a claim before it counts as checked
@@ -15,9 +15,10 @@ export const claimHoldOn = (env: any) => env?.CLAIM_HOLD === "1";
 const kvOf = (env: any) => ({ get: async (k: string) => (await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first())?.v ?? null, put: async () => {} });
 
 async function load(db: any, eid: string): Promise<Rec> {
-  try { const r = await db.prepare("SELECT v FROM kv WHERE k=?").bind(key(eid)).first(); return r ? (JSON.parse(r.v) as Rec) : { iv: [] }; } catch { return { iv: [] }; }
+  // A failed read must fail the request, never read as "no holds": that would forget them and move numbers already called.
+  const r = await db.prepare("SELECT v FROM kv WHERE k=?").bind(key(eid)).first(); return r ? (JSON.parse(r.v) as Rec) : { iv: [] };
 }
-const save = (db: any, eid: string, rec: Rec) => db.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(key(eid), JSON.stringify({ iv: rec.iv.slice(-20) })).run();
+const save = (db: any, eid: string, rec: Rec) => db.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(key(eid), JSON.stringify(rec)).run();
 async function settledCount(db: any, eid: string): Promise<number> {
   return Number((await db.prepare("SELECT COUNT(*) AS c FROM settled WHERE eid=?").bind(eid).first())?.c ?? 0);
 }
@@ -30,6 +31,7 @@ export async function startClaimHold(env: any, eid: string, nowMs: number): Prom
   if (!f) return false; // phones can hear a hold only through the control file
   const rec = await load(env.DB, eid), r = roundAt(nowMs), lead = f.leadRounds || 10, open = rec.iv.find((h) => h.end === undefined);
   if (open) { open.k++; open.tLast = nowMs; open.cap = Math.min(Math.max(open.cap, r + lead + MAX_HOLD_ROUNDS - 1), open.start + MAX_HOLD_ROUNDS); } // queue: the hold waits for every claim, but never more than 60 s in all
+  else if (rec.iv.length >= MAX_HOLDS) return false; // full: no new hold; the old ones all stay
   else { const start = r + lead; rec.iv.push({ start, cap: start + MAX_HOLD_ROUNDS, base: await settledCount(env.DB, eid), k: 1, tLast: nowMs }); }
   await save(env.DB, eid, rec);
   return true;

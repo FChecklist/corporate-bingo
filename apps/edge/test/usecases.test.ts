@@ -6,6 +6,9 @@ import { housekeeping, purgeOld, type Env } from "../src/worker";
 import { handle } from "./with-terms";
 import type { PayEnv } from "../src/pay";
 import { makeD1 } from "./d1-sqlite";
+import { setClaimCheckForTests } from "../src/claim-check";
+// Claims in this file are for storage and routing, not for the check; the check has its own tests (claim-check-1-8-7.test.ts). Test-only seam.
+setClaimCheckForTests((x) => ({ good: x.claims, bad: [] }));
 
 const T = Date.UTC(2026, 9, 1, 10, 0, 0);
 const GEN = 1692803367;

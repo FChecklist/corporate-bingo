@@ -15,6 +15,7 @@ import { sweepVisits } from "./visits";
 import { closeAuditFor, isHeld, shredParticipantAudit } from "./audit";
 import { GRACE_ROUNDS, INVITE_CATEGORIES, PRIZE_HOUSES, validateCfg, keysInPlay, linesFor, type EngagementCfg, type PatternKey } from "../../../packages/beacon/src/config";
 import { callRoundR, luckyRound } from "../../../packages/beacon/src/game";
+import { fetchRound } from "../../../packages/beacon/src/index";
 import { storedHolds } from "./claimhold";
 import { cfgOf as controlCfg, readPublished, resolveControl, type KV } from "../../../packages/beacon/src/control";
 import { seatOfPid } from "../../../packages/beacon/src/unique-ticket";
@@ -58,11 +59,45 @@ export function cfgOfRow(e: { tickets?: number; config?: string | null }): Engag
 }
 
 /** The engagement's calls on the clock: the organizer's pauses and stop applied, the brand breaks and rounds included. */
-async function schedule(env: Env, e: any) {
+export async function schedule(env: Env, e: any) {
   const f = await readPublished(d1kv(env), e.id);
   const st = f ? resolveControl(controlCfg(f), f.messages, await storedHolds(env, e.id)) : null;
-  return { cfg: cfgOfRow(e), st, start: e.start_round + GRACE_ROUNDS, stride: e.call_seconds / 3 };
+  const own = f ? resolveControl(controlCfg(f), f.messages).intervals : []; // the organizer's pauses alone (the game log must not call a claim check a pause by the organizer)
+  return { cfg: cfgOfRow(e), st, own, start: e.start_round + GRACE_ROUNDS, stride: e.call_seconds / 3 };
 }
+/** 1.8.7: the claim check's schedule: beacon round of call k of round R (pauses and holds included), the same clock the phones use. */
+export async function claimSchedule(env: Env, e: any): Promise<(round: number, k: number) => number | null> {
+  const s = await schedule(env, e);
+  return (round: number, k: number) => callRoundR(s.st, s.start, s.stride, s.cfg.breaks, round, k);
+}
+/**
+ * 1.8.7: the drand randomness for the claim check, for a set of beacon rounds. Reads the kv cache in one query, then fetches (signature-verified,
+ * in parallel, at most `maxFetch` per request) the rounds that are missing and caches them: a drand round never changes once published.
+ * Each request makes bounded work; a retry makes progress from what is already cached. Returns null if any round is still missing (the claim is refused, the phone resends).
+ */
+export async function drandRandomnessMany(db: any, rounds: number[], maxFetch = 12): Promise<Map<number, string> | null> {
+  const out = new Map<number, string>();
+  if (!rounds.length) return out;
+  const keys = rounds.map((r) => "drand/" + r);
+  // D1 limits bound parameters per statement, so the cache is read in chunks of 90 keys (a late-game claim can need over 100 rounds)
+  for (let i = 0; i < keys.length; i += 90) {
+    const part = keys.slice(i, i + 90);
+    try {
+      const q = await db.prepare(`SELECT k, v FROM kv WHERE k IN (${part.map(() => "?").join(",")})`).bind(...part).all();
+      for (const row of q?.results ?? []) if (row?.v) out.set(Number(String(row.k).slice(6)), String(row.v));
+    } catch { /* this chunk failed: those rounds are fetched below */ }
+  }
+  const missing = rounds.filter((r) => !out.has(r)).slice(0, maxFetch);
+  const got = await Promise.all(missing.map((r) => fetchRound(r, { timeoutMs: 3000 }).catch(() => null)));
+  for (let i = 0; i < missing.length; i++) {
+    const round = got[i];
+    if (!round) continue;
+    out.set(missing[i]!, round.randomness);
+    try { await db.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind("drand/" + missing[i], round.randomness).run(); } catch { /* cache write is best effort */ }
+  }
+  return rounds.every((r) => out.has(r)) ? out : null;
+}
+
 export async function callTimeMs(env: Env, e: any, round: number, idx: number, sch?: Awaited<ReturnType<typeof schedule>>): Promise<number | null> {
   const s = sch ?? (await schedule(env, e));
   const r = callRoundR(s.st, s.start, s.stride, s.cfg.breaks, round, idx);
@@ -74,7 +109,7 @@ async function keepGameLog(env: Env, e: any, life: any, now: number): Promise<vo
     const sch = await schedule(env, e);
     const w = (await env.DB.prepare("SELECT round, pattern, ordinal, seat, idx FROM winner WHERE eid=? AND pattern<>'lucky' ORDER BY round, idx, ordinal, seat").bind(e.id).all<any>()).results ?? [];
     const lines: Record<string, number> = {}; for (const r of sch.cfg.rewards) lines[r.pattern] = (lines[r.pattern] ?? 0) + 1;
-    await writeGameLog(env, { id: e.id, tz: sch.cfg.tz, startRound: e.start_round, callSeconds: e.call_seconds, rounds: sch.cfg.rounds, st: sch.st, breaks: sch.cfg.breaks, endMs: life.end_ms, endSrc: life.end_src, winners: w, lines }, now);
+    await writeGameLog(env, { id: e.id, tz: sch.cfg.tz, startRound: e.start_round, callSeconds: e.call_seconds, rounds: sch.cfg.rounds, st: sch.st, pauses: sch.own, breaks: sch.cfg.breaks, endMs: life.end_ms, endSrc: life.end_src, winners: w, lines }, now);
   } catch { /* the log is a help, never a reason to stop the lifecycle */ }
 }
 /** When the game will have ended if nobody ends it sooner: the last call of the last round, or the organizer's stop. */

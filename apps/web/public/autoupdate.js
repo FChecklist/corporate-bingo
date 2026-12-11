@@ -14,7 +14,7 @@
     if (tag === "textarea" || a.isContentEditable) return !!(a.value || a.textContent);
     return tag === "input" && /^(text|email|tel|search|url|number|password|)$/i.test(a.type || "") && !!a.value;
   }
-  var GAME_CACHE = "cb-game-v36"; /* 1.8.4: keep equal to CACHE in zsw.js; every other cb-game-* copy is cleared */
+  var GAME_CACHE = "cb-game-v38"; /* 1.8.7: keep equal to CACHE in zsw.js; every other cb-game-* copy is cleared */
   function clear() {
     if (!window.caches) return Promise.resolve();
     return caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return /^(ct-game-|tb-app-)/.test(k) || (/^cb-game-/.test(k) && k !== GAME_CACHE); }).map(function (k) { return caches.delete(k); })); }).catch(function () {});
