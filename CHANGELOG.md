@@ -8,6 +8,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - The payment step shows the approved sentence word for word: I agree to the Terms and the Refund Policy. I understand there is no refund except as the Terms say; my payment stays as credit.
 - The record kept for that tick is the proof of exactly that sentence, so what was shown and what was kept always match.
 - The Terms section on credit says the payment stays as credit, the same as the checkout.
+- Section 8 of the Terms: the line on credit was changed to say "the payment stays as credit" (11 Dec 2026, owner decision made 22:49 IST). The Terms version stays `2026-12-05`, unchanged, so existing users are not blocked.
 - The version checks now read the version from one place (version.json).
 - Source: this release branch. Deploy as 1.8.8 needs the owner's approval.
 
