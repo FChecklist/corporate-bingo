@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.8.6",
+    "date": "2026-12-11",
+    "commit": "this release",
+    "title": "Payment step shows the agreed refund sentence, and that exact sentence is the one recorded",
+    "changes": [
+      "On the payment step (and the pay-link page) the box now shows: I understand there is no refund except as the Terms say; my payment stays as credit.",
+      "The record of that agreement now holds the fingerprint of that same sentence, not of the generic notice line",
+      "The Terms table row for this box quotes the same sentence (no other Terms text changed)"
+    ]
+  },
+  {
     "version": "1.8.5",
     "date": "2026-12-07",
     "commit": "this release",

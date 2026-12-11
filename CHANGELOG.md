@@ -2,6 +2,17 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.6 (11 Dec 2026) - The payment step shows the agreed refund sentence, and that is the sentence recorded.
+
+**What changed for you**
+- On the payment page and the pay-link page, the agreement box now shows the sentence the owner approved: "I understand there is no refund except as the Terms say; my payment stays as credit." Before this, the box showed only the generic notice, so the refund sentence was never shown.
+- The server records a fingerprint (sha256) of that same sentence as the proof of the agreement. Before, it fingerprinted the generic notice line. Files: `apps/web/public/consent.js` (the display), `apps/edge/src/consent.ts` (`shownText`, `wordingHash`).
+- The Terms table row for this box (`tools/legal/terms.frag.html`) quotes the same sentence. No other Terms text changed.
+- No price, payment-flow, refund or Terms-version change. The Terms version stays 2026-12-05.
+
+**Still open**
+- The fingerprint of K3 changes from this release on. Earlier K3 records keep the old fingerprint (the generic line); the owner should decide whether that needs a note in the Terms.
+
 ## 1.8.5 (7 Dec 2026) - Small fixes from the full test.
 
 **Live status (added 7 Dec 2026, docs only):** LIVE on 7 Dec 2026. Cloudflare Pages deploy `71da1007-19e0-4c67-ac5b-55afd6bae724`, rollback `1ef0bca5-6015-4de7-ab39-f06b912b7a94` (1.8.4). Live `/version.json` reads 1.8.5, commit `c110135e8993` (PR #24, merge `eccaca2`). Two independent PASS audits plus a replica re-test PASS. Known: the live `version.json` field `releasedAtIST` still holds the placeholder `2026-12-06T20:00:00+05:30` (a code-side stamp, not changed here; gate G12).
