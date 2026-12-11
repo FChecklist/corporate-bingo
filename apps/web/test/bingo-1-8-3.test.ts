@@ -26,8 +26,9 @@ describe("fix 1: the Bingo Terms version is shown where consent is shown", () =>
 
 describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept", () => {
   test("zsw.js is on the current cache (cb-game-v37 since 1.8.6) and autoupdate.js keeps exactly that name", () => {
-    expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v37");
-    expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v37");
+    // Expected name is v38: 1.8.8 (commit 3685eb2) moved zsw.js and autoupdate.js to cb-game-v38 (the saved game files changed shape), so the old v37 expectation was stale.
+    expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v38");
+    expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v38");
   });
   test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps the current cb-game-v37 and other caches (v35 cleared since 1.8.4)", async () => {
     const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v37", "ct-game-v1", "tb-app-v2", "other-cache"]);

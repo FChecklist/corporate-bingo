@@ -13,6 +13,8 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - The version checks now read the version from one place (version.json).
 - Live base (checked 11 Dec 2026): `https://corporate-bingo.pages.dev/version.json` reports version 1.8.7 at commit `ba86860`, which is an ancestor of this branch. The 1.8.6 and 1.8.7 commits on this branch are live but are not yet on `master`; this release adds only the 1.8.8 commits on top of them.
 - Source: this release branch. Deploy as 1.8.8 needs the owner's approval.
+- No player-visible change in this part: the claim pause stays on, as already live in 1.8.6 and 1.8.7. `CLAIM_HOLD="1"` (`pages/wrangler.toml` line 30) is kept, not switched on or off. Rulings it rests on: owner order of 1 Nov 2026 (`apps/edge/src/claimhold.ts` header) and the owner rule approved 4 and 7 Dec (the 1.8.6 entry below). Roll back = `CLAIM_HOLD="0"`.
+- Test only: `apps/web/test/bingo-1-8-3.test.ts` lines 29-30 now expect `cb-game-v38`, the name `zsw.js` and `autoupdate.js` ship (1.8.8, commit 3685eb2).
 
 ## 1.8.7 (11 Dec 2026) - Claims are checked before they can pause the game.
 
