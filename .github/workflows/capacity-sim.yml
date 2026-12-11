@@ -1,0 +1,24 @@
+# Capacity simulation (S-B, 11 Dec 2026). Manual only (workflow_dispatch). Synthetic engine timing; no live data, no deploy.
+name: capacity-sim
+on:
+  workflow_dispatch:
+    inputs:
+      players:
+        description: "players to simulate (1 to 100000)"
+        default: "10000"
+        required: true
+permissions:
+  contents: read
+jobs:
+  sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: bun install --frozen-lockfile
+      - name: run the synthetic capacity check
+        env:
+          PLAYERS: ${{ inputs.players }}
+        run: bun run tools/load/capacity-sim.ts
