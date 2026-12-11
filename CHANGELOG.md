@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.7 (11 Dec 2026) - Terms section 8 says the payment stays as credit.
+
+**What changed for you**
+- Section 8 of the Terms (a game stopped because it is outside these terms) said it "keeps no credit". It now says "the payment stays as credit", the same words as the agreed refund sentence in the payment box. File: `apps/web/public/terms.html`.
+- No other Terms text changed. No price, payment, refund or fingerprint change.
+
+**Still open**
+- The Terms version date stays 2026-12-05. Changing it would change the version the server requires for consent, so the owner should decide whether this text change needs a new Terms version.
+
 ## 1.8.6 (11 Dec 2026) - The payment step shows the agreed refund sentence, and that is the sentence recorded.
 
 **What changed for you**

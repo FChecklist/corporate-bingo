@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.8.7",
+    "date": "2026-12-11",
+    "commit": "this release",
+    "title": "Terms section 8 says the payment stays as credit",
+    "changes": [
+      "Section 8 of the Terms (a game stopped because it is outside these terms) now says the payment stays as credit, instead of keeps no credit",
+      "No other Terms text, price, payment or refund change"
+    ]
+  },
+  {
     "version": "1.8.6",
     "date": "2026-12-11",
     "commit": "this release",
