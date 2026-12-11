@@ -82,10 +82,15 @@ describe("fix 7: one version everywhere (read from version.json)", () => {
   test("version.json, both package.json files, releases.json top entry, CHANGELOG and the page footers", () => {
     const rd = (p: string) => readFileSync(join(ROOT, p), "utf8");
     // The single source of the version number is version.json (its own note says so); every other place must match it.
-    const V = JSON.parse(rd("version.json")).version as string;
-    expect(JSON.parse(rd("package.json")).version).toBe(V);
-    expect(JSON.parse(rd("apps/edge/package.json")).version).toBe(V);
-    expect(JSON.parse(rd("apps/edge/src/releases.json"))[0].version).toBe(V);
+    // Strict pins (plain words): each value is written out here, so a silent drift cannot pass. Change them on purpose when the release changes.
+    const vj = JSON.parse(rd("version.json"));
+    expect(vj.version).toBe("1.8.8");
+    expect(vj.date).toBe("2026-12-11");
+    expect(vj.releasedAtIST).toBe("2026-12-11T12:00:00+05:30");
+    expect(JSON.parse(rd("package.json")).version).toBe("1.8.8");
+    expect(JSON.parse(rd("apps/edge/package.json")).version).toBe("1.8.8");
+    expect(JSON.parse(rd("apps/edge/src/releases.json"))[0].version).toBe("1.8.8");
+    const V = "1.8.8"; // the same literal as the pins above, used by the checks below
     expect(rd("CHANGELOG.md")).toMatch(new RegExp(`^## ${V.replace(/\./g, "\\.")} `, "m"));
     expect(rd("apps/web/public/index.html")).toContain(`Version ${V}, released`);
     expect(rd("apps/edge/src/site-shell.gen.ts")).toContain(`Version ${V}, released`);
