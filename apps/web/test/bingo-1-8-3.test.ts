@@ -9,6 +9,8 @@ import { TERMS_VERSION } from "../../edge/src/brand";
 
 const PUB = join(import.meta.dir, "../public");
 const rd = (f: string) => readFileSync(join(PUB, f), "utf8");
+// The repo root version.json is the one place the release version is written; this test reads it from there.
+const ROOT_VERSION_JSON = join(import.meta.dir, "../../../version.json");
 
 describe("fix 1: the Bingo Terms version is shown where consent is shown", () => {
   test("every consent notice shows Corporate Bingo Terms, Version = TERMS_VERSION (2026-12-05), under the unchanged notice line", () => {
@@ -46,5 +48,13 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
     expect(reloaded).toBe(1);
     // Expected name is v38: 1.8.8 (commit 3685eb2) moved zsw.js and autoupdate.js to cb-game-v38 (the saved game files changed shape), so the old v37 expectation was stale.
     expect([...store].sort()).toEqual(["cb-game-v38", "other-cache"]);
+  });
+});
+
+describe("1.8.8 version pin (strict)", () => {
+  test("version.json ships exactly 1.8.8, the version this release notes and the cache names were set for", () => {
+    // Plain words: this is an exact match on the version number, not a check that two files agree with each other.
+    // If someone changes the release number, this line must be changed on purpose, so a silent drift cannot pass.
+    expect(JSON.parse(readFileSync(ROOT_VERSION_JSON, "utf8")).version).toBe("1.8.8");
   });
 });
