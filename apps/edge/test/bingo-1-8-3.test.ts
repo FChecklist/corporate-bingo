@@ -91,4 +91,3 @@ describe("fix 7: one version everywhere (read from version.json)", () => {
     expect(rd("apps/edge/src/site-shell.gen.ts")).toContain(`Version ${V}, released`);
   });
 });
-});
