@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.8 (11 Dec 2026) - Checkout shows the agreed words, and the proof matches them.
+
+**What changed for you**
+- The payment step shows the approved sentence word for word: I agree to the Terms and the Refund Policy. I understand there is no refund except as the Terms say; my payment stays as credit.
+- The record kept for that tick is the proof of exactly that sentence, so what was shown and what was kept always match.
+- The Terms section on credit says the payment stays as credit, the same as the checkout.
+- The version checks now read the version from one place (version.json).
+- Source: this release branch. Deploy as 1.8.8 needs the owner's approval.
+
 ## 1.8.7 (11 Dec 2026) - Claims are checked before they can pause the game.
 
 **What changed for you**

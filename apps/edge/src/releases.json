@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.8.8",
+    "date": "2026-12-11",
+    "commit": "this release",
+    "title": "Checkout shows the agreed words, and the proof matches them",
+    "changes": [
+      "The payment step shows the approved sentence word for word: I agree to the Terms and the Refund Policy. I understand there is no refund except as the Terms say; my payment stays as credit.",
+      "The record kept for that tick is the proof of exactly that sentence, so what was shown and what was kept always match.",
+      "The Terms section on credit says the payment stays as credit, the same as the checkout.",
+      "The version checks now read the version from one place (version.json)."
+    ]
+  },
+  {
     "version": "1.8.7",
     "date": "2026-12-11",
     "commit": "unverified until merge",
