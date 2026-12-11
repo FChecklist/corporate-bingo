@@ -2,6 +2,13 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.7 (11 Dec 2026) - Claims are checked before they can pause the game.
+
+**What changed for you**
+- A claim is checked against the public call log before it is kept. A claim that does not match is not kept and cannot pause the game.
+- The check uses the public drand rounds and caches them. If they cannot be had, the phone is asked to try again and keeps its claim.
+- Source: commit 72e6c9d (audited, CI green). Deploy as 1.8.7 needs the owner's approval.
+
 ## 1.8.6 (8 Dec 2026) - The game waits while a claim is checked.
 
 **What changed for you**

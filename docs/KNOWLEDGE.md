@@ -30,3 +30,7 @@ Version **1.8.6** (8 Dec 2026; claim pause on: big screen and console read the s
 - "You start the game" and "You call the numbers" are coming in 1.6.0 (BOSS waived them in writing for 1.5.0).
 - The rest of the console link (session, games list, billing, hand-off, roles) and running the contract kit.
 - Consent boxes K4 and K6 words (legal), the console-side fix for a stuck "marking" order (the wrapper here covers it for this game).
+
+
+## 1.8.7 (11 Dec 2026)
+Claims are checked against the public call log before they are kept. See CHANGELOG.md.
