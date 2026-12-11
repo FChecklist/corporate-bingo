@@ -78,15 +78,17 @@ describe("fix 6 (L6): the consent test has no stray tool path", () => {
   });
 });
 
-describe("fix 7: one version everywhere (1.8.7 since 11 Dec 2026)", () => {
+describe("fix 7: one version everywhere (read from version.json)", () => {
   test("version.json, both package.json files, releases.json top entry, CHANGELOG and the page footers", () => {
     const rd = (p: string) => readFileSync(join(ROOT, p), "utf8");
-    expect(JSON.parse(rd("version.json")).version).toBe("1.8.7");
-    expect(JSON.parse(rd("package.json")).version).toBe("1.8.7");
-    expect(JSON.parse(rd("apps/edge/package.json")).version).toBe("1.8.7");
-    expect(JSON.parse(rd("apps/edge/src/releases.json"))[0].version).toBe("1.8.7");
-    expect(rd("CHANGELOG.md")).toMatch(/^## 1\.8\.6 /m);
-    expect(rd("apps/web/public/index.html")).toContain("Version 1.8.7, released");
-    expect(rd("apps/edge/src/site-shell.gen.ts")).toContain("Version 1.8.7, released");
+    // The single source of the version number is version.json (its own note says so); every other place must match it.
+    const V = JSON.parse(rd("version.json")).version as string;
+    expect(JSON.parse(rd("package.json")).version).toBe(V);
+    expect(JSON.parse(rd("apps/edge/package.json")).version).toBe(V);
+    expect(JSON.parse(rd("apps/edge/src/releases.json"))[0].version).toBe(V);
+    expect(rd("CHANGELOG.md")).toMatch(new RegExp(`^## ${V.replace(/\./g, "\\.")} `, "m"));
+    expect(rd("apps/web/public/index.html")).toContain(`Version ${V}, released`);
+    expect(rd("apps/edge/src/site-shell.gen.ts")).toContain(`Version ${V}, released`);
   });
+});
 });
