@@ -26,7 +26,7 @@ async function heldGame(eid: string) {
   expect((await w.api("PUT", `/api/z/${eid}/control/key`, { publicKey: publicKeyFromSecret(KEY) }, token)).status).toBe(200);
   w.world.now = roundMs(START + 40);
   const pid = (await w.json(await w.api("POST", `/api/z/${eid}/join`, JSON.parse(withDevice("POST", `/api/z/${eid}/join`, { phone: "9810000001", name: "P1" }) as string)))).pid as string;
-  expect((await w.api("POST", `/api/z/${eid}/claims`, { pid, device: "0".repeat(32), claims: [{ pattern: "line", idx: 1 }] })).status).toBe(200);
+  expect((await w.api("POST", `/api/z/${eid}/claims`, { pid, claims: [{ pattern: "line", idx: 1 }] })).status).toBe(200);
   const body = await w.json(await w.api("GET", `/api/z/${eid}/control`));
   expect(body.holds).toHaveLength(1);
   w.world.now = roundMs(body.holds[0].start + 2); // inside the hold

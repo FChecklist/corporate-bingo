@@ -31,7 +31,7 @@ const setup = async (flag: boolean, id = "CH-1") => {
   const pids: string[] = []; for (let i = 1; i <= 3; i++) pids.push((await j(await call("POST", `/api/z/${id}/join`, { phone: "981000000" + i, name: "P" + i }))).pid);
   return pids;
 };
-const claim = (pid: string, idx: number, now: number, id = "CH-1") => call("POST", `/api/z/${id}/claims`, { pid, device: "0".repeat(32), claims: [{ pattern: "line", idx }] }, {}, now);
+const claim = (pid: string, idx: number, now: number, id = "CH-1") => call("POST", `/api/z/${id}/claims`, { pid, claims: [{ pattern: "line", idx }] }, {}, now);
 const control = async (now: number, id = "CH-1") => j(await call("GET", `/api/z/${id}/control`, undefined, {}, now));
 const settle = () => raw.prepare("INSERT INTO settled(eid,pattern,ordinal,round,idx,pids) VALUES('CH-1','line',1,1,1,'[]')").run();
 const NOW = AT + 10_000;
