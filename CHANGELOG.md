@@ -2,6 +2,14 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.9 (12 Dec 2026) - One cancel sentence everywhere: the Housie 2.3 wording
+
+**What changed for you**
+- Every place that says what happens to a paid game when it is cancelled now uses the one sentence the Housie 2.3 terms use: A paid game can be cancelled until its start time. It then stays with the Organizer as Moneypenny Credits for a new game of the same kind, in the same currency, within the same 365 days from the date of payment. Unused Moneypenny Credits lapse at the end of day 365, and an e-mail is sent before it lapses.
+- The sentence is on the home page, the guide, the Terms, the trust page, the brochure print page, the pay and console screens, the AI texts, the cancel e-mail and the invoice (after "Refunds are not given.").
+- Not changed in this release: the checkout consent sentence (K3), the Terms version date (2026-12-05), the credit e-mails that quote an amount and a date, and the history in older release notes. Those need a separate owner decision.
+- The version number is 1.8.9 everywhere (version.json, package.json, apps/edge/package.json, releases.json, this CHANGELOG, docs/KNOWLEDGE.md, and the page footers).
+
 ## 1.8.8 (11 Dec 2026) - Checkout shows the agreed words, and the proof matches them.
 
 **What changed for you**
