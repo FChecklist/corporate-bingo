@@ -2,6 +2,12 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.10 (12 Dec 2026) - Terms version 2026-12-12 (Housie 2.3 wording); not deployed until the audits pass
+- Terms version bumped to 2026-12-12 in terms.html and brand.ts. 2026-12-05 is kept in PREVIOUS_TERMS_VERSIONS, so consents already given stay valid.
+- The billing test pins the full Housie 2.3 sentence (packages/billing/test/billing.test.ts).
+- Version 1.8.10 in version.json, package.json, apps/edge/package.json, releases.json and every footer. KNOWLEDGE header updated.
+- Generators (make-legal-pages.mjs, make_site.py, legal frag files) are NOT fixed in this release: follow-up listed in ops-register.
+
 ## 1.8.9 (12 Dec 2026) - One cancel sentence everywhere: the Housie 2.3 wording
 
 **What changed for you**

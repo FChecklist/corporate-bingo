@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.8.10",
+    "date": "2026-12-12",
+    "commit": "unverified (set by the deploy record)",
+    "title": "Terms version 2026-12-12: the Housie 2.3 cancel wording",
+    "changes": [
+      "The Terms version is 2026-12-12 and the consent label follows it. The Housie 2.3 cancel sentence shipped in 1.8.9; this release changes only the version date. Consents given under 2026-12-05 stay valid."
+    ]
+  },
+  {
     "version": "1.8.9",
     "date": "2026-12-12",
     "commit": "this release",
