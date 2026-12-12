@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.8.9",
+    "date": "2026-12-12",
+    "commit": "this release",
+    "title": "One cancel sentence everywhere: the Housie 2.3 wording",
+    "changes": [
+      "Every place that says what happens to a paid game when it is cancelled uses the one Housie 2.3 sentence: A paid game can be cancelled until its start time. It then stays with the Organizer as Moneypenny Credits for a new game of the same kind, in the same currency, within the same 365 days from the date of payment. Unused Moneypenny Credits lapse at the end of day 365, and an e-mail is sent before it lapses.",
+      "The Terms version date stays 2026-12-05. The checkout consent sentence (K3) and the credit e-mails that quote an amount and a date are not changed in this release.",
+      "The version number is 1.8.9 everywhere."
+    ]
+  },
+  {
     "version": "1.8.8",
     "date": "2026-12-11",
     "commit": "this release",
