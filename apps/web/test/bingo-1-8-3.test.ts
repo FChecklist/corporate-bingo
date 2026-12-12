@@ -16,7 +16,7 @@ describe("fix 1: the Bingo Terms version is shown where consent is shown", () =>
   test("every consent notice shows Corporate Bingo Terms, Version = TERMS_VERSION (2026-12-05), under the unchanged notice line", () => {
     const win: any = new Window({ url: "http://localhost/" });
     new Function("window", "document", rd("consent.js"))(win, win.document);
-    expect(TERMS_VERSION).toBe("2026-12-05");
+    expect(TERMS_VERSION).toBe("2026-12-12");
     for (const kind of ["K1", "K2", "K3", "K4", "K5", "K6"]) {
       const host = win.document.createElement("div"); host.innerHTML = win.CBConsent.html(kind); win.document.body.appendChild(host);
       expect([kind, host.querySelector(".cbc-ver")?.textContent]).toEqual([kind, `Corporate Bingo Terms, Version ${TERMS_VERSION}`]);
@@ -51,12 +51,12 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
   });
 });
 
-describe("1.8.9 version pin (strict)", () => {
-  test("version.json ships exactly 1.8.9, dated 2026-12-12, released 12:00 IST on that day", () => {
+describe("1.8.10 version pin (strict)", () => {
+  test("version.json ships exactly 1.8.10, dated 2026-12-12, released 12:00 IST on that day", () => {
     // Plain words: these are exact matches on the version number, the release date and the release time, not a check that two files agree with each other.
     // If someone changes the release number, date or time, these lines must be changed on purpose, so a silent drift cannot pass.
     const vj = JSON.parse(readFileSync(ROOT_VERSION_JSON, "utf8"));
-    expect(vj.version).toBe("1.8.9");
+    expect(vj.version).toBe("1.8.10");
     expect(vj.date).toBe("2026-12-12");
     expect(vj.releasedAtIST).toBe("2026-12-12T12:00:00+05:30");
   });

@@ -46,9 +46,9 @@ describe("the document pages", () => {
   });
   test("M1 (1.8.2): the refund clause changed, so the Terms version is 2026-12-05 on the page, in brand.ts, in the consent wording and in the browser consent script", () => {
     const h = rd("terms.html"), agreed = JSON.parse(readFileSync(new URL("../src/consent-text.json", import.meta.url), "utf8"));
-    expect(TERMS_VERSION).toBe("2026-12-05");
+    expect(TERMS_VERSION).toBe("2026-12-12");
     expect(h).toContain(`data-version="${TERMS_VERSION}"`);
-    expect(h).toContain(`<p class="version">Version ${TERMS_VERSION}, 5 December 2026</p>`);
+    expect(h).toContain(`<p class="version">Version ${TERMS_VERSION}, 12 December 2026</p>`);
     expect(agreed.version).toBe(TERMS_VERSION);
     expect(rd("consent.js")).toContain(`C.version = "${TERMS_VERSION}";`);
     expect(h).not.toContain("2026-11-01");

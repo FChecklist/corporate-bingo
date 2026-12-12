@@ -250,8 +250,8 @@ describe("a Co-host who has not accepted the role cannot pay or use credit (foun
 });
 
 describe("M1 (1.8.2): consents given under the earlier Terms version still count", () => {
-  test("a K5 row stored under 2026-11-01 is still honoured after the bump to 2026-12-05; an unknown version is not", async () => {
-    expect(TERMS_VERSION).toBe("2026-12-05");
+  test("a K5 row stored under 2026-11-01 is still honoured after the bump to 2026-12-12 (1.8.10); an unknown version is not", async () => {
+    expect(TERMS_VERSION).toBe("2026-12-12");
     await env.DB.prepare("SELECT 1").first(); // the schema is created on first use by the worker; make sure the table exists
     raw.exec("CREATE TABLE IF NOT EXISTS consent_log (id TEXT PRIMARY KEY, subject TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT, version TEXT NOT NULL, boxes TEXT, text_hash TEXT, at_ms INTEGER)");
     raw.prepare("INSERT INTO consent_log(id,subject,kind,ref,version,boxes,text_hash,at_ms) VALUES(?,?,?,?,?,?,?,?)").run("old1", "c:old", "K5", null, "2026-11-01", "A", "h", T);
