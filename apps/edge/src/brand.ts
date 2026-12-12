@@ -5,7 +5,7 @@
 /** The version of the Terms in force (the date at the top of /terms.html). Stored with the organizer when they continue. */
 export const TERMS_VERSION = "2026-12-12";
 /** Earlier Terms versions still honoured for consents already given (2026-11-01: before the refund clause became Moneypenny Credits). */
-export const PREVIOUS_TERMS_VERSIONS: readonly string[] = ["2026-11-01", "2026-12-05"]; // 2026-12-05: the cancel wording before the Housie 2.3 sentence (1.8.10); consents already given stay valid
+export const PREVIOUS_TERMS_VERSIONS: readonly string[] = ["2026-11-01", "2026-12-05"]; // 2026-12-05: the Terms of 1.8.9 (Housie 2.3 cancel sentence already in force); consents already given stay valid
 
 export const BRAND = {
   name: "Corporate Bingo",
