@@ -2,6 +2,19 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.11 (13 Dec 2026) - A claim counts only from the phone that holds the card.
+
+**What changed for you**
+- A claim is accepted only from the phone that holds the card. Someone who only knows a participant's number cannot post a claim for them.
+- The phone sends its device with each claim, as it already did for votes and for "over".
+- Tolerance for old cached copies (owner decision DEC-P05-019, 13 Dec 2026, "you are permitted to take decision and accept the recomendation as the option on my behalf" and "dont wait for me, all approved. continue."): a phone that sends no device (an old cached copy of the game script, which lives up to 4 hours) is still accepted, and the server log counts it. **Removal: 1.8.12.**
+- The saved copy of the game files is renewed (cb-game-v39), in the service worker and the autoupdate script together.
+- No price, payment or Terms change.
+
+**For the team**
+- The release check (`zgame-source` job in `.github/workflows/tests.yml`) rebuilds `zgame.js` from source and fails unless the only difference from the committed served file is the claim device.
+- Tests: `apps/edge/test/claims-device-1-8-10.test.ts` (own phone accepted, other phone refused, malformed device refused, no device tolerated, stranger refused). The claim-hold tests send no device (the old-script path).
+
 ## 1.8.10 (12 Dec 2026) - Terms version 2026-12-12 (Housie 2.3 wording); not deployed until the audits pass
 - Terms version bumped to 2026-12-12 in terms.html and brand.ts. 2026-12-05 is kept in PREVIOUS_TERMS_VERSIONS, so consents already given stay valid.
 - The billing test pins the full Housie 2.3 sentence (packages/billing/test/billing.test.ts).

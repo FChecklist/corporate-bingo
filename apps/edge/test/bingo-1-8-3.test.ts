@@ -84,13 +84,13 @@ describe("fix 7: one version everywhere (read from version.json)", () => {
     // The single source of the version number is version.json (its own note says so); every other place must match it.
     // Strict pins (plain words): each value is written out here, so a silent drift cannot pass. Change them on purpose when the release changes.
     const vj = JSON.parse(rd("version.json"));
-    expect(vj.version).toBe("1.8.10");
+    expect(vj.version).toBe("1.8.11");
     expect(vj.date).toBe("2026-12-12");
     expect(vj.releasedAtIST).toBe("2026-12-12T12:00:00+05:30");
-    expect(JSON.parse(rd("package.json")).version).toBe("1.8.10");
-    expect(JSON.parse(rd("apps/edge/package.json")).version).toBe("1.8.10");
-    expect(JSON.parse(rd("apps/edge/src/releases.json"))[0].version).toBe("1.8.10");
-    const V = "1.8.10"; // the same literal as the pins above, used by the checks below
+    expect(JSON.parse(rd("package.json")).version).toBe("1.8.11");
+    expect(JSON.parse(rd("apps/edge/package.json")).version).toBe("1.8.11");
+    expect(JSON.parse(rd("apps/edge/src/releases.json"))[0].version).toBe("1.8.11");
+    const V = "1.8.11"; // the same literal as the pins above, used by the checks below
     expect(rd("CHANGELOG.md")).toMatch(new RegExp(`^## ${V.replace(/\./g, "\\.")} `, "m"));
     expect(rd("apps/web/public/index.html")).toContain(`Version ${V}, released`);
     expect(rd("apps/edge/src/site-shell.gen.ts")).toContain(`Version ${V}, released`);
