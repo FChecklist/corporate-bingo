@@ -5,9 +5,9 @@
     "commit": "set by the deploy record",
     "title": "A claim counts only from the phone that holds the card; wording 1.8.10 shipped with it",
     "changes": [
-      "A claim is accepted only from the phone that holds the card. Someone who only knows a participant's number cannot post claims for them.",
+      "Claims need the card's own device; phones running an old script that sends no device are accepted until 13 Dec 2026 06:00 UTC, logged; after that they are refused (removal in 1.8.12).",
       "The phone sends its device with each claim, as it already did for votes.",
-      "Old cached phones that send no device are still accepted and counted in the server log. This tolerance is removed in 1.8.12 (owner decision DEC-P05-019; 4 hours).",
+      "Old cached phones that send no device are accepted and counted in the server log until 13 Dec 2026 06:00 UTC, then refused. The tolerance is removed in 1.8.12 (owner decision DEC-P05-019).",
       "The saved copy of the game files is renewed (cb-game-v39), for the service worker and the autoupdate script together.",
       "The release check rebuilds the game script from source and lists every difference from the committed file."
     ]

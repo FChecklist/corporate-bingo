@@ -1,6 +1,6 @@
-// 1.8.11 (DEC-P05-019): a claim counts only from the phone that holds the card. The participant id is public (it is on the seat list).
+// claims-device-1-8-11.test.ts (1.8.11, owner decision DEC-P05-019): a claim counts only from the phone that holds the card. The participant id is public (it is on the seat list).
 // A claim with a device key must carry the card's own device; empty, null, malformed and wrong values are always refused.
-// A claim with NO device key (an old cached script) is accepted only before TOLERATE_NO_DEVICE_UNTIL_MS, is logged, and the tolerance is removed in 1.8.12.
+// A claim with NO device key (an old cached script) is accepted only before TOLERATE_NO_DEVICE_UNTIL_MS (13 Dec 2026 06:00 UTC), is logged, and the tolerance is removed in 1.8.12.
 // FALSIFIED BY: a claim from another phone accepted; an empty or null device accepted; the tolerance accepted after the cutoff; the cutoff not logged.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { deviceOf, withDevice } from "./device";
