@@ -7,7 +7,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 **What changed for you**
 - A claim is accepted only from the phone that holds the card. Someone who only knows a participant's number cannot post a claim for them.
 - The phone sends its device with each claim, as it already did for votes and for "over".
-- Tolerance for old cached copies (owner decision DEC-P05-019, 13 Dec 2026, "you are permitted to take decision and accept the recomendation as the option on my behalf" and "dont wait for me, all approved. continue."): a phone that sends no device (an old cached copy of the game script, which lives up to 4 hours) is still accepted, and the server log counts it. **Removal: 1.8.12.**
+- Tolerance for old cached copies (owner decision DEC-P05-019, 13 Dec 2026, "you are permitted to take decision and accept the recomendation as the option on my behalf" and "dont wait for me, all approved. continue."): a phone that sends no device (an old cached copy of the game script, which lives up to 4 hours) is still accepted, and the server log counts it. The tolerance ends at the cutoff constant `TOLERATE_NO_DEVICE_UNTIL_MS` in `apps/edge/src/worker.ts` (13 Dec 2026 06:00 UTC, 11:30 IST): a claim with no device key is accepted only before it, and refused after it. An empty, null, malformed or wrong device is always refused, at any time. **Remove the tolerance in 1.8.12.**
 - The saved copy of the game files is renewed (cb-game-v39), in the service worker and the autoupdate script together.
 - No price, payment or Terms change.
 

@@ -27,8 +27,8 @@ describe("fix 1: the Bingo Terms version is shown where consent is shown", () =>
 });
 
 describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept", () => {
-  test("zsw.js is on the current cache (cb-game-v37 since 1.8.6) and autoupdate.js keeps exactly that name", () => {
-    // Expected name is v38: 1.8.8 (commit 3685eb2) moved zsw.js and autoupdate.js to cb-game-v39 (the saved game files changed shape), so the old v37 expectation was stale.
+  test("zsw.js is on the current cache (cb-game-v39 since 1.8.11) and autoupdate.js keeps exactly that name", () => {
+    // Expected name is v39: 1.8.11 moved zsw.js and autoupdate.js to cb-game-v39 together (the saved game files changed shape).
     expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v39");
     expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v39");
   });
@@ -46,7 +46,7 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
     new Function("window", "document", "location", "caches", "fetch", "sessionStorage", "setInterval", src)(win, doc, loc, caches, fetch, ss, () => 0);
     const t0 = Date.now(); while (!reloaded && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20));
     expect(reloaded).toBe(1);
-    // Expected name is v38: 1.8.8 (commit 3685eb2) moved zsw.js and autoupdate.js to cb-game-v39 (the saved game files changed shape), so the old v37 expectation was stale.
+    // Expected name is v39: 1.8.11 moved zsw.js and autoupdate.js to cb-game-v39 together (the saved game files changed shape).
     expect([...store].sort()).toEqual(["cb-game-v39", "other-cache"]);
   });
 });

@@ -2,7 +2,7 @@
   {
     "version": "1.8.11",
     "date": "2026-12-13",
-    "commit": "this release",
+    "commit": "set by the deploy record",
     "title": "A claim counts only from the phone that holds the card; wording 1.8.10 shipped with it",
     "changes": [
       "A claim is accepted only from the phone that holds the card. Someone who only knows a participant's number cannot post claims for them.",

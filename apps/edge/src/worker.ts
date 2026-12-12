@@ -570,6 +570,9 @@ export { transientDb };
 /** Retry settings of a join; the tests set baseMs to 0 so they do not wait. */
 export const joinRetry = { tries: 3, baseMs: 250, sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) };
 /** What the server may do when the database has a passing hiccup. read: ask again. write: ask again (the route is idempotent: the same request twice changes nothing more than once). once: never ask again, answer "busy" (503) so nothing can be written twice. */
+// 1.8.11 (DEC-P05-019): the tolerance for old cached Bingo scripts that send a claim with NO device key ends at this instant.
+// 13 Dec 2026 06:00 UTC (11:30 IST). After it such a claim is refused. REMOVE the tolerance in 1.8.12.
+export const TOLERATE_NO_DEVICE_UNTIL_MS = Date.UTC(2026, 11, 13, 6, 0, 0);
 export const SAFE_WRITE = /^\/api\/z\/[A-Za-z0-9_-]{4,40}\/(?:join|checkin|claims|mark|unbind|erase|discard|reuse|roster|settings|over|prizegiven|confirm|person|forget|who|presence|throw|rxmode|drawset|control|luck\/(?:press|vote|end|tick)|ttt\/(?:result|settle|finish|pause|resume|open|stagelog|end))$/;
 export const retryKind = (method: string, pathname: string): "read" | "write" | "once" => method === "GET" || method === "HEAD" ? "read" : method !== "OPTIONS" && SAFE_WRITE.test(pathname) ? "write" : "once";
 const busyReply = (read = false): Response => new Response(JSON.stringify({ error: read ? "The doors are very busy just now. Please wait a few seconds; nothing is lost, and the page will try again by itself." : "The doors are very busy just now, with many guests arriving at the very same moment. Please wait a few seconds; the seat is still waiting, and the page will try again by itself.", code: "busy", retryAfter: 3 }), { status: 503, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "3" } });
@@ -1901,11 +1904,15 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const who = await env.DB.prepare("SELECT p.pid AS pid, s.blocked AS blocked, s.jr AS jr FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid WHERE p.eid=? AND p.pid=?").bind(eid, b.pid).first<{ pid: string; blocked: number | null; jr: number | null }>();
     if (!who) return json({ error: "Not a participant of this game." }, 403);
     if (who.blocked) return json({ error: "You were removed from this game by the organizer.", code: "removed", removed: true }, 403); // the seat stays in the public list, the phone stops
-    if (checkinRequired(e)) { const st = seatOfPidText(b.pid); if (!st || (await presentMsOf(env.DB, eid!, st)) === null) return json({ error: "Mark yourself present first: the check-in is on your card page.", code: "not-present" }, 403); } // 1.8.11: a claim counts only from the phone that holds the card (the participant id is public). A phone that sends its device must match it.
-    // A phone that sends no device is an old cached script (cached up to 4 hours): let through and logged, REMOVE IN 1.8.12 (owner decision DEC-P05-019).
-    const claimDev = b.device !== undefined && b.device !== null && b.device !== "";
-    if ((claimDev || checkinRequired(e)) && !(await deviceMatches(env, eid!, b.pid, b.device))) return json({ error: "This card belongs to another phone.", code: "other-phone" }, 403);
-    if (!claimDev && !checkinRequired(e)) console.log("claims: no device sent (old cached script), tolerated until 1.8.12 removes it", eid) // the participant id is public: only the card's own phone may act for it
+    if (checkinRequired(e)) { const st = seatOfPidText(b.pid); if (!st || (await presentMsOf(env.DB, eid!, st)) === null) return json({ error: "Mark yourself present first: the check-in is on your card page.", code: "not-present" }, 403); } // 1.8.11 (DEC-P05-019): a claim counts only from the phone that holds the card (the participant id is public).
+    // A claim that carries a device key must carry the card's own device. Empty, null, malformed or wrong values are always refused.
+    // A claim with NO device key is an old cached script: accepted only before TOLERATE_NO_DEVICE_UNTIL_MS, logged, and the tolerance is removed in 1.8.12.
+    if (Object.prototype.hasOwnProperty.call(b, "device")) {
+      if (!(await deviceMatches(env, eid!, b.pid, b.device))) return json({ error: "This card belongs to another phone.", code: "other-phone" }, 403);
+    } else {
+      if (checkinRequired(e) || now >= TOLERATE_NO_DEVICE_UNTIL_MS) return json({ error: "This card belongs to another phone.", code: "other-phone" }, 403);
+      console.log("claims: tolerated claim with no device (old cached script), kind=old-script, eid", eid); // logged, no pid
+    } // the participant id is public: only the card's own phone may act for it
     // only a person who checked in can win
     if (!tracks(e)) return json({ ok: true, stored: 0, tracked: false }); // large engagement: winners are worked out from the public numbers, nothing is stored per claim
     let stored = 0;
