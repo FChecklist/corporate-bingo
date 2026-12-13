@@ -2170,7 +2170,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ ready, sent: !!life?.report_ms, url: ready ? await reportLink(env as any, eid!) : null });
   }
   if (action === "vote" && req.method === "POST") { // D2: a vote is a few per phone a round; the allowance is per network, raised for a paid office
-    if (await writeOverFull(env, req, now, "vote", (e.pack ?? 0) * 3)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
+    if (await writeOverFull(env, req, now, "vote", (e.pack ?? 0) * cfgOf(e).rounds * 5)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
     return chargedWhenOk(acceptVotes(env as any, e, eid!, await body(req, 65_536), now, json, spend), env, req, now, "vote");
   }
   if (action === "confirm" && req.method === "POST") return confirmPrize(env as any, eid!, await body(req), now, json, spend);
