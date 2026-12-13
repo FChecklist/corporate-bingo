@@ -2,6 +2,17 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.12 (13 Dec 2026) - Each network has its own daily allowance for claims, votes, game-over reports, the funnel beacon and the console bridge
+
+**What changed for you**
+- Players: no change to the screen.
+- Organizers: no change to settings, prizes or payments.
+- Security (route review D2, 12 Dec 2026): the claim, vote and game-over writes, the first-party funnel beacon and the master console bridge had only the shared daily write budget, so one script could use it up and block joins. Each network now has its own daily allowance for each of these, counted with the same key as the join limit. A network over its allowance gets the calm busy answer (HTTP 429, code busy), or the empty 204 for the funnel beacon. Base allowances a day: claims 2000, vote 300, over 300, funnel 1000, console bridge 3000; a paid game raises the claims floor to pack x 30 and the vote and over floors to pack x 3.
+- Why these numbers: a phone sends claims in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; over is once per phone; funnel events are a few per visit.
+- Known gap, not changed here: the join limit keys the exact address text (no IPv6 /64 cut in this codebase yet). Flagged for the next release.
+- New test `apps/edge/test/write-caps-d2.test.ts` (claims, vote, over, funnel beacon). The console bridge cap has no test yet.
+- Version 1.8.12 (13 Dec 2026). Not merged, not deployed at the time of writing. The cached-client tolerance from 1.8.11 is not touched here; removing it is a separate decision for the owner (see the 1.8.11 notes).
+
 ## 1.8.11 (13 Dec 2026) - A claim counts only from the phone that holds the card.
 
 **What changed for you**
