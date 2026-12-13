@@ -75,3 +75,15 @@ describe("funnel beacon: always the same empty answer, even when a network is ov
     }
   });
 });
+
+describe("the master console bridge: one network has its own daily allowance", () => {
+  test("a request over the console allowance gets the calm busy answer; one under it is not refused by the allowance", async () => {
+    WRITE_PER_IP_DAY.console = 1;
+    const post = (ip: string) => call("POST", "/api/console/ping", {}, { "cf-connecting-ip": ip });
+    expect((await post("3.3.3.3")).status).not.toBe(429); // under the allowance: the request goes on to the bridge
+    const r = await post("3.3.3.3");
+    expect(r.status).toBe(429);
+    expect((await j(r)).code).toBe("busy");
+    expect((await post("4.4.4.4")).status).not.toBe(429); // another network is not affected
+  });
+});
