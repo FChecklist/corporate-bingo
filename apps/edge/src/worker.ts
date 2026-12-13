@@ -396,18 +396,40 @@ async function joinOverLimit(env: Env, req: Request, now: number, paidSeats = 0,
  *  A normal phone never reaches these figures: claims go in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; "over" is sent once per phone; funnel events are a few per visit.
  *  A counter that cannot be written lets the write through (a broken counter never blocks a person). true = refuse this try. */
 export const WRITE_PER_IP_DAY: Record<"claims" | "vote" | "over" | "funnel", number> = { claims: 2000, vote: 300, over: 300, funnel: 1000 };
-async function writeOverLimit(env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY, floor = 0): Promise<boolean> {
+async function writeKey(req: Request, now: number, route: string): Promise<string> {
+  const ip = (await sha("jip|" + (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16); // the same network key as the join limit above
+  return `wlim/${route}/${new Date(now).toISOString().slice(0, 10)}/${ip}`;
+}
+/** Read only: true when this network has used up its allowance for the route today (or the office floor). Counts nothing. A counter that cannot be read lets the request through. */
+export async function writeOverFull(env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY, floor = 0): Promise<boolean> {
   try {
-    const ip = (await sha("jip|" + (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16); // the same network key as the join limit above
-    const base = WRITE_PER_IP_DAY[route];
-    const max = Math.max(base, floor);
-    const k = `wlim/${route}/${new Date(now).toISOString().slice(0, 10)}/${ip}`;
+    const k = await writeKey(req, now, route);
+    const max = Math.max(WRITE_PER_IP_DAY[route], floor);
     const n = Number((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first<{ v: string }>())?.v ?? 0);
-    if (n >= max) return true;
-    await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=?").bind(k, String(n + 1), String(n + 1)).run();
-    return false;
+    return n >= max;
   } catch { return false; }
 }
+/** Counts one request against this network's allowance. Call it only after the request has passed its own checks, so junk never uses an office's allowance. A counter that cannot be written never blocks a person. */
+export async function writeCharge(env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY): Promise<void> {
+  try {
+    const k = await writeKey(req, now, route);
+    const n = Number((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first<{ v: string }>())?.v ?? 0);
+    await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=?").bind(k, String(n + 1), String(n + 1)).run();
+  } catch { /* a counter that cannot be written never blocks a person */ }
+}
+/** Read and count in one step: true = refuse (over the allowance; nothing is counted); false = counted and let through. */
+export async function writeOverLimit(env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY, floor = 0): Promise<boolean> {
+  if (await writeOverFull(env, req, now, route, floor)) return true;
+  await writeCharge(env, req, now, route);
+  return false;
+}
+/** Charges only when the answer is a success (the request passed its own checks). */
+async function chargedWhenOk(p: Promise<Response>, env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY): Promise<Response> {
+  const r = await p;
+  if (r.ok) await writeCharge(env, req, now, route);
+  return r;
+}
+
 const BUSY = () => json({ error: "It is very busy right now. Please try again in a few minutes." }, 503);
 /** What one successful join writes to the database (participant, seat, person/consent/audit rows ...: counted ~9 on the 1.1.x logs). The daily write guard charges this, so "2,000,000 writes a day" means writes, not joins x 3. */
 const JOIN_WRITES = 9;
@@ -1920,8 +1942,6 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const b = await body(req);
     const list = Array.isArray(b?.claims) ? b.claims.slice(0, 7) : null;
     if (!b || typeof b.pid !== "string" || !list) return json({ error: "Bad claim." }, 400);
-    // D2: claims are capped per network per day (a paid game raises the cap to pack x 30 for its office)
-    if (await writeOverLimit(env, req, now, "claims", (e.pack ?? 0) * 30)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
     const who =await env.DB.prepare("SELECT p.pid AS pid, s.blocked AS blocked, s.jr AS jr FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid WHERE p.eid=? AND p.pid=?").bind(eid, b.pid).first<{ pid: string; blocked: number | null; jr: number | null }>();
     if (!who) return json({ error: "Not a participant of this game." }, 403);
     if (who.blocked) return json({ error: "You were removed from this game by the organizer.", code: "removed", removed: true }, 403); // the seat stays in the public list, the phone stops
@@ -1934,6 +1954,8 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       if (checkinRequired(e) || now >= TOLERATE_NO_DEVICE_UNTIL_MS) return json({ error: "This card belongs to another phone.", code: "other-phone" }, 403);
       console.log("claims: tolerated claim with no device (old cached script), kind=old-script, eid", eid); // logged, no pid
     } // the participant id is public: only the card's own phone may act for it
+    // D2: charged only now, after the card and its device passed their checks, so junk posts never use an office's allowance (a paid game raises the cap to pack x 30)
+    if (await writeOverLimit(env, req, now, "claims", (e.pack ?? 0) * 30)) return json({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" }, 429);
     // only a person who checked in can win
     if (!tracks(e)) return json({ ok: true, stored: 0, tracked: false }); // large engagement: winners are worked out from the public numbers, nothing is stored per claim
     let stored = 0;
@@ -2114,8 +2136,8 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   }
   if (action === "won" && req.method === "POST") return acceptWon(env, e, eid!, await body(req), now, json, spend);
   if (action === "over" && req.method === "POST") { // D2: "over" is sent once per phone, so a small daily allowance per network is ample
-    if (await writeOverLimit(env, req, now, "over", (e.pack ?? 0) * 3)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
-    return acceptOver(env, e, eid!, await body(req), now, json, spend);
+    if (await writeOverFull(env, req, now, "over", (e.pack ?? 0) * 3)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
+    return chargedWhenOk(acceptOver(env, e, eid!, await body(req), now, json, spend), env, req, now, "over");
   }
   if (action === "settle" && req.method === "POST") return json({ error: "Winners are decided by the software, from the public numbers, when several phones agree. Nobody can post or change them." }, 403);
   if (action === "reportlink" && req.method === "POST") { // the organizer replaces the report link (lost it, shared it by mistake): the old link stops at once. Never an AI or a co-host.
@@ -2134,8 +2156,8 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ ready, sent: !!life?.report_ms, url: ready ? await reportLink(env as any, eid!) : null });
   }
   if (action === "vote" && req.method === "POST") { // D2: a vote is a few per phone a round; the allowance is per network, raised for a paid office
-    if (await writeOverLimit(env, req, now, "vote", (e.pack ?? 0) * 3)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
-    return acceptVotes(env as any, e, eid!, await body(req, 65_536), now, json, spend);
+    if (await writeOverFull(env, req, now, "vote", (e.pack ?? 0) * 3)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
+    return chargedWhenOk(acceptVotes(env as any, e, eid!, await body(req, 65_536), now, json, spend), env, req, now, "vote");
   }
   if (action === "confirm" && req.method === "POST") return confirmPrize(env as any, eid!, await body(req), now, json, spend);
   if (action === "myprizes" && req.method === "GET") return myPrizes(env as any, eid!, url, json);
