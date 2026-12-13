@@ -56,7 +56,7 @@ import { factsText } from "./ai-facts";
 import { mapJson, mapText } from "./ai-functions";
 import { goScreen, screenJson, screenText } from "./ai-go";
 import { AUDIT_SCHEMA, auditRequest, analyzeChain, loadRows, logAccess, setHold, toCsv, verifyChain, closeAuditFor, sweepAudit, type AuditEnv } from "./audit";
-import { recordFun, funnelBeacon, funnelReport, funnelCsv } from "./funnel";
+import { recordFun, funnelBeacon, funnelReport, funnelCsv, FUNNEL_ENABLED, FUNNEL_LABELS, optedOut } from "./funnel";
 import { DEMO_GAME, DEMO_CAP as DEMO_MAX, DEMO_OFF_MSG, DEMO_CAP_MSG, DEMO_LIMIT_MSG, demoName, demoKey, isDemo, takeDemoPlace } from "./demo";
 import { VISIT_SCHEMA, beaconRoute, linkVisitor, parseRange, recordFunnelForOrg, visitsJourney, visitsSummary, type VisitEnv } from "./visits";
 import { knownDial } from "./phonekit";
@@ -426,7 +426,9 @@ export async function writeOverLimit(env: Env, req: Request, now: number, route:
 /** Charges only when the answer is a success (the request passed its own checks). */
 async function chargedWhenOk(p: Promise<Response>, env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY): Promise<Response> {
   const r = await p;
-  if (r.ok) await writeCharge(env, req, now, route);
+  // charged only when the answer says this request changed something (counted above zero): a repeat or a no-op is free
+  const j = r.ok ? await r.clone().json().catch(() => null) as any : null;
+  if (j?.counted === true || Number(j?.counted) > 0) await writeCharge(env, req, now, route);
   return r;
 }
 
@@ -932,8 +934,13 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   { const bm = req.method === "GET" ? p.match(/^\/api\/beacon\/([0-9a-f]{64})\/public\/(latest|\d{1,10})$/) : null; if (bm) return beaconRelay(req, bm[1]!, bm[2]!); }
   { const mr = await modeRoute(req, env as any, now, a.plat && req.headers.get("x-cb-link") !== "1", (n) => purgeTestData(env, n)); if (mr) return mr; } // TEST/LIVE switch, allow-list, purge (mode.ts): owner only, except the public read of the word TEST or LIVE
   { const ar = await adminRoute(req, env as any, now, a.plat && req.headers.get("x-cb-link") !== "1", (n) => spend(env, now, n)); if (ar) return ar; } // the owner's desk (admin.ts): site switch, organizer lookup, data requests, mail events, error counts; the health read; the mail webhook
-  if (p === "/api/f/e" && (await writeOverLimit(env, req, now, "funnel"))) return new Response(null, { status: 204 }); // D2: over the funnel allowance the same empty answer, nothing kept
-  if (p === "/api/f/e") return funnelBeacon(req, env, now, (n) => spend(env, now, n)); // first-party sales funnel, page steps (funnel.ts); answers 204 and keeps nothing while the flag is off
+  if (p === "/api/f/e") { // D2: over the allowance the same empty answer; charged only for a valid event while the funnel is on and the request is not opted out (malformed requests are free)
+    if (await writeOverFull(env, req, now, "funnel")) return new Response(null, { status: 204 });
+    const probe = (await req.clone().json().catch(() => null)) as any;
+    const fr = await funnelBeacon(req, env, now, (n) => spend(env, now, n));
+    if (FUNNEL_ENABLED && !optedOut(req) && probe && typeof probe.event === "string" && (FUNNEL_LABELS as Record<string, unknown>)[probe.event] !== undefined) await writeCharge(env, req, now, "funnel");
+    return fr;
+  }
   { // OWNER ONLY: the sales funnel by day, week and total (funnel.ts); CSV with ?format=csv. Every read is written to the access log, anybody else gets the same 404 as an unknown address.
     if (p === "/api/owner/funnel") {
       if (!(a.plat && req.headers.get("x-cb-link") !== "1") || req.method !== "GET") { await logAccess(env.DB, now, "denied:funnel", null, null, 0, false, a.kind ?? "anonymous"); return json({ error: "Not found" }, 404); }
@@ -1942,7 +1949,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const b = await body(req);
     const list = Array.isArray(b?.claims) ? b.claims.slice(0, 7) : null;
     if (!b || typeof b.pid !== "string" || !list) return json({ error: "Bad claim." }, 400);
-    const who =await env.DB.prepare("SELECT p.pid AS pid, s.blocked AS blocked, s.jr AS jr FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid WHERE p.eid=? AND p.pid=?").bind(eid, b.pid).first<{ pid: string; blocked: number | null; jr: number | null }>();
+    const who = await env.DB.prepare("SELECT p.pid AS pid, s.blocked AS blocked, s.jr AS jr FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid WHERE p.eid=? AND p.pid=?").bind(eid, b.pid).first<{ pid: string; blocked: number | null; jr: number | null }>();
     if (!who) return json({ error: "Not a participant of this game." }, 403);
     if (who.blocked) return json({ error: "You were removed from this game by the organizer.", code: "removed", removed: true }, 403); // the seat stays in the public list, the phone stops
     if (checkinRequired(e)) { const st = seatOfPidText(b.pid); if (!st || (await presentMsOf(env.DB, eid!, st)) === null) return json({ error: "Mark yourself present first: the check-in is on your card page.", code: "not-present" }, 403); } // 1.8.11 (DEC-P05-019): a claim counts only from the phone that holds the card (the participant id is public).
@@ -1955,7 +1962,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       console.log("claims: tolerated claim with no device (old cached script), kind=old-script, eid", eid); // logged, no pid
     } // the participant id is public: only the card's own phone may act for it
     // D2: charged only now, after the card and its device passed their checks, so junk posts never use an office's allowance (a paid game raises the cap to pack x 30)
-    if (await writeOverLimit(env, req, now, "claims", (e.pack ?? 0) * 30)) return json({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" }, 429);
+    if (await writeOverFull(env, req, now, "claims", (e.pack ?? 0) * 30)) return json({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" }, 429); // read only: charged below, once a claim is really stored
     // only a person who checked in can win
     if (!tracks(e)) return json({ ok: true, stored: 0, tracked: false }); // large engagement: winners are worked out from the public numbers, nothing is stored per claim
     let stored = 0;
@@ -1977,6 +1984,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       stored += r.meta?.changes ?? 0; // a claim sent twice is stored once
     }
     if (stored && (await startClaimHold(env, eid!, now).catch(() => false))) await mirrorControl(env, eid!); /* the game waits for everyone while the claim is checked (flag CLAIM_HOLD) */
+    if (stored > 0) await writeCharge(env, req, now, "claims"); // charged only when this post stored something new
     return json({ ok: true, stored, rejected: judged.bad.length });
   }
   if (action === "results" && req.method === "GET") {
