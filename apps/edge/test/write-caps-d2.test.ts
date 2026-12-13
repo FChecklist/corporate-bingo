@@ -43,6 +43,23 @@ beforeEach(() => {
 });
 afterEach(() => setFunnelEnabled(false));
 
+describe("claims: a 503 from the shared budget charges the rows stored before it", () => {
+  test("the shared budget runs out after 3 of 7 new rows: 503 with stored 3, and the counter goes up by 3", async () => {
+    WRITE_PER_IP_DAY.claims = 100;
+    await published("WRC-6");
+    const dev = deviceOf("9877777777");
+    const pid = (await j(await call("POST", "/api/z/WRC-6/join", { phone: "9877777777", name: "Kiran", device: dev }, { "cf-connecting-ip": "7.7.7.7" }))).pid as string;
+    expect(typeof pid).toBe("string");
+    const used = Number((raw.query("SELECT COALESCE(SUM(writes),0) AS w FROM usage").get() as any).w);
+    env.DAILY_WRITE_BUDGET = String(used + 3); // three rows fit in the shared budget, the fourth does not
+    const pats = ["line", "twolines", "corners", "plus", "x", "frame", "stamp"];
+    const r = await call("POST", "/api/z/WRC-6/claims", { pid, device: dev, claims: pats.map((p) => ({ pattern: p, idx: 3 })) }, { "cf-connecting-ip": "7.7.7.7" });
+    expect(r.status).toBe(503);
+    expect(await j(r)).toMatchObject({ stored: 3 });
+    expect(raw.query("SELECT v FROM kv WHERE k LIKE 'wlim/claims/%'").all()).toEqual([{ v: "3" }]); // the counter went up by the 3 rows stored
+  });
+});
+
 describe("claims: a POST is charged by the rows it stores", () => {
   test("a POST of 7 new claims stores 7 and adds 7 to the counter; the next new claim from that network is refused calmly", async () => {
     WRITE_PER_IP_DAY.claims = 7;
