@@ -11,12 +11,17 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - Why these numbers: a phone sends claims in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; over is once per phone; funnel events are a few per visit.
 - Known gap, not changed here: the join limit keys the exact address text (no IPv6 /64 cut in this codebase yet). Flagged for the next release.
 - A request is charged only when it changed something: a claim only when it stored a new claim, a vote or an over only when counted (not a repeat, not before the game ended), a funnel event only when it is valid while the funnel is on. Junk and repeats never use an office's allowance.
+- Charge by rows: a POST is charged by the number of claims it stores (up to 7 per POST), in one atomic statement.
+- The cap is soft: the read happens before the store and the charge after it, so concurrent posts from one network can each pass the read before a charge lands; the overshoot is bounded by the concurrent posts. The charge itself is atomic, so no charge is lost.
+- A fabricated claim from one joined card (a new pid, pattern, round and idx row) is counted: the server cannot know whether the card won. Accepted; documented.
+- The sizing of the claims floor (pack x 30, about 10 posts per round per phone) is not measured.
+- The wlim/ rows sit outside the usage table and are never purged (one row per network, route and day).
 - Not done and documented: the wlim rows (one per network, route and day) are not purged (a few rows a day); a per-device sub-limit; a test for the vote route (its body format is not exercised here).
 - The service worker cache moves to cb-game-v40 (zsw.js and autoupdate.js together, and the pinning test) because offline.html, which is in the pre-save list, changed its footer.
 - New test `apps/edge/test/write-caps-d2.test.ts` (the office floor, no count on a refusal, the day rollover, fail-open, the real claims and over routes).
 - The master console bridge (/api/console/) is deliberately NOT capped: its calls come server to server and are authenticated by their own key.
 - The 1.8.11 tolerance for old cached scripts (a claim with no device key, accepted until 13 Dec 2026 06:00 UTC) is NOT removed in this release. Its constant TOLERATE_NO_DEVICE_UNTIL_MS ends it by itself at that instant; the code removal and its test fixes come in a separate 1.8.13 release, after this one is deployed.
-- Version 1.8.12 (13 Dec 2026). Not merged, not deployed at the time of writing.
+- Version 1.8.12 (13 Dec 2026). Not merged and not deployed; the PR holds the status.
 
 ## 1.8.11 (13 Dec 2026) - A claim counts only from the phone that holds the card.
 
