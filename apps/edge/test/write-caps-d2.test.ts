@@ -1,6 +1,6 @@
 // P05 Bingo 1.8.12 (change CHG-P05-20261213-D2, route review D2 of 12 Dec 2026): the open writes claims, vote, over and the first-party funnel beacon had only the shared daily write budget.
 // A repeat over from a full network gets the calm 429, not a free 2xx (the network allowance is charged only for an over that is counted).
-// Now each network has its own daily allowance per route. The vote route is not exercised by these tests (its floor is sized from the game's rounds; see the CHANGELOG) (the join limit's network key), and a refusal is a calm 429 "busy" (the funnel beacon answers 204).
+// Now each network has its own daily allowance per route. The vote route is exercised by the paid-pack test and its pack-0 control (the join limit's network key), and a refusal is a calm 429 "busy" (the funnel beacon answers 204).
 // A request is charged only when it changed something: a claim only when it stored a new claim, an over only when counted, a funnel event only when valid while the funnel is on.
 // Junk, repeats and no-ops are free. The master console bridge is not capped (server to server, keyed). The 1.8.11 tolerance is kept in this release (removal is 1.8.13).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -174,18 +174,34 @@ describe("funnel beacon: a malformed or refused event is free; a valid one is ch
   });
 });
 
-describe("vote: a paid pack's floor is pack x 60, so 320 POSTs pass the free base of 300 without a 429", () => {
-  test("a paid 100-seat office sends 320 vote POSTs; none is refused busy", async () => {
-    await published("WRC-8");
-    raw.run("UPDATE engagement SET pack = ? WHERE id = ?", [100, "WRC-8"]);
-    const dev = deviceOf("9888888888");
-    const pid = (await j(await call("POST", "/api/z/WRC-8/join", { phone: "9888888888", name: "Vidya", device: dev }, { "cf-connecting-ip": "5.5.5.5" }))).pid as string;
-    expect(typeof pid).toBe("string");
-    const pats = ["line", "twolines", "corners", "plus", "x", "frame", "stamp", "blackout"];
-    for (let i = 0; i < 320; i++) {
-      const r = await call("POST", "/api/z/WRC-8/vote", { pid, device: dev, results: [{ pattern: pats[i % 8], ordinal: 1, round: 1, idx: Math.floor(i / 8) % 75, pids: [pid] }] }, { "cf-connecting-ip": "5.5.5.5" });
-      expect(r.status).not.toBe(429);
-      expect((await j(r)).ok).toBe(true);
+describe("vote: a paid pack passes 304 counted POSTs without a 429; a pack-0 office is refused at POST 301", () => {
+  async function run(pack: number | null, id: string) {
+    await published(id);
+    if (pack !== null) raw.run("UPDATE engagement SET pack = ? WHERE id = ?", [pack, id]);
+    const seats: { pid: string; dev: string }[] = [];
+    for (let i = 0; i < 76; i++) {
+      const phone = "9" + String(700000000 + i);
+      const dev = deviceOf(phone);
+      const pid = (await j(await call("POST", "/api/z/" + id + "/join", { phone, name: "S" + i, device: dev }, { "cf-connecting-ip": "5.5.5.5" }))).pid as string;
+      seats.push({ pid, dev });
     }
+    const keys = ["line","corners","x","blackout"];
+    const statuses: number[] = [];
+    for (const key of keys) for (const s of seats) { // one new counted row per seat per house (valid default keys only)
+      const r = await call("POST", "/api/z/" + id + "/vote", { pid: s.pid, device: s.dev, results: [{ pattern: key, ordinal: 1, round: 1, idx: 3, pids: [s.pid] }] }, { "cf-connecting-ip": "5.5.5.5" });
+      statuses.push(r.status);
+    }
+    return statuses;
+  }
+  test("a 100-seat paid office sends 304 counted POSTs; none is refused busy and the counter holds them all", async () => {
+    const st = await run(100, "WRC-8");
+    expect(st.length).toBe(304);
+    expect(st.every((s) => s === 200)).toBe(true);
+    expect(raw.query("SELECT v FROM kv WHERE k LIKE 'wlim/vote/%'").get()).toEqual({ v: "304" });
+  });
+  test("control: a pack-0 office gets 200 for its first 300 counted POSTs and the calm 429 at POST 301", async () => {
+    const st = await run(null, "WRC-9");
+    expect(st[299]).toBe(200);
+    expect(st[300]).toBe(429);
   });
 });
