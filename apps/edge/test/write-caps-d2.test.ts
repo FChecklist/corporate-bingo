@@ -1,5 +1,5 @@
 // P05 Bingo 1.8.12 (change CHG-P05-20261213-D2, route review D2 of 12 Dec 2026): the open writes claims, vote, over and the first-party funnel beacon had only the shared daily write budget.
-// Now each network has its own daily allowance per route (the join limit's network key), and a refusal is a calm 429 "busy" (the funnel beacon answers 204).
+// Now each network has its own daily allowance per route. The vote route is not exercised by these tests (its floor is sized from the game's rounds; see the CHANGELOG) (the join limit's network key), and a refusal is a calm 429 "busy" (the funnel beacon answers 204).
 // A request is charged only when it changed something: a claim only when it stored a new claim, an over only when counted, a funnel event only when valid while the funnel is on.
 // Junk, repeats and no-ops are free. The master console bridge is not capped (server to server, keyed). The 1.8.11 tolerance is kept in this release (removal is 1.8.13).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -138,7 +138,7 @@ describe("claims: junk and repeats are free; a new stored claim uses the network
 });
 
 describe("over: a no-op over is not charged; one counted over is; the next is refused calmly", () => {
-  test("over before the game ended repeated many times is not charged; one counted over is; the second from the same network gets the calm 429", async () => {
+  test("over before the game ended repeated many times is not charged; one counted over is; a repeat from the same phone gets the calm 429 once the network allowance of 1 is used up", async () => {
     WRITE_PER_IP_DAY.over = 1;
     await published("WRC-2");
     const dev = deviceOf("9822222222");
