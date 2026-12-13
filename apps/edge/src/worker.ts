@@ -390,6 +390,24 @@ async function joinOverLimit(env: Env, req: Request, now: number, paidSeats = 0,
     return (await bump(`jbm/${iso.slice(0, 16)}/${ip}`, perMin)) || (await bump(`jlim/${iso.slice(0, 10)}/${ip}`, perDay));
   } catch { return false; }
 }
+/** D2 (route review of 12 Dec 2026, Bingo 1.8.12): the open writes below had only the shared daily write budget, so one script could use the whole budget up and block joins.
+ *  Each network now has its own daily allowance per route, kept in the same counter table as the join limit (the same network key). The base allowance is the figure here (or WRITE_PER_IP_DAY in the environment, for tests).
+ *  A paid game raises the allowance for its whole office behind one address: the caller passes the floor (for example pack x 30 for claims), and the higher of the two counts.
+ *  A normal phone never reaches these figures: claims go in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; "over" is sent once per phone; funnel events are a few per visit.
+ *  A counter that cannot be written lets the write through (a broken counter never blocks a person). true = refuse this try. */
+const WRITE_PER_IP_DAY: Record<"claims" | "vote" | "over" | "funnel" | "console", number> = { claims: 2000, vote: 300, over: 300, funnel: 1000, console: 3000 };
+async function writeOverLimit(env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY, floor = 0): Promise<boolean> {
+  try {
+    const ip = (await sha("jip|" + (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16); // the same network key as the join limit above
+    const base = Number((env as any).WRITE_PER_IP_DAY ?? WRITE_PER_IP_DAY[route]);
+    const max = Math.max(base, floor);
+    const k = `wlim/${route}/${new Date(now).toISOString().slice(0, 10)}/${ip}`;
+    const n = Number((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first<{ v: string }>())?.v ?? 0);
+    if (n >= max) return true;
+    await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=?").bind(k, String(n + 1), String(n + 1)).run();
+    return false;
+  } catch { return false; }
+}
 const BUSY = () => json({ error: "It is very busy right now. Please try again in a few minutes." }, 503);
 /** What one successful join writes to the database (participant, seat, person/consent/audit rows ...: counted ~9 on the 1.1.x logs). The daily write guard charges this, so "2,000,000 writes a day" means writes, not joins x 3. */
 const JOIN_WRITES = 9;
@@ -606,6 +624,7 @@ async function handleCore(req: Request, env: Env, now = Date.now(), waitUntil?: 
   { const gate = legacyPayGate(req, env as ConsoleEnv) ?? loginGate(req, env as ConsoleEnv); if (gate) return gate; } // owner order 20 Nov 2026: payment and sign-in live in the console and at home; the old routes answer a short refusal while their flags are on (console-pay.ts), nothing is deleted
   if (pn === "/api/console/paid" || pn === "/api/console/payable") { const cr = await consolePaidRoute(req, env as ConsoleEnv, now); if (cr) return cr; } // the console's signed "paid" notice, once per order id (console-pay.ts); dark without CONSOLE_PUBKEYS
   if (pn === "/api/console/payinfo") { const pr = await consolePayInfoRoute(req, env as ConsoleEnv, now); if (pr) return pr; } // what must be paid for this game, asked before any money is taken (console-pay.ts); dark without CONSOLE_PUBKEYS
+  if (pn.startsWith("/api/console/") && (await writeOverLimit(env, req, now, "console"))) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429); // D2: a network over its console allowance gets the calm busy answer
   if (pn.startsWith("/api/console/")) { const br = await consoleBridgeRoute(req, env as ConsoleEnv, now); if (br) return br; } // the rest of the master console bridge (sign-in, games, hand-off, roles): dark (null) unless CONSOLE_PUBKEYS is set (console-pay.ts)
   if (pn === "/ai" || pn.startsWith("/ai/")) return aiLink(req, env, now, waitUntil);
   if (req.method === "GET" && pn.startsWith("/j/")) return joinLinkPage(env, decodeURIComponent(pn.slice(3)).replace(/\/$/, ""), (env as PayEnv).PUBLIC_ORIGIN ?? new URL(req.url).origin, (e) => cfgOf(e).name || e.id); // the short personal link (people.ts)
@@ -892,6 +911,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   { const bm = req.method === "GET" ? p.match(/^\/api\/beacon\/([0-9a-f]{64})\/public\/(latest|\d{1,10})$/) : null; if (bm) return beaconRelay(req, bm[1]!, bm[2]!); }
   { const mr = await modeRoute(req, env as any, now, a.plat && req.headers.get("x-cb-link") !== "1", (n) => purgeTestData(env, n)); if (mr) return mr; } // TEST/LIVE switch, allow-list, purge (mode.ts): owner only, except the public read of the word TEST or LIVE
   { const ar = await adminRoute(req, env as any, now, a.plat && req.headers.get("x-cb-link") !== "1", (n) => spend(env, now, n)); if (ar) return ar; } // the owner's desk (admin.ts): site switch, organizer lookup, data requests, mail events, error counts; the health read; the mail webhook
+  if (p === "/api/f/e" && (await writeOverLimit(env, req, now, "funnel"))) return new Response(null, { status: 204 }); // D2: over the funnel allowance the same empty answer, nothing kept
   if (p === "/api/f/e") return funnelBeacon(req, env, now, (n) => spend(env, now, n)); // first-party sales funnel, page steps (funnel.ts); answers 204 and keeps nothing while the flag is off
   { // OWNER ONLY: the sales funnel by day, week and total (funnel.ts); CSV with ?format=csv. Every read is written to the access log, anybody else gets the same 404 as an unknown address.
     if (p === "/api/owner/funnel") {
@@ -1901,7 +1921,9 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const b = await body(req);
     const list = Array.isArray(b?.claims) ? b.claims.slice(0, 7) : null;
     if (!b || typeof b.pid !== "string" || !list) return json({ error: "Bad claim." }, 400);
-    const who = await env.DB.prepare("SELECT p.pid AS pid, s.blocked AS blocked, s.jr AS jr FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid WHERE p.eid=? AND p.pid=?").bind(eid, b.pid).first<{ pid: string; blocked: number | null; jr: number | null }>();
+    // D2: claims are capped per network per day (a paid game raises the cap to pack x 30 for its office)
+    if (await writeOverLimit(env, req, now, "claims", (e.pack ?? 0) * 30)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
+    const who =await env.DB.prepare("SELECT p.pid AS pid, s.blocked AS blocked, s.jr AS jr FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid WHERE p.eid=? AND p.pid=?").bind(eid, b.pid).first<{ pid: string; blocked: number | null; jr: number | null }>();
     if (!who) return json({ error: "Not a participant of this game." }, 403);
     if (who.blocked) return json({ error: "You were removed from this game by the organizer.", code: "removed", removed: true }, 403); // the seat stays in the public list, the phone stops
     if (checkinRequired(e)) { const st = seatOfPidText(b.pid); if (!st || (await presentMsOf(env.DB, eid!, st)) === null) return json({ error: "Mark yourself present first: the check-in is on your card page.", code: "not-present" }, 403); } // 1.8.11 (DEC-P05-019): a claim counts only from the phone that holds the card (the participant id is public).
@@ -2092,7 +2114,10 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ ...(await endedAtOf(env, e, now)), endMs: end, endSrc: l?.end_src ?? "schedule", reportSent: !!l?.report_ms, reportState: l?.report_state ?? null, purged: !!l?.purged_ms, personalDeleteAtMs: personalDeleteAt(end), fullDeleteAtMs: fullDeleteAt(end), started: now >= roundMs(e.start_round + GRACE_ROUNDS) });
   }
   if (action === "won" && req.method === "POST") return acceptWon(env, e, eid!, await body(req), now, json, spend);
-  if (action === "over" && req.method === "POST") return acceptOver(env, e, eid!, await body(req), now, json, spend);
+  if (action === "over" && req.method === "POST") { // D2: "over" is sent once per phone, so a small daily allowance per network is ample
+    if (await writeOverLimit(env, req, now, "over", (e.pack ?? 0) * 3)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
+    return acceptOver(env, e, eid!, await body(req), now, json, spend);
+  }
   if (action === "settle" && req.method === "POST") return json({ error: "Winners are decided by the software, from the public numbers, when several phones agree. Nobody can post or change them." }, 403);
   if (action === "reportlink" && req.method === "POST") { // the organizer replaces the report link (lost it, shared it by mistake): the old link stops at once. Never an AI or a co-host.
     if (!can(a, e, true)) return deny(a);
@@ -2109,7 +2134,10 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (a.kind === "ai") return json({ ready, sent: !!life?.report_ms, url: null, note: "The report holds every participant's name and number, so its address goes only to the organizer (it is e-mailed to them). Tell them to open their e-mail or their console." }); // the address is a key to personal data: it never travels through an outside AI
     return json({ ready, sent: !!life?.report_ms, url: ready ? await reportLink(env as any, eid!) : null });
   }
-  if (action === "vote" && req.method === "POST") return acceptVotes(env as any, e, eid!, await body(req, 65_536), now, json, spend);
+  if (action === "vote" && req.method === "POST") { // D2: a vote is a few per phone a round; the allowance is per network, raised for a paid office
+    if (await writeOverLimit(env, req, now, "vote", (e.pack ?? 0) * 3)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
+    return acceptVotes(env as any, e, eid!, await body(req, 65_536), now, json, spend);
+  }
   if (action === "confirm" && req.method === "POST") return confirmPrize(env as any, eid!, await body(req), now, json, spend);
   if (action === "myprizes" && req.method === "GET") return myPrizes(env as any, eid!, url, json);
   if (action === "prizes" && req.method === "GET") { if (!can(a, e)) return deny(a); const outside = a.kind === "ai" || (a.kind === "host" && req.headers.get("x-cb-link") === "1"); return listPrizes(env as any, eid!, json, outside, !outside && (a.plat || a.kind === "master" || a.kind === "host")); } // an AI (or a co-host's AI link) sees card numbers only
