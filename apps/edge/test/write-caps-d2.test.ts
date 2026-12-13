@@ -43,6 +43,25 @@ beforeEach(() => {
 });
 afterEach(() => setFunnelEnabled(false));
 
+describe("claims: a POST is charged by the rows it stores", () => {
+  test("a POST of 7 new claims stores 7 and adds 7 to the counter; the next new claim from that network is refused calmly", async () => {
+    WRITE_PER_IP_DAY.claims = 7;
+    await published("WRC-5");
+    const dev = deviceOf("9866666666");
+    const pid = (await j(await call("POST", "/api/z/WRC-5/join", { phone: "9866666666", name: "Meena", device: dev }, { "cf-connecting-ip": "6.6.6.6" }))).pid as string;
+    expect(typeof pid).toBe("string");
+    const pats = ["line", "twolines", "corners", "plus", "x", "frame", "stamp"];
+    const seven = await call("POST", "/api/z/WRC-5/claims", { pid, device: dev, claims: pats.map((p) => ({ pattern: p, idx: 3 })) }, { "cf-connecting-ip": "6.6.6.6" });
+    expect(seven.status).toBe(200);
+    expect(await j(seven)).toMatchObject({ ok: true, stored: 7 });
+    expect(raw.query("SELECT v FROM kv WHERE k LIKE 'wlim/claims/%'").all()).toEqual([{ v: "7" }]); // the counter went up by the 7 stored rows
+    const r = await call("POST", "/api/z/WRC-5/claims", { pid, device: dev, claims: [{ pattern: "blackout", idx: 3 }] }, { "cf-connecting-ip": "6.6.6.6" });
+    expect(r.status).toBe(429);
+    expect(await j(r)).toEqual({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" });
+  });
+});
+
+
 describe("the counter: the office floor, no count on a refusal, the day rollover, fail-open", () => {
   test("a paid office's floor raises the allowance: with a floor of 3 the fourth call in a day is refused", async () => {
     WRITE_PER_IP_DAY.claims = 1;
@@ -93,6 +112,8 @@ describe("claims: junk and repeats are free; a new stored claim uses the network
     expect(counts()).toEqual([{ v: "1" }, { v: "1" }]);
     expect(await j(await post("2.2.2.2", "corners", 3))).toMatchObject({ ok: true, stored: 1 }); // the first network's second new claim: charged, its allowance of 2 is used up
     expect(counts()).toEqual([{ v: "1" }, { v: "2" }]);
+    expect(await writeOverFull(env, req("2.2.2.2"), T, "claims")).toBe(true); // the first network holds its 2 charges: full
+    expect(await writeOverFull(env, req("3.3.3.3"), T, "claims")).toBe(false); // the second network holds 1 charge: not full
     const r = await post("2.2.2.2", "plus", 3); // a third new claim from the first network: refused calmly
     expect(r.status).toBe(429);
     expect(await j(r)).toEqual({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" });
