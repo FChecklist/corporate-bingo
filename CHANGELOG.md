@@ -12,6 +12,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - Known gap, not changed here: the join limit keys the exact address text (no IPv6 /64 cut in this codebase yet). Flagged for the next release.
 - A request is charged only when it changed something: a claim only when it stored a new claim, a vote or an over only when counted (not a repeat, not before the game ended), a funnel event only when it is valid while the funnel is on. Junk and repeats never use an office's allowance.
 - Charge by rows: a POST is charged by the number of claims it stores (up to 7 per POST), in one atomic statement.
+- A claim refused by the shared daily write budget (503) counts only the rows stored before the refusal: those rows are charged, and the refused rows are not.
 - The cap is soft: the read happens before the store and the charge after it, so concurrent posts from one network can each pass the read before a charge lands; the overshoot is bounded by the concurrent posts. The charge itself is atomic, so no charge is lost.
 - A fabricated claim from one joined card (a new pid, pattern, round and idx row) is counted: the server cannot know whether the card won. Accepted; documented.
 - The sizing of the claims floor (pack x 30, about 10 posts per round per phone) is not measured.
