@@ -74,23 +74,26 @@ describe("the counter: the office floor, no count on a refusal, the day rollover
 });
 
 describe("claims: junk and repeats are free; a new stored claim uses the network's allowance; the refusal is calm", () => {
-  test("junk posts (unknown card) use none; a repeat of a stored claim is a no-op; another network is not affected; the next new claim from the first network gets the calm 429", async () => {
+  test("junk posts use none; a repeat of a stored claim is a no-op; a second network's new claims are stored and charged; the next new claim from the first network is refused calmly", async () => {
     WRITE_PER_IP_DAY.claims = 2;
     await published("WRC-1");
     const dev = deviceOf("9811111111");
-    const join = await call("POST", "/api/z/WRC-1/join", { phone: "9811111111", name: "Asha", device: dev }, { "cf-connecting-ip": "1.1.1.1" });
-    const pid = (await j(join)).pid as string;
+    const pid = (await j(await call("POST", "/api/z/WRC-1/join", { phone: "9811111111", name: "Asha", device: dev }, { "cf-connecting-ip": "1.1.1.1" }))).pid as string;
     expect(typeof pid).toBe("string");
+    const counts = () => raw.query("SELECT v FROM kv WHERE k LIKE 'wlim/claims/%' ORDER BY v").all();
     const junk = () => call("POST", "/api/z/WRC-1/claims", { pid: "nobody", device: dev, claims: [{ pattern: "line", idx: 3 }] }, { "cf-connecting-ip": "2.2.2.2" });
     for (let i = 0; i < 3; i++) expect((await junk()).status).toBe(403); // never 429: junk is not charged
-    const post = (ip: string, idx: number) => call("POST", "/api/z/WRC-1/claims", { pid, device: dev, claims: [{ pattern: "line", idx }] }, { "cf-connecting-ip": ip });
-    const first = await post("2.2.2.2", 3);
-    expect(first.status).toBe(200);
-    expect((await j(first)).stored).toBe(1); // a new claim: charged once
-    for (let i = 0; i < 5; i++) expect((await j(await post("2.2.2.2", 3))).stored).toBe(0); // the same claim again: a no-op, not charged
-    expect((await post("3.3.3.3", 3)).status).toBe(200); // another network is not affected
-    expect((await post("2.2.2.2", 4)).status).toBe(200); // a second new claim from the first network: charged, the allowance of 2 is used up
-    const r = await post("2.2.2.2", 5); // a third new claim from the first network: refused calmly
+    expect(counts()).toEqual([]);
+    const post = (ip: string, pattern: string, idx: number) => call("POST", "/api/z/WRC-1/claims", { pid, device: dev, claims: [{ pattern, idx }] }, { "cf-connecting-ip": ip });
+    expect(await j(await post("2.2.2.2", "line", 3))).toEqual({ ok: true, stored: 1 }); // a new claim: stored and charged once
+    expect(counts()).toEqual([{ v: "1" }]);
+    for (let i = 0; i < 5; i++) expect(await j(await post("2.2.2.2", "line", 3))).toEqual({ ok: true, stored: 0 }); // the same claim again: a no-op, not charged
+    expect(counts()).toEqual([{ v: "1" }]);
+    expect(await j(await post("3.3.3.3", "twolines", 3))).toEqual({ ok: true, stored: 1 }); // a new claim from another network: stored, charged to that network
+    expect(counts()).toEqual([{ v: "1" }, { v: "1" }]);
+    expect(await j(await post("2.2.2.2", "corners", 3))).toEqual({ ok: true, stored: 1 }); // the first network's second new claim: charged, its allowance of 2 is used up
+    expect(counts()).toEqual([{ v: "1" }, { v: "2" }]);
+    const r = await post("2.2.2.2", "plus", 3); // a third new claim from the first network: refused calmly
     expect(r.status).toBe(429);
     expect(await j(r)).toEqual({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" });
   });
