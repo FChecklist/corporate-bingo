@@ -56,7 +56,7 @@ import { factsText } from "./ai-facts";
 import { mapJson, mapText } from "./ai-functions";
 import { goScreen, screenJson, screenText } from "./ai-go";
 import { AUDIT_SCHEMA, auditRequest, analyzeChain, loadRows, logAccess, setHold, toCsv, verifyChain, closeAuditFor, sweepAudit, type AuditEnv } from "./audit";
-import { recordFun, funnelBeacon, funnelReport, funnelCsv, FUNNEL_ENABLED, FUNNEL_LABELS, optedOut } from "./funnel";
+import { recordFun, funnelBeacon, funnelReport, funnelCsv, FUNNEL_ENABLED, CLIENT_EVENTS, optedOut } from "./funnel";
 import { DEMO_GAME, DEMO_CAP as DEMO_MAX, DEMO_OFF_MSG, DEMO_CAP_MSG, DEMO_LIMIT_MSG, demoName, demoKey, isDemo, takeDemoPlace } from "./demo";
 import { VISIT_SCHEMA, beaconRoute, linkVisitor, parseRange, recordFunnelForOrg, visitsJourney, visitsSummary, type VisitEnv } from "./visits";
 import { knownDial } from "./phonekit";
@@ -941,7 +941,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (await writeOverFull(env, req, now, "funnel")) return new Response(null, { status: 204 });
     const probe = (await req.clone().json().catch(() => null)) as any;
     const fr = await funnelBeacon(req, env, now, (n) => spend(env, now, n));
-    if (FUNNEL_ENABLED && !optedOut(req) && probe && typeof probe.event === "string" && (FUNNEL_LABELS as Record<string, unknown>)[probe.event] !== undefined) await writeCharge(env, req, now, "funnel");
+    if (FUNNEL_ENABLED && !optedOut(req) && probe && typeof probe.event === "string" && CLIENT_EVENTS.includes(probe.event as never) && typeof probe.visit === "string" && /^[a-z0-9]{12}$/.test(probe.visit)) await writeCharge(env, req, now, "funnel");
     return fr;
   }
   { // OWNER ONLY: the sales funnel by day, week and total (funnel.ts); CSV with ?format=csv. Every read is written to the access log, anybody else gets the same 404 as an unknown address.
@@ -1957,7 +1957,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (who.blocked) return json({ error: "You were removed from this game by the organizer.", code: "removed", removed: true }, 403); // the seat stays in the public list, the phone stops
     if (checkinRequired(e)) { const st = seatOfPidText(b.pid); if (!st || (await presentMsOf(env.DB, eid!, st)) === null) return json({ error: "Mark yourself present first: the check-in is on your card page.", code: "not-present" }, 403); } // 1.8.11 (DEC-P05-019): a claim counts only from the phone that holds the card (the participant id is public).
     // A claim that carries a device key must carry the card's own device. Empty, null, malformed or wrong values are always refused.
-    // A claim with NO device key is an old cached script: accepted only before TOLERATE_NO_DEVICE_UNTIL_MS, logged, and the tolerance is removed in 1.8.12.
+    // A claim with NO device key is an old cached script: accepted only before TOLERATE_NO_DEVICE_UNTIL_MS, logged, and the tolerance is kept until 1.8.13, when it is removed.
     if (Object.prototype.hasOwnProperty.call(b, "device")) {
       if (!(await deviceMatches(env, eid!, b.pid, b.device))) return json({ error: "This card belongs to another phone.", code: "other-phone" }, 403);
     } else {
@@ -1967,7 +1967,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     // D2: charged only now, after the card and its device passed their checks, so junk posts never use an office's allowance (a paid game raises the cap to pack x 30)
     // only a person who checked in can win
     if (!tracks(e)) return json({ ok: true, stored: 0, tracked: false }); // large engagement: winners are worked out from the public numbers, nothing is stored per claim
-    if (await writeOverFull(env, req, now, "claims", (e.pack ?? 0) * 30)) return json({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" }, 429); // read only: charged below, once a claim is really stored
+    if (await writeOverFull(env, req, now, "claims", (e.pack ?? 0) * 45)) return json({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" }, 429); // read only: charged below, once a claim is really stored
     let stored = 0;
     const maxRound = cfgOf(e).rounds;
     // 1.8.7: shape first (cheap), then the claim check: each claim must match the public call log rebuilt from the drand rounds.
@@ -2170,7 +2170,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ ready, sent: !!life?.report_ms, url: ready ? await reportLink(env as any, eid!) : null });
   }
   if (action === "vote" && req.method === "POST") { // D2: a vote is a few per phone a round; the allowance is per network, raised for a paid office
-    if (await writeOverFull(env, req, now, "vote", (e.pack ?? 0) * cfgOf(e).rounds * 5)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
+    if (await writeOverFull(env, req, now, "vote", (e.pack ?? 0) * 60)) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
     return chargedWhenOk(acceptVotes(env as any, e, eid!, await body(req, 65_536), now, json, spend), env, req, now, "vote");
   }
   if (action === "confirm" && req.method === "POST") return confirmPrize(env as any, eid!, await body(req), now, json, spend);
