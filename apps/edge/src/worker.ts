@@ -391,15 +391,15 @@ async function joinOverLimit(env: Env, req: Request, now: number, paidSeats = 0,
   } catch { return false; }
 }
 /** D2 (route review of 12 Dec 2026, Bingo 1.8.12): the open writes below had only the shared daily write budget, so one script could use the whole budget up and block joins.
- *  Each network now has its own daily allowance per route, kept in the same counter table as the join limit (the same network key). The base allowance is the figure here (or WRITE_PER_IP_DAY in the environment, for tests).
+ *  Each network now has its own daily allowance per route, kept in the same counter table as the join limit (the same network key). The base allowance is the figure here (the tests lower it through the exported WRITE_PER_IP_DAY object).
  *  A paid game raises the allowance for its whole office behind one address: the caller passes the floor (for example pack x 30 for claims), and the higher of the two counts.
  *  A normal phone never reaches these figures: claims go in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; "over" is sent once per phone; funnel events are a few per visit.
  *  A counter that cannot be written lets the write through (a broken counter never blocks a person). true = refuse this try. */
-const WRITE_PER_IP_DAY: Record<"claims" | "vote" | "over" | "funnel" | "console", number> = { claims: 2000, vote: 300, over: 300, funnel: 1000, console: 3000 };
+export const WRITE_PER_IP_DAY: Record<"claims" | "vote" | "over" | "funnel" | "console", number> = { claims: 2000, vote: 300, over: 300, funnel: 1000, console: 3000 };
 async function writeOverLimit(env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY, floor = 0): Promise<boolean> {
   try {
     const ip = (await sha("jip|" + (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16); // the same network key as the join limit above
-    const base = Number((env as any).WRITE_PER_IP_DAY ?? WRITE_PER_IP_DAY[route]);
+    const base = WRITE_PER_IP_DAY[route];
     const max = Math.max(base, floor);
     const k = `wlim/${route}/${new Date(now).toISOString().slice(0, 10)}/${ip}`;
     const n = Number((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first<{ v: string }>())?.v ?? 0);
