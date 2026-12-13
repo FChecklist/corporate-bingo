@@ -10,7 +10,9 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - Security (route review D2, 12 Dec 2026): the claim, vote and game-over writes and the first-party funnel beacon had only the shared daily write budget, so one script could use it up and block joins. Each network now has its own daily allowance for each of these, counted with the same key as the join limit. A network over its allowance gets the calm busy answer (HTTP 429, code busy), or the empty 204 for the funnel beacon. Base allowances a day: claims 2000, vote 300, over 300, funnel 1000; a paid game raises the claims floor to pack x 30 and the vote and over floors to pack x 3.
 - Why these numbers: a phone sends claims in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; over is once per phone; funnel events are a few per visit.
 - Known gap, not changed here: the join limit keys the exact address text (no IPv6 /64 cut in this codebase yet). Flagged for the next release.
-- New test `apps/edge/test/write-caps-d2.test.ts` (claims, vote, over, funnel beacon).
+- A request is charged only after its own checks pass: a claim after the card and its device checks, a vote or an over only when accepted. Junk posts never use an office's allowance.
+- The service worker cache moves to cb-game-v40 (zsw.js and autoupdate.js together, and the pinning test) because offline.html, which is in the pre-save list, changed its footer.
+- New test `apps/edge/test/write-caps-d2.test.ts` (the office floor, no count on a refusal, the day rollover, fail-open, the real claims and over routes).
 - The master console bridge (/api/console/) is deliberately NOT capped: its calls come server to server and are authenticated by their own key.
 - The 1.8.11 tolerance for old cached scripts (a claim with no device key, accepted until 13 Dec 2026 06:00 UTC) is NOT removed in this release. Its constant TOLERATE_NO_DEVICE_UNTIL_MS ends it by itself at that instant; the code removal and its test fixes come in a separate 1.8.13 release, after this one is deployed.
 - Version 1.8.12 (13 Dec 2026). Not merged, not deployed at the time of writing.
