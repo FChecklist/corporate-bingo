@@ -395,7 +395,7 @@ async function joinOverLimit(env: Env, req: Request, now: number, paidSeats = 0,
  *  A paid game raises the allowance for its whole office behind one address: the caller passes the floor (for example pack x 30 for claims), and the higher of the two counts.
  *  A normal phone never reaches these figures: claims go in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; "over" is sent once per phone; funnel events are a few per visit.
  *  A counter that cannot be written lets the write through (a broken counter never blocks a person). true = refuse this try. */
-export const WRITE_PER_IP_DAY: Record<"claims" | "vote" | "over" | "funnel" | "console", number> = { claims: 2000, vote: 300, over: 300, funnel: 1000, console: 3000 };
+export const WRITE_PER_IP_DAY: Record<"claims" | "vote" | "over" | "funnel", number> = { claims: 2000, vote: 300, over: 300, funnel: 1000 };
 async function writeOverLimit(env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY, floor = 0): Promise<boolean> {
   try {
     const ip = (await sha("jip|" + (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16); // the same network key as the join limit above
@@ -624,7 +624,6 @@ async function handleCore(req: Request, env: Env, now = Date.now(), waitUntil?: 
   { const gate = legacyPayGate(req, env as ConsoleEnv) ?? loginGate(req, env as ConsoleEnv); if (gate) return gate; } // owner order 20 Nov 2026: payment and sign-in live in the console and at home; the old routes answer a short refusal while their flags are on (console-pay.ts), nothing is deleted
   if (pn === "/api/console/paid" || pn === "/api/console/payable") { const cr = await consolePaidRoute(req, env as ConsoleEnv, now); if (cr) return cr; } // the console's signed "paid" notice, once per order id (console-pay.ts); dark without CONSOLE_PUBKEYS
   if (pn === "/api/console/payinfo") { const pr = await consolePayInfoRoute(req, env as ConsoleEnv, now); if (pr) return pr; } // what must be paid for this game, asked before any money is taken (console-pay.ts); dark without CONSOLE_PUBKEYS
-  if (pn.startsWith("/api/console/") && (await writeOverLimit(env, req, now, "console"))) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429); // D2: a network over its console allowance gets the calm busy answer
   if (pn.startsWith("/api/console/")) { const br = await consoleBridgeRoute(req, env as ConsoleEnv, now); if (br) return br; } // the rest of the master console bridge (sign-in, games, hand-off, roles): dark (null) unless CONSOLE_PUBKEYS is set (console-pay.ts)
   if (pn === "/ai" || pn.startsWith("/ai/")) return aiLink(req, env, now, waitUntil);
   if (req.method === "GET" && pn.startsWith("/j/")) return joinLinkPage(env, decodeURIComponent(pn.slice(3)).replace(/\/$/, ""), (env as PayEnv).PUBLIC_ORIGIN ?? new URL(req.url).origin, (e) => cfgOf(e).name || e.id); // the short personal link (people.ts)
