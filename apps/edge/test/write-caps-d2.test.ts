@@ -2,7 +2,8 @@
 // had only the shared daily write budget, so one script could use the whole budget up and block joins. Now each network has its own daily allowance per route
 // (the same network key as the join limit), and a refusal is the same calm "busy" answer that a join gets. A network under its allowance is not affected.
 import { beforeEach, describe, expect, test } from "bun:test";
-import { type Env } from "../src/worker";
+import { type Env, WRITE_PER_IP_DAY } from "../src/worker";
+const DEFAULT_CAPS = { ...WRITE_PER_IP_DAY };
 import { handle } from "./with-terms";
 import type { PayEnv } from "../src/pay";
 import { makeD1 } from "./d1-sqlite";
@@ -24,13 +25,14 @@ async function published(id: string) {
 }
 
 beforeEach(() => {
+  Object.assign(WRITE_PER_IP_DAY, DEFAULT_CAPS); // every test starts from the real figures
   const d = makeD1();
   env = { DB: d.db, ORGANIZER_SECRET: "plat", RUNNER_KEY: "test-runner-key-test-runner-key-test0000", DAILY_WRITE_BUDGET: "1000000", PUBLIC_ORIGIN: "https://bingo.test", DATA_KEY: "k" } as PayEnv;
 });
 
 describe("claims: one network has its own daily allowance", () => {
   test("a network over its allowance gets the calm busy answer; another network is not affected", async () => {
-    (env as any).WRITE_PER_IP_DAY = "2";
+    WRITE_PER_IP_DAY.claims = 2;
     await published("WRC-1");
     const post = (ip: string) => call("POST", "/api/z/WRC-1/claims", { pid: "nobody", claims: [] }, { "cf-connecting-ip": ip });
     expect((await post("5.5.5.5")).status).toBe(403); // refused for the card, not for the allowance
@@ -44,7 +46,7 @@ describe("claims: one network has its own daily allowance", () => {
 
 describe("vote and over: the same per-network allowance", () => {
   test("vote: the second try from one network is refused calmly", async () => {
-    (env as any).WRITE_PER_IP_DAY = "1";
+    WRITE_PER_IP_DAY.vote = 1;
     await published("WRC-2");
     const post = (ip: string) => call("POST", "/api/z/WRC-2/vote", { pid: "nobody", votes: [] }, { "cf-connecting-ip": ip });
     expect((await post("9.9.9.9")).status).not.toBe(429);
@@ -54,7 +56,7 @@ describe("vote and over: the same per-network allowance", () => {
   });
 
   test("over: the second try from one network is refused calmly", async () => {
-    (env as any).WRITE_PER_IP_DAY = "1";
+    WRITE_PER_IP_DAY.over = 1;
     await published("WRC-3");
     const post = (ip: string) => call("POST", "/api/z/WRC-3/over", { pid: "nobody" }, { "cf-connecting-ip": ip });
     expect((await post("8.8.8.8")).status).not.toBe(429);
@@ -66,7 +68,7 @@ describe("vote and over: the same per-network allowance", () => {
 
 describe("funnel beacon: always the same empty answer, even when a network is over its allowance", () => {
   test("a flood from one network still gets 204 and nothing breaks", async () => {
-    (env as any).WRITE_PER_IP_DAY = "1";
+    WRITE_PER_IP_DAY.funnel = 1;
     for (let i = 0; i < 3; i++) {
       const r = await call("POST", "/api/f/e", { event: "x", at: T, visit: "v" }, { "cf-connecting-ip": "4.4.4.4" });
       expect(r.status).toBe(204);
