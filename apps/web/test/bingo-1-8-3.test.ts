@@ -27,14 +27,14 @@ describe("fix 1: the Bingo Terms version is shown where consent is shown", () =>
 });
 
 describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept", () => {
-  test("zsw.js is on the current cache (cb-game-v39 since 1.8.11) and autoupdate.js keeps exactly that name", () => {
-    // Expected name is v39: 1.8.11 moved zsw.js and autoupdate.js to cb-game-v39 together (the saved game files changed shape).
-    expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v39");
-    expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v39");
+  test("zsw.js is on the current cache (cb-game-v40 since 1.8.11) and autoupdate.js keeps exactly that name", () => {
+    // Expected name is v39: 1.8.11 moved zsw.js and autoupdate.js to cb-game-v40 together (the saved game files changed shape).
+    expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v40");
+    expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v40");
   });
-  test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps the current cb-game-v39 and other caches (v35 cleared since 1.8.4)", async () => {
+  test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps the current cb-game-v40 and other caches (v35 cleared since 1.8.4)", async () => {
     // Seeded with v38 (the current cache); v37 was the previous current cache, so the seed now holds the live name and the test can see it kept.
-    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v39", "ct-game-v1", "tb-app-v2", "other-cache"]);
+    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v40", "ct-game-v1", "tb-app-v2", "other-cache"]);
     let reloaded = 0, calls = 0;
     const caches = { keys: async () => [...store], delete: async (k: string) => store.delete(k) };
     const fetch = async () => ({ ok: true, json: async () => ({ commit: "c" + ++calls, builtAt: "b", rev: "r" }) });
@@ -46,8 +46,8 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
     new Function("window", "document", "location", "caches", "fetch", "sessionStorage", "setInterval", src)(win, doc, loc, caches, fetch, ss, () => 0);
     const t0 = Date.now(); while (!reloaded && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20));
     expect(reloaded).toBe(1);
-    // Expected name is v39: 1.8.11 moved zsw.js and autoupdate.js to cb-game-v39 together (the saved game files changed shape).
-    expect([...store].sort()).toEqual(["cb-game-v39", "other-cache"]);
+    // Expected name is v39: 1.8.11 moved zsw.js and autoupdate.js to cb-game-v40 together (the saved game files changed shape).
+    expect([...store].sort()).toEqual(["cb-game-v40", "other-cache"]);
   });
 });
 
