@@ -89,7 +89,8 @@ describe("claims: junk and repeats are free; a new stored claim uses the network
     expect((await j(first)).stored).toBe(1); // a new claim: charged once
     for (let i = 0; i < 5; i++) expect((await j(await post("2.2.2.2", 3))).stored).toBe(0); // the same claim again: a no-op, not charged
     expect((await post("3.3.3.3", 3)).status).toBe(200); // another network is not affected
-    const r = await post("2.2.2.2", 4); // a new claim from the first network: the allowance of 2 is used up
+    expect((await post("2.2.2.2", 4)).status).toBe(200); // a second new claim from the first network: charged, the allowance of 2 is used up
+    const r = await post("2.2.2.2", 5); // a third new claim from the first network: refused calmly
     expect(r.status).toBe(429);
     expect(await j(r)).toEqual({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" });
   });
