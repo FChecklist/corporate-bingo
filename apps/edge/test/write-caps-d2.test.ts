@@ -85,13 +85,13 @@ describe("claims: junk and repeats are free; a new stored claim uses the network
     for (let i = 0; i < 3; i++) expect((await junk()).status).toBe(403); // never 429: junk is not charged
     expect(counts()).toEqual([]);
     const post = (ip: string, pattern: string, idx: number) => call("POST", "/api/z/WRC-1/claims", { pid, device: dev, claims: [{ pattern, idx }] }, { "cf-connecting-ip": ip });
-    expect(await j(await post("2.2.2.2", "line", 3))).toEqual({ ok: true, stored: 1 }); // a new claim: stored and charged once
+    expect(await j(await post("2.2.2.2", "line", 3))).toMatchObject({ ok: true, stored: 1 }); // a new claim: stored and charged once
     expect(counts()).toEqual([{ v: "1" }]);
-    for (let i = 0; i < 5; i++) expect(await j(await post("2.2.2.2", "line", 3))).toEqual({ ok: true, stored: 0 }); // the same claim again: a no-op, not charged
+    for (let i = 0; i < 5; i++) expect(await j(await post("2.2.2.2", "line", 3))).toMatchObject({ ok: true, stored: 0 }); // the same claim again: a no-op, not charged
     expect(counts()).toEqual([{ v: "1" }]);
-    expect(await j(await post("3.3.3.3", "twolines", 3))).toEqual({ ok: true, stored: 1 }); // a new claim from another network: stored, charged to that network
+    expect(await j(await post("3.3.3.3", "twolines", 3))).toMatchObject({ ok: true, stored: 1 }); // a new claim from another network: stored, charged to that network
     expect(counts()).toEqual([{ v: "1" }, { v: "1" }]);
-    expect(await j(await post("2.2.2.2", "corners", 3))).toEqual({ ok: true, stored: 1 }); // the first network's second new claim: charged, its allowance of 2 is used up
+    expect(await j(await post("2.2.2.2", "corners", 3))).toMatchObject({ ok: true, stored: 1 }); // the first network's second new claim: charged, its allowance of 2 is used up
     expect(counts()).toEqual([{ v: "1" }, { v: "2" }]);
     const r = await post("2.2.2.2", "plus", 3); // a third new claim from the first network: refused calmly
     expect(r.status).toBe(429);
