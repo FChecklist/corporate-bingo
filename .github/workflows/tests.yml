@@ -96,3 +96,14 @@ jobs:
           PY
           rc2=$?
           if [ $rc2 -ne 0 ]; then echo "zgame.js committed file differs from its source in more than the claim device: fix the source or the served file"; exit 1; fi
+
+  pages-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: bun install --frozen-lockfile
+      - name: pages build (fails on any build error)
+        run: bun run pages:build
