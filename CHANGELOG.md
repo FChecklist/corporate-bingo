@@ -18,6 +18,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - The sizing of the claims floor (pack x 30, about 10 posts per round per phone) is not measured.
 - The wlim/ rows sit outside the usage table and are never purged (one row per network, route and day).
 - Not done and documented: the wlim rows (one per network, route and day) are not purged (a few rows a day); a per-device sub-limit; a test for the vote route (its body format is not exercised here).
+- Per-card bound (not a per-card sub-limit): the claim table's primary key is (eid, pid, pattern, round), so one card can store at most one row per pattern per round, that is at most 9 x rounds rows for the whole game (9 = the 8 claimable houses plus lucky, for Lucky Draw and Bingo). Many cards on one address each use their own rows, about 9 x rounds each; for a free game of up to 10 cards that is far below the base 2000 per network per day.
 - The service worker cache moves to cb-game-v40 (zsw.js and autoupdate.js together, and the pinning test) because offline.html, which is in the pre-save list, changed its footer.
 - New test `apps/edge/test/write-caps-d2.test.ts` (the office floor, no count on a refusal, the day rollover, fail-open, the real claims and over routes).
 - The master console bridge (/api/console/) is deliberately NOT capped: its calls come server to server and are authenticated by their own key.
