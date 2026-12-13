@@ -1,14 +1,20 @@
-// P05 Bingo 1.8.12 (change CHG-P05-20261213-D2, route review D2 of 12 Dec 2026): the open writes claims, vote and over had only the shared daily write budget.
-// Now each network has its own daily allowance per route (the join limit's network key), and a refusal is a calm 429 "busy". A request is charged only after it passed its own checks,
-// so junk posts never use an office's allowance. The master console bridge is not capped (server to server, keyed).
-import { beforeEach, describe, expect, test } from "bun:test";
+// P05 Bingo 1.8.12 (change CHG-P05-20261213-D2, route review D2 of 12 Dec 2026): the open writes claims, vote, over and the first-party funnel beacon had only the shared daily write budget.
+// Now each network has its own daily allowance per route (the join limit's network key), and a refusal is a calm 429 "busy" (the funnel beacon answers 204).
+// A request is charged only when it changed something: a claim only when it stored a new claim, an over only when counted, a funnel event only when valid while the funnel is on.
+// Junk, repeats and no-ops are free. The master console bridge is not capped (server to server, keyed). The 1.8.11 tolerance is kept in this release (removal is 1.8.13).
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { deviceOf } from "./device";
 import { type Env, WRITE_PER_IP_DAY, writeOverLimit, writeOverFull, writeCharge } from "../src/worker";
+import { setFunnelEnabled } from "../src/funnel";
 import { handle } from "./with-terms";
 import type { PayEnv } from "../src/pay";
 import { makeD1 } from "./d1-sqlite";
+import { setClaimCheckForTests } from "../src/claim-check";
+// These tests are about the allowance, not the claim check itself (its own tests cover that). Test-only seam.
+setClaimCheckForTests((x) => ({ good: x.claims, bad: [] }));
 
 const T = Date.UTC(2026, 9, 1, 10, 0, 0);
+const H = 3_600_000;
 const DAY = 86_400_000;
 const DEFAULT_CAPS = { ...WRITE_PER_IP_DAY };
 let env: PayEnv;
@@ -18,8 +24,9 @@ const call = (method: string, path: string, body?: unknown, headers: Record<stri
 const j = async (r: Response) => (await r.json()) as any;
 const roundAt = (ms: number) => Math.floor((ms / 1000 - 1692803367) / 3) + 1;
 const req = (ip: string) => new Request("http://x/", { headers: { "cf-connecting-ip": ip } });
+const BUSY = { error: "It is busy right now. Please try again in a few minutes.", code: "busy" };
 
-// A published game that is not yet locked, so the writes below reach their own checks.
+// A published game that is not yet locked (it starts an hour after T), so the joins below reach their own checks.
 async function published(id: string) {
   const x = await j(await call("POST", "/api/start", { email: "boss" + id + "@acme.com" }, { "cf-connecting-ip": "10.3.0." + id.length }));
   const h = { "x-organizer": x.token as string };
@@ -32,8 +39,9 @@ beforeEach(() => {
   Object.assign(WRITE_PER_IP_DAY, DEFAULT_CAPS); // every test starts from the real figures
   const d = makeD1();
   raw = d.raw;
-  env = { DB: d.db, ORGANIZER_SECRET: "plat", RUNNER_KEY: "test-runner-key-test-runner-key-test0000", DAILY_WRITE_BUDGET: "1000000", PUBLIC_ORIGIN: "https://bingo.test", DATA_KEY: "k", TEST_OPEN_JOIN: "1" } as PayEnv;
+  env = { DB: d.db, ORGANIZER_SECRET: "plat", RUNNER_KEY: "test-runner-key-test-runner-key-test0000", DAILY_WRITE_BUDGET: "1000000", PUBLIC_ORIGIN: "https://bingo.test", DATA_KEY: "k", TEST_OPEN_JOIN: "1", JOIN_PER_IP_DAY: "1000000", JOIN_PER_IP_MINUTE: "1000000" } as PayEnv;
 });
+afterEach(() => setFunnelEnabled(false));
 
 describe("the counter: the office floor, no count on a refusal, the day rollover, fail-open", () => {
   test("a paid office's floor raises the allowance: with a floor of 3 the fourth call in a day is refused", async () => {
@@ -65,28 +73,60 @@ describe("the counter: the office floor, no count on a refusal, the day rollover
   });
 });
 
-describe("claims: a calm refusal on the real route, charged only after the card and its device passed their checks", () => {
-  test("junk posts (unknown card) are refused as before and use none of the allowance; the real card is counted", async () => {
-    WRITE_PER_IP_DAY.claims = 1;
+describe("claims: junk and repeats are free; a new stored claim uses the network's allowance; the refusal is calm", () => {
+  test("junk posts (unknown card) use none; a repeat of a stored claim is a no-op; another network is not affected; the next new claim from the first network gets the calm 429", async () => {
+    WRITE_PER_IP_DAY.claims = 2;
     await published("WRC-1");
-    const join = await call("POST", "/api/z/WRC-1/join", { phone: "9811111111", name: "Asha", device: deviceOf("9811111111") }, { "cf-connecting-ip": "1.1.1.1" });
+    const dev = deviceOf("9811111111");
+    const join = await call("POST", "/api/z/WRC-1/join", { phone: "9811111111", name: "Asha", device: dev }, { "cf-connecting-ip": "1.1.1.1" });
     const pid = (await j(join)).pid as string;
     expect(typeof pid).toBe("string");
-    const junk = () => call("POST", "/api/z/WRC-1/claims", { pid: "nobody", device: deviceOf("9811111111"), claims: [{ pattern: "line", idx: 3 }] }, { "cf-connecting-ip": "2.2.2.2" });
+    const junk = () => call("POST", "/api/z/WRC-1/claims", { pid: "nobody", device: dev, claims: [{ pattern: "line", idx: 3 }] }, { "cf-connecting-ip": "2.2.2.2" });
     for (let i = 0; i < 3; i++) expect((await junk()).status).toBe(403); // never 429: junk is not charged
-    const real = () => call("POST", "/api/z/WRC-1/claims", { pid, device: deviceOf("9811111111"), claims: [{ pattern: "line", idx: 3 }] }, { "cf-connecting-ip": "2.2.2.2" });
-    expect((await real()).status).toBe(200); // the first real post is counted
-    const r = await real();
+    const post = (ip: string, idx: number) => call("POST", "/api/z/WRC-1/claims", { pid, device: dev, claims: [{ pattern: "line", idx }] }, { "cf-connecting-ip": ip });
+    const first = await post("2.2.2.2", 3);
+    expect(first.status).toBe(200);
+    expect((await j(first)).stored).toBe(1); // a new claim: charged once
+    for (let i = 0; i < 5; i++) expect((await j(await post("2.2.2.2", 3))).stored).toBe(0); // the same claim again: a no-op, not charged
+    expect((await post("3.3.3.3", 3)).status).toBe(200); // another network is not affected
+    const r = await post("2.2.2.2", 4); // a new claim from the first network: the allowance of 2 is used up
     expect(r.status).toBe(429);
     expect(await j(r)).toEqual({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" });
   });
 });
 
-describe("over on the real route", () => {
-  test("junk 'over' posts that the game refuses are not charged, so they never reach the allowance", async () => {
+describe("over: a no-op over is not charged; one counted over is; the next is refused calmly", () => {
+  test("over before the game ended repeated many times is not charged; one counted over is; the second from the same network gets the calm 429", async () => {
     WRITE_PER_IP_DAY.over = 1;
-    await published("WRC-3");
-    const junk = () => call("POST", "/api/z/WRC-3/over", { pid: "nobody" }, { "cf-connecting-ip": "8.8.8.8" });
-    for (let i = 0; i < 3; i++) expect((await junk()).status).not.toBe(429);
+    await published("WRC-2");
+    const dev = deviceOf("9822222222");
+    const join = await call("POST", "/api/z/WRC-2/join", { phone: "9822222222", name: "Ravi", device: dev }, { "cf-connecting-ip": "4.4.4.4" });
+    const pid = (await j(join)).pid as string;
+    expect(typeof pid).toBe("string");
+    for (let i = 0; i < 5; i++) expect(await j(await call("POST", "/api/z/WRC-2/over", { pid, device: dev }, { "cf-connecting-ip": "4.4.4.4" }, T))).toEqual({ ok: true, counted: false });
+    expect(raw.query("SELECT v FROM kv WHERE k LIKE 'wlim/over/%'").get()).toBe(null);
+    const later = T + 2 * H; // the game has started by then, so the report is counted
+    const over = () => call("POST", "/api/z/WRC-2/over", { pid, device: dev }, { "cf-connecting-ip": "4.4.4.4" }, later);
+    const first = await over();
+    expect(first.status).toBe(200);
+    expect(await j(first)).toEqual({ ok: true, counted: true });
+    const second = await over();
+    expect(second.status).toBe(429);
+    expect(await j(second)).toEqual(BUSY);
+    expect(raw.query("SELECT v FROM kv WHERE k LIKE 'wlim/over/%'").get()).toEqual({ v: "1" });
+  });
+});
+
+describe("funnel beacon: a malformed or refused event is free; a valid one is charged while the funnel is on", () => {
+  test("malformed posts and a funnel that is off are not charged; one valid event is charged", async () => {
+    WRITE_PER_IP_DAY.funnel = 1;
+    setFunnelEnabled(false);
+    for (let i = 0; i < 3; i++) await call("POST", "/api/f/e", { event: "viewed", at: T, visit: "v" }, { "cf-connecting-ip": "9.9.9.9" });
+    expect(raw.query("SELECT v FROM kv WHERE k LIKE 'wlim/funnel/%'").get()).toBe(null); // off: nothing counted
+    setFunnelEnabled(true);
+    for (let i = 0; i < 3; i++) await call("POST", "/api/f/e", { event: "not-an-event" }, { "cf-connecting-ip": "9.9.9.9" });
+    expect(raw.query("SELECT v FROM kv WHERE k LIKE 'wlim/funnel/%'").get()).toBe(null); // malformed: nothing counted
+    await call("POST", "/api/f/e", { event: "viewed", at: T, visit: "v" }, { "cf-connecting-ip": "9.9.9.9" });
+    expect(raw.query("SELECT v FROM kv WHERE k LIKE 'wlim/funnel/%'").get()).toEqual({ v: "1" });
   });
 });
