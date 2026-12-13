@@ -15,7 +15,8 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - A claim refused by the shared daily write budget (503) counts only the rows stored before the refusal: those rows are charged, and the refused rows are not.
 - The cap is soft: the read happens before the store and the charge after it, so concurrent posts from one network can each pass the read before a charge lands; the overshoot is bounded by the concurrent posts. The charge itself is atomic, so no charge is lost.
 - A fabricated claim from one joined card (a new pid, pattern, round and idx row) is counted: the server cannot know whether the card won. Accepted; documented.
-- The sizing of the claims floor (pack x 30, about 10 posts per round per phone) is not measured.
+- Sizing of the claims floor: pack x 45 (pack seats x 9 claimable patterns x 5 rounds; a card stores at most one row per pattern per round, by the primary key). Not measured against real volume.
+- Sizing of the vote floor: pack x 60 for a paid pack (flat: covers up to 30 lines over 5 rounds; the default prize set is 10 lines, about ceil(lines/3) POSTs per phone per round). Free games keep the base 300 a day. Not measured against real volume; the shared budget is the backstop.
 - Accepted, documented: bogey and wrong-code check-in are not capped and spend the shared budget as before (each is bounded per ticket by the route). The late-claim path (noteLateClaim) is not charged and was not capped before D2. A vote is charged once per POST, not per counted vote.
 - The wlim/ rows sit outside the usage table and are never purged (one row per network, route and day).
 - Not done and documented: the wlim rows (one per network, route and day) are not purged (a few rows a day); a per-device sub-limit; a test for the vote route (its body format is not exercised here).
