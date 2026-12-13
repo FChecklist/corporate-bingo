@@ -6,7 +6,7 @@
     "title": "Each network has its own daily allowance for claims, votes, game-over reports, the funnel beacon and the console bridge",
     "changes": [
       "A script can no longer use up the shared daily write budget and block joins: each network has its own daily allowance for these writes; a normal phone never reaches it",
-      "A network over its allowance gets the calm busy answer; players' screens, organizers' settings, prizes and payments do not change"
+      "A network over its allowance gets the calm busy answer; the screens, organizers' settings, prizes and payments do not change"
     ]
   },
   {
