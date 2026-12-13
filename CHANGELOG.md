@@ -2,6 +2,31 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.12 (13 Dec 2026) - Each network has its own daily allowance for claims, votes, game-over reports and the funnel beacon
+
+**What changed for you**
+- Players: no change to the screen.
+- Organizers: no change to settings, prizes or payments.
+- Security (route review D2, 12 Dec 2026): the claim, vote and game-over writes and the first-party funnel beacon had only the shared daily write budget, so one script could use it up and block joins. Each network now has its own daily allowance for each of these, counted with the same key as the join limit. A network over its allowance gets the calm busy answer (HTTP 429, code busy), or the empty 204 for the funnel beacon. Base allowances a day: claims 2000, vote 300, over 300, funnel 1000; a paid game raises the claims floor to pack x 30 and the vote floor to pack x 60 and the over floor to pack x 3.
+- Why these numbers: a phone sends claims in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; over is once per phone; funnel events are a few per visit.
+- Known gap, not changed here: the join limit keys the exact address text (no IPv6 /64 cut in this codebase yet). Flagged for the next release.
+- A request is charged only when it changed something: a claim only when it stored a new claim, a vote or an over only when counted (not a repeat, not before the game ended), a funnel event only when it is valid while the funnel is on. Junk and repeats never use an office's allowance.
+- Charge by rows: a POST is charged by the number of claims it stores (up to 7 per POST), in one atomic statement.
+- A claim refused by the shared daily write budget (503) counts only the rows stored before the refusal: those rows are charged, and the refused rows are not.
+- The cap is soft: the read happens before the store and the charge after it, so concurrent posts from one network can each pass the read before a charge lands; the overshoot is bounded by the concurrent posts. The charge itself is atomic, so no charge is lost.
+- A fabricated claim from one joined card (a new pid, pattern, round and idx row) is counted: the server cannot know whether the card won. Accepted; documented.
+- Sizing of the claims floor: pack x 45 (pack seats x 9 patterns x 5 rounds). Basis: one ticket per seat (the default tickets = 1); a multi-ticket seat would need pack x 45 x tickets (follow-up, not in this release). Not measured against real volume.
+- Follow-up (not in this release): Lucky Draw is live at a claims floor of pack x 30; not changed here.
+- Sizing of the vote floor: pack x 60 for a paid pack (flat: covers up to 30 lines over 5 rounds; the default prize set is 10 lines, about ceil(lines/3) POSTs per phone per round). Free games keep the base 300 a day. Not measured against real volume; the shared budget is the backstop.
+- Accepted, documented: bogey and wrong-code check-in are not capped and spend the shared budget as before (each is bounded per ticket by the route). The late-claim path (noteLateClaim) is not charged and was not capped before D2. A vote is charged once per POST, not per counted vote.
+- The wlim/ rows sit outside the usage table and are never purged (one row per network, route and day).
+- Not done and documented: the wlim rows (one per network, route and day) are not purged (a few rows a day); a per-device sub-limit; a test for the vote route (its body format is not exercised here).
+- The service worker cache moves to cb-game-v40 (zsw.js and autoupdate.js together, and the pinning test) because offline.html, which is in the pre-save list, changed its footer.
+- New test `apps/edge/test/write-caps-d2.test.ts` (the office floor, no count on a refusal, the day rollover, fail-open, the real claims and over routes).
+- The master console bridge (/api/console/) is deliberately NOT capped: its calls come server to server and are authenticated by their own key.
+- The 1.8.11 tolerance for old cached scripts (a claim with no device key, accepted until 13 Dec 2026 06:00 UTC) is NOT removed in this release. Its constant TOLERATE_NO_DEVICE_UNTIL_MS ends it by itself at that instant; the code removal and its test fixes come in a separate 1.8.13 release, after this one is deployed.
+- Version 1.8.12 (13 Dec 2026). Not merged and not deployed; the PR holds the status.
+
 ## 1.8.11 (13 Dec 2026) - A claim counts only from the phone that holds the card.
 
 **What changed for you**
