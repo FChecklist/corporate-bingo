@@ -11,7 +11,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - Why these numbers: a phone sends claims in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; over is once per phone; funnel events are a few per visit.
 - Known gap, not changed here: the join limit keys the exact address text (no IPv6 /64 cut in this codebase yet). Flagged for the next release.
 - New test `apps/edge/test/write-caps-d2.test.ts` (claims, vote, over, funnel beacon). The console bridge cap is tested (over the allowance refused calmly, under it not refused).
-- The 1.8.11 tolerance for old cached scripts is REMOVED here (owner decision; the cutoff passed at 13 Dec 2026 06:00 UTC, 11:30 IST): a claim with no device key is refused at any time, the same as a claim from another phone. The log line for tolerated claims is gone. Tests: claims-device-1-8-11.test.ts now checks that a claim with no device is refused at both times.
+- The 1.8.11 tolerance for old cached scripts (a claim with no device key, accepted until 13 Dec 2026 06:00 UTC) is NOT removed in this release. Its constant TOLERATE_NO_DEVICE_UNTIL_MS ends it by itself at that instant; the code removal and its test fixes come in a separate 1.8.13 release, after this one is deployed.
 - Version 1.8.12 (13 Dec 2026). Not merged, not deployed at the time of writing.
 
 ## 1.8.11 (13 Dec 2026) - A claim counts only from the phone that holds the card.
