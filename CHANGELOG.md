@@ -25,7 +25,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 - New test `apps/edge/test/write-caps-d2.test.ts` (the office floor, no count on a refusal, the day rollover, fail-open, the real claims and over routes).
 - The master console bridge (/api/console/) is deliberately NOT capped: its calls come server to server and are authenticated by their own key.
 - The 1.8.11 tolerance for old cached scripts (a claim with no device key, accepted until 13 Dec 2026 06:00 UTC) is NOT removed in this release. Its constant TOLERATE_NO_DEVICE_UNTIL_MS ends it by itself at that instant; the code removal and its test fixes come in a separate 1.8.13 release, after this one is deployed.
-- Version 1.8.12 (13 Dec 2026). Not merged and not deployed; the PR holds the status.
+- Version 1.8.12 (13 Dec 2026). Deployed to live: live version.json reads 1.8.12 at commit 2c7bb228ae140c8e0b6fd0397b33ed29e1836aa6 (read on 14 Dec 2026).
 
 ## 1.8.11 (13 Dec 2026) - A claim counts only from the phone that holds the card.
 
