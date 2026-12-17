@@ -8,6 +8,7 @@
 - Running it on this laptop: `docs/RUNNING.md`
 - The specification this was built from (history note, mentions the origin product): `docs/history/BINGO_SPEC_origin.md`
 - Cloudflare config for a NEW project `corporate-bingo` and D1 database `corporate-bingo`: `pages/wrangler.toml`, `apps/edge/wrangler.toml` (the database id is in `pages/wrangler.toml`; `apps/edge/wrangler.toml` keeps a placeholder)
+- Testing history, 18 Oct to 17 Dec 2026 (test and CI record): `docs/TESTING-HISTORY.md`
 
 Layout: `packages/shared` (card, patterns, pricing), `packages/beacon` (calls, engine, phone runtime), `packages/billing`, `apps/edge` (Worker API), `apps/web/public` (all pages), `apps/cron`, `pages/` (Pages build and functions), `tools/sim2` (simulation harness).
 
