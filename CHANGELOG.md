@@ -2,6 +2,23 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.0 (23 Dec 2026) - Quick start, prize planner, a day already filled, your e-mail already at Publish
+
+Change: owner UX decisions OD-1, OD-3, OD-4 and OD-6, option A accepted on 23 Dec 2026 (branch `feat/ux-od-2026-12-23-bingo`). Owner rules G1, G2, R1 to R6. Not deployed.
+
+**What changed for you**
+- Organizers, new screens (`/zc.html?flow=new`): a new game now opens on a **Quick start** with three questions only: cards for each participant (Bingo has one card, already chosen), your total budget for the prizes, and how many participants (a list of sizes, the smallest already chosen). Press "Fill every step for you" and the system saves every step (Team party, three days ahead at 4 pm, your people only, prizes split from your budget, no company name or message breaks) and opens **Check and publish**. Every step can still be opened and changed before you publish. "Step by step (customized)" keeps today's five steps. (OD-1)
+- Organizers, new screens, step 3: the **prize planner** from Corporate Housie. Type your budget, choose 3, 4, 6 or 8 prizes, and the system splits the budget across Bingo's own prizes (the harder the pattern, the bigger the share; Blackout gets the most). Each prize is picked from a list (Gift voucher, Gift hamper, Smartphone and more, or Other with your own words). "Manual" is today's tick list, started from the plan. The plan is saved as the same prize lines as before, for example "Gift voucher (worth up to ₹1,500)", so older games load as they are. (OD-4)
+- Organizers, new screens: a new game starts with a day three days ahead at 4 pm, in your device's time zone. Change it if you need to. A game you already saved keeps its own day. (OD-3)
+- Organizers, new and previous screens: the e-mail box at Publish now starts with the e-mail you signed in with (also after opening the game from the console). An e-mail already in the box is never replaced. The mobile number stays typed. (OD-6)
+- No price, payment, Terms, consent wording, seller name or switch is changed. The previous screens stay the default for Bingo (`DEFAULT_NEW = false` in `apps/web/public/zc-mode.js`); making the new screens the default is the owner's decision.
+
+**For the next developer**
+- Everything new for the new screens is in `apps/web/public/zc-flow-quick.js`, loaded right after `pack/zc-flow.js` on `/zc.html`. It replaces the drawing of step 1 (while no game exists), step 3 and step 5 through `window.ZFLOW.registry`; the shared pack file is not edited. Pure rules: `window.ZBQUICK` (`SPLITS`, `plan`, `usualStart`, `num`).
+- `apps/web/public/zc.js`: the whoami answer's `email` fills `S.contact.email` when it is empty.
+- Saved game files move to `cb-game-v42` (`zsw.js` and `autoupdate.js` together), because `zc.html` and `zc.js` changed.
+- Tests: `apps/web/test/ux-od-1-9-0.test.ts` (new). Changed pins: `apps/web/test/bingo-1-8-3.test.ts` and `apps/edge/test/bingo-1-8-3.test.ts` (1.9.0, v42), `apps/web/test/bingo-1-8-4.test.ts` (the version may now be 1.9.x).
+
 ## 1.8.13 (23 Dec 2026) - Audit fixes: no tick box when cancelling, Notify me switched off, 21st/22nd/23rd, the knowledge file in the root
 
 Change: audit fails of 23 Dec 2026 (branch `fix/audit-fails-2026-12-23-bingo`). Points fixed: REG-S0408, REG-S0561, REG-S0564, REG-S0509. Not deployed.

@@ -203,3 +203,10 @@ They differ, so live code is kept until the boss decides:
 
 ## Engine step 19: sales funnel (off)
 - apps/edge/src/funnel.ts, packages/beacon/src/funnel-browser.ts (-> funnel.js, `bun run build:funnel`), hooks in worker.ts, pay.ts, lifecycle.ts, v.js; owner page owner-funnel.html/js; tests apps/edge/test/funnel.test.ts and apps/web/test/funnel-dom.test.ts. Flags audit list: docs/BINGO_FLAGS_AUDIT.md.
+
+## 1.9.0: Quick start, prize planner, filled day, e-mail at Publish (owner UX decisions OD-1, OD-3, OD-4, OD-6)
+Code: apps/web/public/zc-flow-quick.js (loaded after pack/zc-flow.js on /zc.html; the pack is not edited) and one line in apps/web/public/zc.js (whoami e-mail). Tests: apps/web/test/ux-od-1-9-0.test.ts.
+Try (new screens, signed in): open /zc.html?flow=new.
+Expect: step 1 shows two cards, "Quick start: three answers" (chosen) and "Step by step (customized)". Quick start asks only: cards for each participant (1 card, chosen), the prize budget with a currency list, how many participants (a list, smallest chosen). With no budget, "Fill every step for you" saves nothing and asks for the budget. With a budget: one new game, steps 1 to 4 done (Team party, three days ahead at 4 pm in the device's zone; your people; the prizes split from the budget; no brand), Check and publish open, every step pill can be opened. Step by step shows today's step 1 with the day and 4 pm already filled.
+Expect (step 3): Auto (chosen) with budget, currency and 3 / 4 / 6 / 8 prizes; each prize picked from a list (Other asks for words); Manual is today's tick list, started from the plan. Saved lines read like "Gift voucher (worth up to ₹1,500)".
+Expect (Publish, new and previous screens): the e-mail box starts with the e-mail of the sign-in (also after a console hand-off); an e-mail already there stays; the mobile number is empty.
