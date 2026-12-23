@@ -2,6 +2,22 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.1 (23 Dec 2026) - No tick-box confirmations: the help never asks anyone to tick an agreement
+
+Change: owner decision of 23 Dec 2026 (answer A): the owner rule "No tick boxes or agree buttons anywhere; only a Terms link" covers the confirmation boxes in the console and the join flow (branch `feat/no-tickbox-confirmations-2026-12-23-bingo`). Not deployed.
+
+**What changed for you**
+- Organizers and participants: when a button is greyed out, the line under it no longer says "tick the agreement". There are no agreement boxes left (the Terms are a link, and going ahead is the agreement), and a tick box that is a choice (a prize, "Prize given") is never listed as still needed.
+- Organizers: the help for cancelling says "Press the confirm button at each step." (the tick box at the 2nd confirmation went in 1.8.13).
+- Old help entries for "Please tick the box to continue", "Please tick the box to join", "Please tap Allow to agree" and "Please agree to join Refer & earn" are gone; the server has not sent them since 1.5.2.
+- Already true, checked again: the console and join flow have no confirmation tick box; the three cancel confirmations are plain buttons; the Co-host step is one "Start as Co-host" button; the Help Desk step is one "Allow" button.
+- No price, payment, payment consent (K3), refund wording, Terms, seller name, `PAY_VIA_CONSOLE`, `TEST_MODE` or switch is changed. What the server records (consent version, points, wording hash) is unchanged.
+
+**For the next developer**
+- `apps/web/public/guide.js`: `needs()` skips tick boxes; the "tick the agreement" hint and the old message keys are removed. `apps/web/public/google.js`: a comment only.
+- New guard: `apps/web/test/no-tickbox-confirmations.test.ts` reads every product script and page under `apps/web/public` (not `vendor/`) for confirmation tick boxes and agree wording. Its allow-list: the payment consent K3 (for good) and the K1, K2 and K4 record sentences in `consent.js`, which are not shown on screen and must equal `apps/edge/src/consent-text.json` (owner decision OD-TB-1 in the pull request).
+- Version 1.9.1 in `version.json`, both `package.json` files, `apps/edge/src/releases.json`, `KNOWLEDGE.md`, `apps/edge/src/site-shell.gen.ts` and every page footer; pins in `apps/web/test/bingo-1-8-3.test.ts` and `apps/edge/test/bingo-1-8-3.test.ts` moved to 1.9.1 on purpose. The saved game files move to `cb-game-v43` (`zsw.js` and `autoupdate.js` together), because `guide.js` and the `offline.html` footer, both in the saved set, changed; the pin in `apps/web/test/bingo-1-8-3.test.ts` follows.
+
 ## 1.9.0 (23 Dec 2026) - Quick start, prize planner, a day already filled, your e-mail already at Publish
 
 Change: owner UX decisions OD-1, OD-3, OD-4 and OD-6, option A accepted on 23 Dec 2026 (branch `feat/ux-od-2026-12-23-bingo`). Owner rules G1, G2, R1 to R6. Not deployed.
