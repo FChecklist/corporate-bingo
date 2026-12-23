@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 async function organizer(email = "boss@acme.com") { const r = await j(await call("POST", "/api/start", { email, consent: ticks("K2") })); return r.token as string; }
-async function draft(key: string, id: string, cap = 100) { expect((await call("POST", "/api/z", { id, startRound: START, callSeconds: 6, cap }, key)).status).toBe(200); return id; }
+async function draft(key: string, id: string, cap = 100) { expect((await call("POST", "/api/z", { id, startRound: START, callSeconds: 6, cap, verify: "mobile" }, key)).status).toBe(200); return id; } // the joins below give a name: since 1.9.4 a game says "mobile" for that (the new default is the ID, D-25)
 const PUB = { email: "boss@acme.com", phone: "98765 43210" };
 async function published(id: string) { const key = await organizer(); await draft(key, id); expect((await call("POST", `/api/z/${id}/publish`, { ...PUB, consent: ticks("K1") }, key)).status).toBe(200); return key; }
 

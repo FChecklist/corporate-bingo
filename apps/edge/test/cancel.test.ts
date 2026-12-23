@@ -348,7 +348,7 @@ describe("'your guests' personal data has been deleted' e-mail", () => {
     for (const to of ["boss@acme.com", "priya@acme.com"]) {
       const m = mailsTo(to).filter((x) => /personal data has been deleted/i.test(x.subject));
       expect(m).toHaveLength(1);
-      expect(m[0]!.body).toMatch(/IST/); expect(m[0]!.body).toMatch(/permanently deleted on/);
+      expect(m[0]!.body).toMatch(/IST/); expect(m[0]!.body).toMatch(/auto-deleted on/); // WO-14 (D-15): a timer's deletion is "auto-deleted"
     }
     expect(outbox("%personal data has been deleted%").every((m) => ["boss@acme.com", "priya@acme.com"].includes(m.to_addr))).toBe(true);
     const n = outbox("%personal data has been deleted%").length;

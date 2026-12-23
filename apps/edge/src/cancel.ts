@@ -170,7 +170,7 @@ export async function cancelGame(env: PayEnv, e: any, now: number, by: string): 
   const test = made.some((c) => c.is_test);
   const lines = [
     `The game "${name}" (${e.id}) was cancelled by ${who} on ${istStamp(now, tzOfRow(e))}. It was due to start on ${istStamp(roundMs(e.start_round), tzOfRow(e))}.`,
-    "Guests who open the link are told: This game was cancelled by the organizer. Their names and mobile numbers are deleted within 24 hours.",
+    "Guests who open the link are told: This game was cancelled by the organizer. Their names and mobile numbers are auto-deleted within 24 hours.",
     credit && e.pack !== 0
       ? `Your game is cancelled. ${credit.expiresMs <= now ? `The credit from your payment of ${rs(credit.amountInr)} lapsed on ${creditLastDay(credit.expiresMs)}, 365 days after the payment, so there is nothing left to use.` : `Your payment of ${rs(credit.amountInr)} stays as credit until ${creditLastDay(credit.expiresMs)}. Use it for your next game.`}${test ? " (This is a TEST game: nothing was really paid.)" : ""}\n\n${NO_REFUND_LINE}${credit.expiresMs <= now ? "" : `\n\nYou can also move this game to a new date until ${creditLastDay(credit.expiresMs)}: open it in your console and choose a new date. Your payment then stays with this game. If you use the credit for another game first, this game can no longer be moved.`}`
       : e.pack !== 0 && (await hasConsolePayment(db, e.id)) ? `Your game is cancelled. ${MONEYPENNY_CREDIT_LINE}`
@@ -190,10 +190,10 @@ export async function mailDataDeleted(env: PayEnv, e: { id: string; org: string 
   try {
     let name = e.id; try { name = JSON.parse(e.config ?? "{}").name || e.id; } catch { /* the id */ }
     if (opts.didNotStart) {
-      await mailTeam(env, e.org, e.id, `Your game did not start: ${name}`, [`Your game did not start. The guest list was auto-deleted at ${istStamp(now, tzOfRow(e))}.`, `For the game "${name}" (${e.id}), every guest's name and mobile number was permanently deleted, as promised. The game is now closed: nobody can join or pay for it.`, "Your own details and your settings stay. Open the game and tap Create a new game like this one to start again with the same settings."].join("\n\n"), now);
+      await mailTeam(env, e.org, e.id, `Your game did not start: ${name}`, [`Your game did not start. The guest list was auto-deleted at ${istStamp(now, tzOfRow(e))}.`, `For the game "${name}" (${e.id}), every guest's name and mobile number was auto-deleted, as promised. The game is now closed: nobody can join or pay for it.`, "Your own details and your settings stay. Open the game and tap Create a new game like this one to start again with the same settings."].join("\n\n"), now);
       return;
     }
-    const text = [`Your guests' personal data has been deleted.`, `For the game "${name}" (${e.id}), every guest's name and mobile number was permanently deleted on ${istStamp(now, tzOfRow(e))}, as promised.`, "Nothing more is needed from you. The winners record (card number, prize, time) stays for your records, as explained in your Terms."].join("\n\n");
+    const text = [`Your guests' personal data has been deleted.`, `For the game "${name}" (${e.id}), every guest's name and mobile number was auto-deleted on ${istStamp(now, tzOfRow(e))}, as promised.`, "Nothing more is needed from you. The winners record (card number, prize, time) stays for your records, as explained in your Terms."].join("\n\n");
     await mailTeam(env, e.org, e.id, `Your guests' personal data has been deleted: ${name}`, text, now);
   } catch { /* the deletion already happened; a mail is a courtesy */ }
 }

@@ -1,4 +1,4 @@
-// ID-ONLY JOINING (owner order, 1 Nov 2026), the same design as Tambola: name, location and an Employee, Associate, Vendor or Member ID; no mobile number or e-mail address is asked for,
+// ID-ONLY JOINING (owner order, 1 Nov 2026; since Bingo 1.9.4 no name, D-25 answer A): location and an Employee, Associate, Vendor or Member ID; no mobile number or e-mail address is asked for,
 // taken or kept. An ID that is not on the list waits on "People asking to join" until the Organizer confirms it. Off unless env.ID_ONLY === "1".
 import { beforeEach, describe, expect, test } from "bun:test";
 import { type Env } from "../src/worker";
@@ -31,27 +31,26 @@ describe("ID-only joining", () => {
     const info = await j(await call("GET", "/api/z/IDO-1/info"));
     expect(info.idOnly).toBe(true); expect(info.verify).toBe("id"); expect(info.employeesOnly).toBe(true);
   });
-  test("an ID, a name and a location are all needed; each is asked for kindly", async () => {
+  test("an ID and a location are needed, never a name (D-25 answer A, Bingo 1.9.4); each is asked for kindly", async () => {
     await game("IDO-2");
     const ask = async (body: any) => { const r = await call("POST", "/api/z/IDO-2/join", { device: dev(1), ...body }); return [r.status, (await j(r)).error] as const; };
     expect(await ask({ name: "Maya Lopez", location: "Pune" })).toEqual([400, "Please type your Employee, Associate, Vendor or Member ID."]);
-    expect(await ask({ empId: "E1001", location: "Pune" })).toEqual([400, "Please type your name."]);
     expect(await ask({ empId: "E1001", name: "Maya Lopez" })).toEqual([400, "Please type your location."]);
     expect((raw.query("SELECT COUNT(*) c FROM seat").get() as any).c).toBe(0);
   });
-  test("an ID that is not on the list waits; the Organizer sees Name, Location and ID, confirms it, and the person gets a card; no mobile number is kept anywhere", async () => {
+  test("an ID that is not on the list waits; the Organizer sees Location and ID (no name: D-25), confirms it, and the person gets a card; no mobile number is kept anywhere", async () => {
     const h = await game("IDO-3");
     const r = await call("POST", "/api/z/IDO-3/join", { name: "Maya Lopez", location: "Pune", empId: "E1001", phone: "98765 43210", device: dev(1) });
     expect(r.status).toBe(403); const w = await j(r); expect(w.waiting).toBe(true); expect(typeof w.wid).toBe("string");
     const list = await j(await call("GET", "/api/z/IDO-3/waiting", undefined, h));
     expect(list.waiting.length).toBe(1);
-    expect(list.waiting[0]).toMatchObject({ name: "Maya Lopez", loc: "Pune", empId: "E1001", last4: "" });
+    expect(list.waiting[0]).toMatchObject({ loc: "Pune", empId: "E1001", last4: "" }); expect(list.waiting[0].name || "").toBe(""); // a name sent anyway is not kept
     expect((await call("POST", `/api/z/IDO-3/waiting/${list.waiting[0].id}`, { decision: "admit" }, h)).status).toBe(200);
     const me = await j(await call("GET", `/api/z/IDO-3/me?wid=${w.wid}`)); expect(me.state).toBe("admitted");
     const ok = await call("POST", "/api/z/IDO-3/join", { name: "Maya Lopez", location: "Pune", empId: "E1001", device: dev(1) }); expect(ok.status).toBe(200);
     const a = await j(ok);
     const row = raw.query("SELECT pii FROM participant WHERE pid=?").get(a.pid) as any;
-    expect(await openPii(env as any, row.pii)).toEqual({ phone: "", name: "Maya Lopez", empId: "E1001", loc: "Pune" });
+    expect(await openPii(env as any, row.pii)).toMatchObject({ phone: "", empId: "E1001", loc: "Pune" }); expect((await openPii(env as any, row.pii))?.name || "").toBe("");
     for (const t of ["person", "waiting", "participant"]) for (const x of raw.query(`SELECT pii FROM ${t}`).all() as any[]) expect((await openPii(env as any, x.pii))?.phone ?? "").toBe("");
   });
   test("Confirm all lets everyone waiting in", async () => {

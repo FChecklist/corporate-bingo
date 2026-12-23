@@ -2,6 +2,21 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.4 (24 Dec 2026) - Joining by the ID only, the owner's retention table and "auto-deleted"
+
+Change: work order WO-14 (owner answers A on D-02, D-09, D-15 and D-25 of 23 Dec 2026), branch `fix/decision-bingo-privacy-2026-12-23`. Not deployed. Nothing is switched on or off.
+Points: AUD-BNG-03 (write counters deleted), REG-S0424 (ID only), REG-S0466 (retention table), REG-S0434 and REG-S0442 ("auto-deleted", no erase word) fixed. REG-S0426 (report mail): the code already sends a link 3 minutes after the end and is not changed; the Terms promise (3.4, still "e-mailed ... within 3 hours", "Organizer and the Hosts", bounce retries) waits for the owner's words, with a draft in the pull request.
+
+**What changed for you**
+- Joining (D-25): a game made without saying how people get in now asks for the ID only (the console already did). With ID-only joining (`ID_ONLY`, off live) a person whose ID is not on the list types the ID and a location, never a name; a name sent anyway is not kept. The join screen says "No name, mobile number or e-mail address is needed."
+- Retention (D-15): Terms 4.1 follows the owner's table: participants 24 hours, the winners' record and the who-played record 365 days, payer details and invoices as the law requires ("Billing records are kept as the law requires."). Terms 3.2, the guide, the join screens, the console's ID note, the people-list message and the game mails say "auto-deleted" for the 24-hour timer. No page, script or mail says erase.
+- Clean-up (AUD-BNG-03): the per-network write counters (`kv wlim/`) are network-address hashes; the daily sweep now deletes them after 2 days like the others (before, nothing deleted them). `docs/RETENTION.md` lists them.
+- Not changed: the report PDF text (`report-layout.ts` and the built `reportgen.js`, which still say "permanently deleted"), the recorded consent texts (owner: they stay), the payment and invoice lines ("Billing data is kept for audit and tax reasons."), `PAY_VIA_CONSOLE`, `CLAIM_HOLD`, `TEST_MODE`, `DEMO_GAME`, `SEND_ENABLED`, `RAZORPAY_INTERNATIONAL`, `ID_ONLY`, prices, payment code, `TERMS_VERSION`, the legal links.
+
+**For the next developer**
+- New guard: `apps/edge/test/privacy-wo14.test.ts`. Moved on purpose: `id-only.test.ts` (no name), `cancel.test.ts` ("auto-deleted on"), `consent.test.ts` (its joins say `verify: "mobile"`), `console-voice.test.ts` and `id-invite-pages.test.ts` (the ID note), both `bingo-1-8-3.test.ts`. `with-terms.ts` says `verify: "mobile"` for older tests that create a game without it, as Housie 1.17.20 does.
+- Version 1.9.4 in `version.json`, both `package.json` files, `apps/edge/src/releases.json`, `KNOWLEDGE.md`, `site-shell.gen.ts` and the version line of every page footer. Saved game files move to `cb-game-v46` (`zsw.js` and `autoupdate.js` together), because `z.js`, `zc.js`, `guide.js` and the footers changed.
+
 ## 1.9.3 (23 Dec 2026) - The owner's one refund sentence and only "Free up to 10 people"
 
 Change: work order WO-12 (owner answers A on D-05, D-06, D-07, D-12 and D-16 of 23 Dec 2026; D-16 items are left as owner questions), branch `fix/decision-bingo-copy-legal-2026-12-23`. Not deployed. Nothing is switched on or off.

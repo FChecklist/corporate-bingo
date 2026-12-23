@@ -67,7 +67,7 @@ import { countFromOf } from "../../../packages/beacon/src/prize-engine";
 import { judgeClaims } from "./claim-check";
 import { claimSchedule, drandRandomnessMany } from "./lifecycle";
 import { claimHolds, startClaimHold } from "./claimhold";
-import { cleanPlace, idOnlyNow, setIdOnly } from "./idonly";
+import { cleanPlace, idOnlyNow, NEW_GAME_VERIFY, setIdOnly } from "./idonly";
 
 export interface D1Result<T = any> { results?: T[]; meta?: { changes?: number } }
 export interface D1Stmt { bind(...v: unknown[]): D1Stmt; run(): Promise<D1Result>; all<T = any>(): Promise<D1Result<T>>; first<T = any>(): Promise<T | null> }
@@ -1557,7 +1557,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     let createCap = now + MAX_AHEAD_MS; // with a pack already bought (an entitlement) the engagement is paid for by the organizer: up to 365 days from that payment
     if (!a.plat && a.org && !wantDemo) { const en = await env.DB.prepare("SELECT id FROM entitlement WHERE org=? AND eid IS NULL AND pack>=? ORDER BY pack, created_ms LIMIT 1").bind(a.org, b.cap).first<{ id: string }>(); const end = en ? await entitlementWindowEndMs(env.DB, en.id) : null; if (end) createCap = end - 1; }
     if (roundMs(b.startRound) > createCap) return json({ error: createCap > now + MAX_AHEAD_MS ? AFTER_PAID_WINDOW(createCap + 1) : TOO_FAR, code: createCap > now + MAX_AHEAD_MS ? "after-paid-window" : "too-far" }, 400);
-    const vc = validateCfg({ tickets: b.tickets, rewards: b.rewards, breaks: b.breaks, rounds: b.rounds, opening: b.opening, closing: b.closing, name: b.name, brand: b.brand, mark: b.mark, join: b.join, tz: b.tz, verify: b.verify, employeesOnly: b.employeesOnly, idKind: b.idKind, roomMode: b.roomMode, winnerCap: b.winnerCap });
+    const vc = validateCfg({ tickets: b.tickets, rewards: b.rewards, breaks: b.breaks, rounds: b.rounds, opening: b.opening, closing: b.closing, name: b.name, brand: b.brand, mark: b.mark, join: b.join, tz: b.tz, verify: b.verify === undefined ? NEW_GAME_VERIFY : b.verify, employeesOnly: b.employeesOnly, idKind: b.idKind, roomMode: b.roomMode, winnerCap: b.winnerCap }); // REG-S0424 / D-25 (WO-14, 1.9.4): a new game that does not say how people get in is an ID game (no mobile number, no name); the console already sends "id"
     if (!vc.ok) return json({ error: vc.error }, 400);
     const have = await env.DB.prepare("SELECT org FROM engagement WHERE id=?").bind(b.id).first<{ org: string | null }>();
     if (have) return json({ ok: true, existed: true }); // creating twice never overwrites (and never reveals whose it is)
@@ -1771,8 +1771,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     // What the organizer asked people to give: a mobile number (default), an employee ID, or both. An outsider (a vendor, a customer, a family member) has no ID and gives what a guest gives.
     const idOnly1 = idOnlyNow(), vf = idOnly1 ? { mode: "id" as const, employeesOnly: true, idKind: "emp" as const } : verifyOf(e), empNorm = normId(b?.empId, vf.idKind, (e as any)?.created_ms);
     if (idOnly1 && !tok && !empNorm) return json({ error: "Please type your Employee, Associate, Vendor or Member ID.", code: "need-id" }, 400);
-    const place = idOnly1 ? cleanPlace(b?.location) : null, typedNm = idOnly1 ? cleanName(b?.name) : null;
-    if (idOnly1 && !tok && (typedNm ?? "").length < 2) return json({ error: "Please type your name.", code: "need-name" }, 400);
+    const place = idOnly1 ? cleanPlace(b?.location) : null; // REG-S0424 / D-25 (WO-14, 1.9.4): no name is asked for with ID-only joining (it was "Please type your name." before)
     if (idOnly1 && !tok && !place) return json({ error: "Please type your location.", code: "need-location" }, 400);
     if (empNorm === null) return json({ error: badIdMessage(b?.empId, vf.idKind, (e as any)?.created_ms), code: "bad-id" }, 400);
     const dev = typeof b?.device === "string" && /^[0-9a-f]{16,64}$/.test(b.device) ? (await sha(`dev|${eid}|${b.device}`)).slice(0, 32) : null; // one card, one device: the phone's own random id, only its hash is kept
@@ -1857,7 +1856,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     }
     const via = otherNumber ? "personal-link" : fo ? "common-link" : "direct";
     const target = owner ?? "o";
-    const lateName = cleanName(b?.name);
+    const lateName = idOnly1 ? "" : cleanName(b?.name); // ID-only joining (D-25): a name sent anyway is not kept
     const wait = async (overlimit: boolean, limit: number | null) => { // the waiting room: no place is used while someone waits
       if (await joinOverLimit(env, req, now, 0, runnerTestGame(env, req, e))) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
       if (!(await spend(env, now, 2))) return json({ error: "It is very busy right now. Please try again in a few minutes.", code: "busy" }, 503);
@@ -2202,7 +2201,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!src || !can(a, src)) return json({ error: "Pick an earlier game." }, 400); // someone else's roster is never reachable
     const old = await env.DB.prepare("SELECT phone_hash, pii FROM participant WHERE eid=? ORDER BY joined_ms, pid").bind(b.from).all<any>();
     const rows = old.results ?? [];
-    if (!rows.length) return json({ error: "That game's people list has already been deleted (personal data is deleted within 24 hours of a game ending). Upload your list again.", code: "gone" }, 410);
+    if (!rows.length) return json({ error: "That game's people list has already been deleted (personal data is auto-deleted within 24 hours of a game ending). Upload your list again.", code: "gone" }, 410);
     if (rows.length > e.cap) return json({ error: "This game is smaller than the earlier roster." }, 409);
     if (!(await spend(env, now, rows.length * 2))) return BUSY();
     let copied = 0; const jr = lateNow();
@@ -2284,7 +2283,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
 /** Deletes engagements (and their people, claims and results) older than the 365-day retention period. */
 /**
  * Housekeeping for everything that is not an engagement (see docs/RETENTION.md for the schedule). Runs with the daily purge. Never throws.
- * network-address hashes (start/, linkfail/, plim/): 2 days; sign-in codes: 1 day after they expire; partner sign-up codes (penr/): 1 day;
+ * network-address hashes (start/, linkfail/, plim/, dlim/, jlim/, jbm/, wlim/): 2 days; sign-in codes: 1 day after they expire; partner sign-up codes (penr/): 1 day;
  * "new place" records (seen/, alert/): when their key is no longer live; e-mailed 24-hour keys: 7 days after they expire; retired keys: 90 days; daily counters: 90 days.
  */
 export async function retentionSweep(env: Env, now: number): Promise<void> {
@@ -2295,6 +2294,9 @@ export async function retentionSweep(env: Env, now: number): Promise<void> {
     const r = await db.prepare("SELECT k FROM kv WHERE k LIKE 'start/%' OR k LIKE 'linkfail/%' OR k LIKE 'plim/%' OR k LIKE 'dlim/%' OR k LIKE 'jlim/%' OR k LIKE 'jbm/%' LIMIT 2000").all<{ k: string }>();
     for (const x of r.results ?? []) { const d = x.k.match(/\d{4}-\d{2}-\d{2}/)?.[0]; if (d && d < cutoff) await db.prepare("DELETE FROM kv WHERE k=?").bind(x.k).run(); }
   });
+  // AUD-BNG-03 (WO-14, 1.9.4): the per-network write allowances (wlim/<route>/<YYYY-MM-DD>/<network hash>, writeKey above) are network-address hashes like the ones above, so they go after 2 days too.
+  // Before 1.9.4 nothing deleted them. One statement, by the date inside the key (a route name holds no "/"), so a busy day's many keys never hide an old one behind a LIMIT.
+  await safe(() => db.prepare("DELETE FROM kv WHERE k LIKE 'wlim/%' AND substr(k, instr(substr(k, 6), '/') + 6, 10) < ?").bind(cutoff).run());
   await safe(() => db.prepare("DELETE FROM login_code WHERE expires_ms < ?").bind(now - DAY).run());
   await safe(async () => {
     const r = await db.prepare("SELECT k, v FROM kv WHERE k LIKE 'penr/%' OR k LIKE 'delreq/%' LIMIT 2000").all<{ k: string; v: string }>();
