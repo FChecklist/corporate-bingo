@@ -13,7 +13,7 @@ import { payRoute } from "../src/pay";
 setDefaultTimeout(60_000); // the first test of a cold run builds the schema and the console bridge
 const ROOT = join(import.meta.dir, "../../..");
 const CONSOLE_CREDIT_REOPEN = "This game's payment came back as Moneypenny Credits. Please create a new game and use the credits.";
-const OWNER = "A paid game can be cancelled until its start time. It then stays with the Organizer as Moneypenny Credits for a new game of the same kind, in the same currency, within the same 365 days from the date of payment. Unused Moneypenny Credits lapse at the end of day 365, and an e-mail is sent before it lapses.";
+const OWNER = "A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.";
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 let kp: Awaited<ReturnType<typeof makeKeyPair>>, n = 0;
 beforeEach(async () => {
