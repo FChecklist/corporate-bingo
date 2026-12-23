@@ -2,6 +2,21 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.2 (23 Dec 2026) - A claim being checked is never shown as won
+
+Change: owner decision D-13 of 23 Dec 2026 (answer A), prepare only: points P1-BINGO-CLAIM and REG-S1697 (branch `fix/decision-claimhold-readers-2026-12-23-bingo`). Not deployed. Nothing is switched on or off.
+
+**What changed for you**
+- Organizers: while a claim is being checked (the game waits for everyone), a win the phones have not confirmed yet says "Being confirmed by the phones" in the console, the same words a lucky draw already uses. It is not in "Ranking: top winners", not counted in "prizes won so far" and not in the report download until the phones confirm it or the check is over. After that, the console shows it exactly as before.
+- The big screen already showed only wins the phones have confirmed; checked again, not changed.
+- Already true, checked again: the big screen (`big.js`, line 24) and the console (`zc.js`, line 1297) pass the stored claim holds to the call times since 1.8.6; not changed.
+- No price, payment, refund wording, Terms, seller name, `CLAIM_HOLD`, `PAY_VIA_CONSOLE`, `TEST_MODE` or other switch is changed. What the server records is unchanged.
+
+**For the next developer**
+- `apps/web/public/zc.js`: after the console works out the wins from the public numbers, a win gets `checking: true` while `ZG.claimHoldNow(cf, now)` is true and the published results do not have it yet. The ranking, the "prizes won so far" count, the rewards rows and the report download read that mark.
+- New guard: `apps/web/test/claim-hold-not-won-1-9-2.test.ts` (console during and after a hold; big screen during a hold).
+- Version 1.9.2 in `version.json`, both `package.json` files, `apps/edge/src/releases.json`, `KNOWLEDGE.md`, `apps/edge/src/site-shell.gen.ts` and the version line of every page footer (only the version line). The saved game files move to `cb-game-v44` (`zsw.js` and `autoupdate.js` together), because `zc.js` and the footers changed. Pins in `apps/web/test/bingo-1-8-3.test.ts` and `apps/edge/test/bingo-1-8-3.test.ts` moved to 1.9.2 on purpose.
+
 ## 1.9.1 (23 Dec 2026) - No tick-box confirmations: the help never asks anyone to tick an agreement
 
 Change: owner decision of 23 Dec 2026 (answer A): the owner rule "No tick boxes or agree buttons anywhere; only a Terms link" covers the confirmation boxes in the console and the join flow (branch `feat/no-tickbox-confirmations-2026-12-23-bingo`). Not deployed.

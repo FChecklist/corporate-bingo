@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.9.2",
+    "date": "2026-12-23",
+    "commit": "unverified",
+    "title": "A claim being checked is never shown as won (owner decision D-13, answer A; prepare only, the claim pause switch is not changed)",
+    "changes": [
+      "Organizer console: while a claim is being checked, a win the phones have not confirmed yet says 'Being confirmed by the phones' (as a lucky draw does), and is not in the ranking, the prizes-won count or the report download until then",
+      "The big screen and the console already read the stored claim holds for the call times since 1.8.6; checked again, not changed",
+      "A new guard test fails if a claim being checked is shown as won; no switch, payment, price, Terms, refund wording or server record is changed"
+    ]
+  },
+  {
     "version": "1.9.1",
     "date": "2026-12-23",
     "commit": "unverified",
