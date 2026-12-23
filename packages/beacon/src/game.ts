@@ -283,4 +283,4 @@ export function rankWinners(engagementId: string, cfg: EngagementCfg, settled: r
   const rows = [...settled].filter((s) => s.pids.length > 0).sort((a, b) => valueOf(a) - valueOf(b) || a.idx - b.idx || (fateOf(engagementId, a.pids[0]!, a.pattern, a.ordinal) < fateOf(engagementId, b.pids[0]!, b.pattern, b.ordinal) ? -1 : 1));
   return rows.slice(0, Math.max(0, n)).map((s, i) => ({ rank: i + 1, pid: s.pids[0]!, pattern: s.pattern, ordinal: s.ordinal, idx: s.idx, text: cfg.rewards.find((l) => l.pattern === s.pattern && l.ordinal === s.ordinal)?.text ?? "", note: s.tied && s.tied > 1 ? `${s.tied} cards completed it on the same number; a fixed public rule put them in order` : "" }));
 }
-export const rankName = (r: number): string => ["", "1st", "2nd", "3rd"][r] ?? `${r}th`;
+export const rankName = (r: number): string => ["", "1st", "2nd", "3rd"][r] ?? `${r}${r % 100 >= 11 && r % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][r % 10] ?? "th"}`; // E3 (audit 23 Dec 2026): 11th, 12th, 13th, but 21st, 22nd, 23rd, 101st

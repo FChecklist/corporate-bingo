@@ -119,7 +119,7 @@ export function patternSets(t: Card, p: PatternId): number[][] {
 }
 
 export const ordinalName = (k: number): string =>
-  ["", "1st", "2nd", "3rd"][k] ?? `${k}th`;
+  ["", "1st", "2nd", "3rd"][k] ?? `${k}${k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] ?? "th"}`; // E3 (audit 23 Dec 2026): 11th, 12th, 13th, but 21st, 22nd, 23rd, 101st
 
 /** Human name of a reward line, e.g. "2nd Line", "Blackout". */
 export function rewardName(pattern: PatternId, _scope: Scope, ordinal: number, ofTotal: number): string {

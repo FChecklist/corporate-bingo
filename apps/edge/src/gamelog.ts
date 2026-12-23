@@ -23,7 +23,7 @@ export async function ensureGameLog(db: D1): Promise<void> {
 const GENESIS = 1692803367;
 const roundMs = (r: number) => (GENESIS + (r - 1) * 3) * 1000;
 const NAMES: Record<string, string> = Object.fromEntries(PRIZE_HOUSES.map((h) => [h.id, h.label]));
-const ord = (n: number) => ["", "1st", "2nd", "3rd"][n] ?? `${n}th`;
+const ord = (n: number) => ["", "1st", "2nd", "3rd"][n] ?? `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`; // E3 (audit 23 Dec 2026): 11th, 12th, 13th, but 21st, 22nd, 23rd, 101st
 const sha12 = async (s: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 12);
 
 export interface LogEvent { at: number; kind: string; text: string }

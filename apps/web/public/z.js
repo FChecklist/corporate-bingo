@@ -239,7 +239,7 @@
     }).join("");
     return `<div class="zticket" role="group" aria-label="${label}">${heads}${cells}</div>`;
   };
-  const ordinalName = (k) => ["", "1st", "2nd", "3rd"][k] || k + "th";
+  const ordinalName = (k) => ["", "1st", "2nd", "3rd"][k] || k + (k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] || "th"); // E3 (audit 23 Dec 2026): 11th, 12th, 13th, but 21st, 22nd, 23rd, 101st
   const KEYNAME = (key) => NAMES[key] || key;
 
   function roundCards(v) {
