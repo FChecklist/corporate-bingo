@@ -1859,7 +1859,7 @@
   let inited = false;
   async function bootstrap() {
     inited = true;
-    if (secret) { try { S.kind = (await call("GET", "/api/whoami")).kind || ""; } catch { /* an old or wrong key is handled by the screens below */ } if (!isOrg()) S.shield = false; } // only the Organizer has the AI helper switch
+    if (secret) { try { const w = await call("GET", "/api/whoami"); S.kind = w.kind || ""; if (typeof w.email === "string" && w.email.includes("@") && !S.contact.email) S.contact.email = w.email; } catch { /* an old or wrong key is handled by the screens below */ } if (!isOrg()) S.shield = false; } // only the Organizer has the AI helper switch. 1.9.0 (OD-6, owner option A, 23 Dec 2026): the e-mail at Publish starts with the sign-in's own e-mail (a console sign-in brings no e-mail of its own here); the mobile number stays typed
     loadPacks(); loadAuthConfig(); loadPayMode();
     if (!secret) return redraw();
     const r = role();
