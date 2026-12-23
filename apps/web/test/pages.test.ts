@@ -1076,10 +1076,10 @@ describe("console round 2 (cancel, confirming, team, e-mail rule, AI switch)", (
     expect(p.$("#cancelback")!.textContent).toBe("No, keep your game"); expect(p.$("#cancel1")!.textContent).toBe("Yes, go to the 2nd confirmation"); expect(p.$("#cancel2")).toBeNull(); expect(p.$("#cancel3")).toBeNull();
     p.click("#cancel1"); await p.waitFor((x) => /2nd confirmation/.test(x) && /You cannot undo this/.test(x));
     expect(p.$("#cancelprog")!.textContent).toBe("Step 2 of 3"); expect(p.text()).toMatch(/You are cancelling the game/); expect(p.$("#cancelwhat")!.textContent).toBe("Guests will be told. Their names and numbers will be deleted. You cannot undo this."); expect(p.$("#cancel3")).toBeNull();
-    expect((p.$("#cancel2") as any).disabled).toBe(true); expect((p.$("#cancelagree") as any).checked).toBe(false); expect(p.$("#cancel2")!.textContent).toBe("Submit"); // the box gates the button
+    expect((p.$("#cancel2") as any).disabled).toBe(false); expect(p.$("#cancelagree")).toBeNull(); expect(p.$("#cancelpanel")!.querySelector('input[type="checkbox"]')).toBeNull(); expect(p.text()).not.toMatch(/Tick to/i); expect(p.$("#cancel2")!.textContent).toBe("Submit"); // B83: no tick box; the 2nd confirmation is a plain button
     p.click("#cancelprev"); await p.waitFor((x) => /1st confirmation/.test(x)); p.click("#cancel1"); await p.waitFor((x) => /2nd confirmation/.test(x)); // Go back works
     expect((await o.json(await o.api("GET", "/api/z/UI-CAN/summary", undefined, o.token))).cancelled).toBeFalsy(); // two screens in, still nothing sent
-    tickAgree(p); expect((p.$("#cancel2") as any).disabled).toBe(false); p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x));
+    p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x));
     expect(p.$("#cancelprog")!.textContent).toBe("Step 3 of 3"); expect(p.text()).toMatch(/You are cancelling the game/); expect(p.$("#cancelback")!.textContent).toBe("No, keep your game");
     expect(p.$("#cancel3")!.textContent).toBe("Yes, Diwali Night is cancelled");
     p.click("#cancel3"); await p.waitFor((x) => /This game was cancelled/.test(x));
@@ -1117,7 +1117,7 @@ describe("console round 2 (cancel, confirming, team, e-mail rule, AI switch)", (
       "/api/z/UI-CANNO/cancel-preview": () => ({ canCancel: true, paid: false, credit: null }), "/api/z/UI-CANNO/cancel": (_m, b) => { posts.push(b); return { ok: true }; } }) });
     await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 7);
     p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x)); p.click("#cancelback"); await p.waitFor(() => !!p.$("#cancelopen")); expect(posts.length).toBe(0); // No at the first screen
-    p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x)); p.click("#cancel1"); await p.waitFor((x) => /2nd confirmation/.test(x)); tickAgree(p); p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x)); p.click("#cancelback"); // No at the last screen
+    p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x)); p.click("#cancel1"); await p.waitFor((x) => /2nd confirmation/.test(x)); p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x)); p.click("#cancelback"); // No at the last screen
     await p.waitFor(() => !!p.$("#cancelopen")); expect(posts.length).toBe(0);
     const q = await page(o, "/zc?e=UI-CANNO", "zc.html", ZC_SCRIPTS, { "cbz-org": o.token }, { afterLoad: patch({
       "/api/z/UI-CANNO/cancel-preview": () => ({ canCancel: false, reason: "The start time has passed. Use End the game.", paid: true, credit: null }), "/api/z/UI-CANNO/cancel": (_m, b) => { posts.push(b); return { ok: true }; } }) });
@@ -1179,7 +1179,6 @@ describe("console round 2 (cancel, confirming, team, e-mail rule, AI switch)", (
 
 });
 
-const tickAgree = (p: Page) => { const c = p.$("#cancelagree") as any; c.checked = true; c.dispatchEvent(new p.win.Event("change", { bubbles: true })); };
 const jn = (o: O, id: string, i: number, extra: Record<string, unknown> = {}) => o.api("POST", `/api/z/${id}/join`, { phone: "98765" + String(10000 + i), name: "Guest" + i + " Kumar", device: String(i).padStart(2, "0") + "d".repeat(30), ...extra });
 const listOf = async (o: O, id: string, key = o.token) => o.json(await o.api("GET", `/api/z/${id}/people`, undefined, key));
 const waitOf = async (o: O, id: string, key = o.token) => (await o.json(await o.api("GET", `/api/z/${id}/waiting`, undefined, key))).waiting as any[];
@@ -1615,7 +1614,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
   const CREDIT = { amountInr: 2399, expiresMs: Date.parse("2027-06-14T12:00:00+05:30") };
   const openPay = async (o: O, id: string, w: ReturnType<typeof spy>) => { const p = await consolePage(o, id, o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello|Price for your game/i.test(x)); openStep(p, 8); return p; };
 
-  test("Cancel a PAID game: 1st confirmation says there is no refund and offers 'Change the date instead'; 2nd shows the credit and its date with the checkbox gate; nothing is sent until the end; after cancelling the credit and its expiry are shown", async () => {
+  test("Cancel a PAID game: 1st confirmation says there is no refund and offers 'Change the date instead'; 2nd shows the credit and its date with no tick box (B83); nothing is sent until the end; after cancelling the credit and its expiry are shown", async () => {
     const o = await organizer(); await make(o, "UI-CRD", { name: "Diwali Night" }); await publish(o, "UI-CRD");
     const posts: any[] = []; let cancelled = false;
     const w = spy({
@@ -1629,7 +1628,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
     p.click("#cancelresched"); await p.waitFor(() => /open/.test(p.$("#sec1")!.className)); expect(p.$("#cancelpanel")).toBeNull(); expect(posts.length).toBe(0); // it goes to step 1 and sends nothing
     openStep(p, 7); p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x)); p.click("#cancel1"); await p.waitFor((x) => /2nd confirmation/.test(x));
     expect(p.$("#cancelwhat")!.textContent).toBe("Your credit: ₹ 2,399.00, valid until 14 Jun 2027. Guests will be told. Their names and numbers will be deleted. You cannot undo this.");
-    expect(p.$("#cancelpanel")!.textContent).not.toMatch(/You paid|Payment charge|You get back|refund/i); expect((p.$("#cancel2") as any).disabled).toBe(true); tickAgree(p); p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x)); expect(posts.length).toBe(0);
+    expect(p.$("#cancelpanel")!.textContent).not.toMatch(/You paid|Payment charge|You get back|refund/i); expect((p.$("#cancel2") as any).disabled).toBe(false); expect(p.$("#cancelagree")).toBeNull(); p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x)); expect(posts.length).toBe(0); // B83: no tick box, the button is never held back
     p.click("#cancel3"); await p.waitFor((x) => /This game was cancelled/.test(x)); expect(posts).toEqual([{ confirmations: 3 }]);
     expect(p.$("#creditnote")!.textContent).toBe("Your payment of ₹ 2,399.00 stays as credit until 14 Jun 2027. Use it for your next game.");
   });
@@ -1639,7 +1638,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
     const p = await consolePage(o, "UI-CRU"); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 7);
     p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x)); expect(p.$("#norefund")).toBeNull(); expect(p.$("#cancelresched")).toBeTruthy(); p.click("#cancel1"); await p.waitFor((x) => /2nd confirmation/.test(x));
     expect(p.$("#cancelwhat")!.textContent).toBe("Guests will be told. Their names and numbers will be deleted. You cannot undo this."); expect(p.$("#cancelpanel")!.textContent).not.toMatch(/credit|refund/i);
-    tickAgree(p); p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x)); p.click("#cancel3"); await p.waitFor((x) => /This game was cancelled/.test(x)); expect(p.$("#creditnote")).toBeNull();
+    p.click("#cancel2"); await p.waitFor((x) => /Final confirmation/.test(x)); p.click("#cancel3"); await p.waitFor((x) => /This game was cancelled/.test(x)); expect(p.$("#creditnote")).toBeNull();
   });
 
   test("Pay step: with credit it says so and offers 'Use your credit'; a part payment shows 'Pay the rest' and the normal Pay button stays; a full one says paid; the credit is shown only in the Pay step", async () => {

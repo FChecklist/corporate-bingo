@@ -39,7 +39,7 @@ const IST = 5.5 * 3_600_000, DAY = 86_400_000;
 const CHUNK = 250;                                  // people opened per call while preparing a report (keeps a call within a free Worker's CPU)
 const PART = 1500;                                  // people per PDF; a bigger game is e-mailed as several parts
 const NAMES: Record<string, string> = Object.fromEntries(PRIZE_HOUSES.map((h) => [h.id, h.label]));
-const ord = (n: number) => ["", "1st", "2nd", "3rd"][n] ?? `${n}th`;
+const ord = (n: number) => ["", "1st", "2nd", "3rd"][n] ?? `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`; // E3 (audit 23 Dec 2026): 11th, 12th, 13th, but 21st, 22nd, 23rd, 101st
 
 type LifeEnv = Env & PiiEnv & PayEnv;
 const d1kv = (env: Env): KV => ({

@@ -6,7 +6,7 @@ const cancelViaUi = async (page, { stopAt = 4 } = {}) => {
   if (stopAt === 1) return;
   await page.click("#cancel1"); await page.waitForSelector("#cancel2");
   if (stopAt === 2) return;
-  await page.check("#cancelagree"); await page.click("#cancel2"); await page.waitForSelector("#cancel3", { timeout: 6000 });
+  await page.click("#cancel2"); await page.waitForSelector("#cancel3", { timeout: 6000 });
   if (stopAt === 3) return;
   await page.click("#cancel3"); await page.waitForTimeout(1500);
 };
@@ -26,7 +26,7 @@ export default [
       await c.page.click("#cancel1"); await c.page.waitForSelector("#cancel2");
       t.check("Submit is disabled until the box is ticked", await c.page.isDisabled("#cancel2"));
       await t.shot(c.page, "cancel-2");
-      await c.page.check("#cancelagree"); await c.page.click("#cancel2"); await c.page.waitForSelector("#cancel3");
+      await c.page.click("#cancel2"); await c.page.waitForSelector("#cancel3");
       t.check("the final panel names the game", /Yes, .* is cancelled/.test(await t.text(c.page, "#cancel3")), await t.text(c.page, "#cancel3"));
       await t.shot(c.page, "cancel-3");
       await c.page.click("#cancel3"); await c.page.waitForTimeout(1500);
@@ -49,10 +49,8 @@ export default [
       await cancelViaUi(c.page, { stopAt: 2 }); await c.page.click("#cancelprev"); await c.page.waitForSelector("#cancel1");
       t.check("Go back at step 2 returns to step 1", true);
       await c.page.click("#cancel1"); await c.page.waitForSelector("#cancel2");
-      t.check("unticked: Submit is disabled and clicking it does nothing", await c.page.isDisabled("#cancel2") && !/cancel/i.test(await statusOf(org, g.id)));
-      await c.page.check("#cancelagree"); await c.page.uncheck("#cancelagree");
-      t.check("ticking and unticking disables Submit again", await c.page.isDisabled("#cancel2"));
-      await c.page.check("#cancelagree"); await c.page.click("#cancel2"); await c.page.waitForSelector("#cancel3");
+      t.check("no tick box at step 2 (B83): Submit is a plain button and nothing is sent yet", !(await c.page.$("#cancelagree")) && !(await c.page.isDisabled("#cancel2")) && !/cancel/i.test(await statusOf(org, g.id)));
+      await c.page.click("#cancel2"); await c.page.waitForSelector("#cancel3");
       await c.page.click("#cancelback"); await c.page.waitForTimeout(600);
       t.check("No at the final panel: game still live, nothing cancelled", !/cancel/i.test(await statusOf(org, g.id)) && ((await org.api("GET", "/api/org/credit")).body.credits ?? []).length === 0);
       const bad = await org.cancel(g.id, 2), bad1 = await org.api("POST", `/api/z/${g.id}/cancel`, {});
