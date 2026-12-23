@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-23",
+    "commit": "unverified",
+    "title": "Quick start, prize planner, a day already filled, your e-mail already at Publish (owner UX decisions OD-1, OD-3, OD-4, OD-6)",
+    "changes": [
+      "New organizer screens (?flow=new): a Quick start asks three things only (cards, prize budget, participants), fills every step and opens Check and publish; Step by step stays",
+      "Step 3 of the new screens: type a budget and the system splits it across Bingo's prizes (Auto); Manual keeps the tick list; the same reward lines are saved",
+      "A new game starts three days ahead at 4 pm, in the device's time zone",
+      "The e-mail at Publish starts with the sign-in's own e-mail (both the new and the previous screens); the mobile number stays typed; no price, payment, Terms or switch change"
+    ]
+  },
+  {
     "version": "1.8.13",
     "date": "2026-12-23",
     "commit": "unverified",
