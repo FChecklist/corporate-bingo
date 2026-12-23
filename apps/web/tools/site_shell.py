@@ -125,7 +125,7 @@ def version_line():
 def footer():
     return ('<footer class="ck-foot"><div class="ck-wrap"><div class="ck-foot-grid">\n'
             '<div><p class="ck-brandline">Corporate Bingo</p><p>Online games for company events, for the people you invite.</p><p>A product of IT Services by Rajat Agarwal.</p>'
-            '<p><a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a></p>'  # 1.9.3 (WO-12, D-16 A): no mobile in the footer; it stays on the contact page and in Terms 7.1
+            '<p><a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a><br><a href="https://wa.me/919650397480?text=Hi%2C%20I%20am%20interested%20in%20corporate%20games" target="_blank" rel="noopener" aria-label="WhatsApp (+91) 96503 97480 (opens WhatsApp)">(+91) 96503 97480</a></p>'
             '<p><button class="ck-mode" type="button" data-ck-mode>Dark</button></p></div>\n'
             '<div><h2>The games</h2><ul><li><a href="https://console.corporatetambola.com/?from=bingo&amp;visit=first&amp;demo=tambola">Corporate Housie (Tambola)</a></li>'
             '<li><a href="https://console.corporatetambola.com/?from=bingo&amp;visit=first&amp;demo=bingo">Corporate Bingo</a></li>'

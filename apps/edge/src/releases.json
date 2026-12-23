@@ -3,11 +3,10 @@
     "version": "1.9.3",
     "date": "2026-12-23",
     "commit": "unverified",
-    "title": "The owner's one refund sentence, only 'Free up to 10 people', no mobile number in the footer (work order WO-12; owner answers A on D-05, D-06, D-16)",
+    "title": "The owner's one refund sentence and only 'Free up to 10 people' (work order WO-12; owner answers A on D-05 and D-06)",
     "changes": [
       "Every page, the console, the e-mails, the AI texts and the invoice say: A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full. The blunt 'no refund' lines are gone; the recorded consent sentence K3 is not changed",
-      "Terms 2.1 says only 'Free up to 10 people.' and the console no longer calls the free game a demo game; rehearsals stay three, after payment",
-      "The footer of every page no longer shows the mobile number; the contact page and Terms 7.1 keep it as a WhatsApp link",
+      "Terms 2.1 says only 'Free up to 10 people.' and the console button and help say 'Free up to 10 people' instead of 'demo game'; rehearsals stay three, after payment",
       "Audit of PR 41: the 1.9.2 title now says 'during the claim pause', and the report download during a claim pause is tested; no switch, price, payment code, Terms version or legal link is changed"
     ]
   },

@@ -1,20 +1,19 @@
-// Project: corporate-bingo (Corporate Bingo, group CORP_TAMBOLA). Version 1.9.3. Change: work order WO-12 (owner answers A on D-05, D-06, D-07, D-12, D-16 of 23 Dec 2026),
+// Project: corporate-bingo (Corporate Bingo, group CORP_TAMBOLA). Version 1.9.3. Change: work order WO-12 (owner answers A on D-05, D-06, D-07, D-12 of 23 Dec 2026),
 // branch fix/decision-bingo-copy-legal-2026-12-23. Date: 2026-12-23. Not deployed.
 // Purpose, in plain words:
 //   1. Refund (D-06 A; REG-S0361, REG-S0499, REG-S1740, P1-REFUND-8, P1-REFUND-ONE): every place that tells a customer what happens to the money uses the owner's one
 //      sentence, word for word, after the cancel rule: "A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."
 //      No blunt "no refund" line is left on a customer path. The recorded consent sentence K3 is NOT changed (owner answer A: consent sentences stay as they are for now).
 //   2. Free wording (D-05 A; REG-S1000): only "Free up to 10 people"; the console no longer calls the free game a "demo game". Rehearsals stay 3, after payment (REG-S0372).
-//   3. Footer (D-16 A; REG-S1360): no mobile number in the footer of any page; the number stays on the contact page and in Terms 7.1, as a WhatsApp link.
+//   (The footer without the mobile, REG-S1360, is NOT built here: it would write the phone number into new lines; it is an owner question.)
 // FALSIFIED BY: the old 5 Dec "Moneypenny Credits ... same kind, same currency" wording, "Refunds are not given", "instead of a refund", "3 such games in 24 hours",
-// "Start a demo game", or a wa.me link inside any page footer.
+// or "Start a demo game".
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { MONEYPENNY_CREDIT_LINE } from "../../edge/src/console-words";
 import { NO_REFUND_LINE } from "../../edge/src/credit";
 import { INVOICE_TERMS } from "../../../packages/billing/src/index";
-import { SHELL_FOOTER } from "../../edge/src/site-shell.gen";
 import { REHEARSAL_MAX, REHEARSAL_PEOPLE } from "../../edge/src/rehearsal";
 
 const ROOT = join(import.meta.dir, "../../..");
@@ -71,22 +70,5 @@ describe("WO-12 free wording: only 'Free up to 10 people'; rehearsals after paym
   test("rehearsals stay three, for up to 20 people, and only in a paid game (kept, not changed)", () => {
     expect(REHEARSAL_MAX).toBe(3); expect(REHEARSAL_PEOPLE).toBe(20);
     expect(rd("apps/edge/src/rehearsal.ts")).toContain('return json({ error: NOT_PAID_MSG, code: "not-paid" }, 402);');
-  });
-});
-
-describe("WO-12 footer: no mobile number in any footer; it stays on the contact page and in Terms 7.1 (D-16 A)", () => {
-  const MOBILE = /wa\.me\/\d|\(\+91\)|\+91 ?\d/;
-  test("no page footer, the Trust page footer or the footer builder shows a mobile number", () => {
-    const pages = walk(PUB).filter((f) => f.endsWith(".html"));
-    let n = 0;
-    for (const f of pages) { const m = /<footer class="ck-foot"[\s\S]*?<\/footer>/.exec(readFileSync(f, "utf8")); if (!m) continue; n++; expect([rel(f), MOBILE.test(m[0])]).toEqual([rel(f), false]); }
-    expect(n).toBeGreaterThan(20);
-    expect(MOBILE.test(SHELL_FOOTER)).toBe(false);
-    const py = rd("apps/web/tools/site_shell.py"), foot = py.slice(py.indexOf("def footer():"), py.indexOf("\ndef ", py.indexOf("def footer():") + 5));
-    expect(foot.length).toBeGreaterThan(100); expect(MOBILE.test(foot)).toBe(false);
-  });
-  test("the contact page and Terms 7.1 still give the number, as a WhatsApp link", () => {
-    expect(pub("contact.html")).toMatch(/<li><b>Phone:<\/b> <a href="https:\/\/wa\.me\/\d+\?text=[^"]+" target="_blank" rel="noopener" aria-label="WhatsApp \(\+91\) [\d ]+ \(opens WhatsApp\)">\(\+91\) [\d ]+<\/a><\/li>/);
-    expect(pub("terms.html")).toMatch(/Grievance Officer: Rajat Agarwal\. E-mail [^ ]+ with the subject Grievance\. Phone <a href="https:\/\/wa\.me\/\d+\?text=/);
   });
 });
