@@ -150,7 +150,8 @@ describe("invoice details (2026-10-10 owner list)", () => {
   test("page 2 is a separate printed page with the terms", () => {
     const h = renderInvoiceHtml(base());
     // 1.8.10: the Housie 2.3 sentence (DEC-P05-015); on its own line so the assertions below run
-    expect(h).toContain('class="sheet terms"'); expect(h).toContain("page-break-before:always"); expect(h).not.toContain("Refunds are not given"); // WO-12 (D-06 A): no blunt no-refund line; the owner's one refund sentence follows expect(h).toContain("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."); expect(h.indexOf("Terms and conditions")).toBeGreaterThan(h.indexOf("TOTAL"));
+    // 1.9.3 (WO-12, D-06 A): no blunt no-refund line; the cancel rule and the owner's one refund sentence, exact; the terms come after TOTAL
+    expect(h).toContain('class="sheet terms"'); expect(h).toContain("page-break-before:always"); expect(h).not.toContain("Refunds are not given"); expect(h).toContain("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."); expect(h.indexOf("Terms and conditions")).toBeGreaterThan(h.indexOf("TOTAL"));
   });
   test("USD invoice (outside India) says no GST and prints US$", () => {
     const h = renderInvoiceHtml({ ...base(), currency: "USD", tax: splitGst(17, "USD", "", undefined, false), buyer: { name: "Bob", email: "b@x.com", country: "US" } });

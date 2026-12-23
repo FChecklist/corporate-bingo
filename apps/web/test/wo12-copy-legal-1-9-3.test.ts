@@ -63,7 +63,7 @@ describe("WO-12 free wording: only 'Free up to 10 people'; rehearsals after paym
   });
   test("the console calls the free game 'Free up to 10 people', never a demo game", () => {
     const zc = pub("zc.js");
-    for (const b of ["Start a demo game", "Demo game, 10 people", "A demo game is a real game"]) expect([b, zc.includes(b)]).toEqual([b, false]);
+    for (const b of ["Start a demo game", "Start your demo game", "Demo game, 10 people", "A demo game is a real game"]) expect([b, zc.includes(b)]).toEqual([b, false]);
     expect(zc).toContain('id="mkdemo">Free up to 10 people</button>');
     expect(zc).toContain("Choose 'Free up to 10 people' for a real game with nothing to pay.");
   });
