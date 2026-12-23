@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.8.13",
+    "date": "2026-12-23",
+    "commit": "unverified",
+    "title": "Audit fixes: no tick box when cancelling, Notify me switched off, 21st/22nd/23rd, the knowledge file in the root",
+    "changes": [
+      "Cancelling a game: the 2nd of the three confirmations is a plain button; the tick box is gone (owner rule: no tick boxes)",
+      "The Notify me button is built but switched off: no button is shown and the browser is never asked",
+      "Ordinals are right everywhere: 21st, 22nd, 23rd (not 21th)",
+      "KNOWLEDGE.md now lives in the repository root; no price, payment, Terms or switch change"
+    ]
+  },
+  {
     "version": "1.8.12",
     "date": "2026-12-13",
     "commit": "unverified",

@@ -2,6 +2,23 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.8.13 (23 Dec 2026) - Audit fixes: no tick box when cancelling, Notify me switched off, 21st/22nd/23rd, the knowledge file in the root
+
+Change: audit fails of 23 Dec 2026 (branch `fix/audit-fails-2026-12-23-bingo`). Points fixed: REG-S0408, REG-S0561, REG-S0564, REG-S0509. Not deployed.
+
+**What changed for you**
+- Organizers: cancelling a game still takes three confirmations, but the 2nd one is now a plain Submit button. The "Tick to confirm" box is gone (owner rule B83: no tick boxes, no Accept button). (REG-S0408)
+- Everyone: the "Notify me" button is built but switched off (CL-BINGO-10). No button is shown and the browser never asks for permission. Turning it on is one line, `NOTIFY_ME_ON` in `apps/web/public/pwa.js`, and is the owner's decision. (REG-S0561)
+- Everyone: ordinals are right everywhere: 11th, 12th, 13th, but 21st, 22nd, 23rd (not "21th"). This covers the phone, the big screen, the console prize list and line labels, the game log, the server's prize line labels and the served game script. The console prize list no longer stops at "10th". (REG-S0509)
+- No price, payment, Terms, consent wording, seller name or switch is changed.
+
+**For the team**
+- `KNOWLEDGE.md` moved from `docs/` to the repository root (one file, no copy); `apps/edge/test/version.test.ts` reads it there and fails if a copy comes back under `docs/`. The 11 open pull requests are triaged in it. (REG-S0564)
+- The saved copy of the game files moves to `cb-game-v41` (`zsw.js` and `autoupdate.js` together, and the pinning test), because `z.js`, `zc.js`, `big.js`, `zgame.js` and `pwa.js` changed.
+- `zgame.js` was rebuilt from source with bun 1.3.14; the only difference from the committed file is the ordinal rule (`rankName` in `packages/beacon/src/game.ts`).
+- New tests: `apps/web/test/ordinals-e3.test.ts`, `apps/web/test/no-tick-cancel-b83.test.ts`, a new case in `apps/web/test/pwa.test.ts`; the cancel click-through in `apps/web/test/pages.test.ts` and the sim2 UI scenarios no longer tick a box.
+- Version 1.8.13 (23 Dec 2026). Not deployed.
+
 ## 1.8.12 (13 Dec 2026) - Each network has its own daily allowance for claims, votes, game-over reports and the funnel beacon
 
 **What changed for you**
