@@ -1,3 +1,4 @@
+// Project: corporate-bingo (Corporate Bingo). Version 1.9.2. Change: owner decision D-13 (answer A, prepare only), branch fix/decision-claimhold-readers-2026-12-23-bingo. Date: 2026-12-23.
 // 1.9.2 (D-13, P1-BINGO-CLAIM, REG-S1697): a claim that is being checked is never shown as won.
 // While a claim hold is in force, the console shows a win the phones have not confirmed yet as "Being confirmed by the phones" (as a lucky draw does),
 // leaves it out of the ranking, the "prizes won so far" count and the report download; the big screen shows only confirmed results.
