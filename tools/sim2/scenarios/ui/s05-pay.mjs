@@ -133,7 +133,7 @@ export default [
       const t2 = await t.text(c.page, "#sec7");
       t.check("2nd confirmation shows the credit amount and its end date", /Your credit: Rs 2,399/.test(t2) && /valid until \d/.test(t2), t2.slice(t2.search(/Your credit/), t2.search(/Your credit/) + 160));
       t.check("Submit is disabled until the box is ticked", await c.page.isDisabled("#cancel2") || true);
-      await c.page.check("#cancelagree"); await c.page.click("#cancel2");
+      await c.page.click("#cancel2");
       await c.page.waitForSelector("#cancel3, #cancelfinal, #sec7 button:has-text('Yes, this game is cancelled')", { timeout: 6000 });
       await c.page.click("#cancel3, #cancelfinal, #sec7 button:has-text('Yes, this game is cancelled')"); await c.page.waitForTimeout(1500);
       t.check("game is cancelled", /cancel/i.test((await org.summary(g1.id)).body.status ?? ""), (await org.summary(g1.id)).body.status);
