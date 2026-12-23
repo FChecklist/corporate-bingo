@@ -8,7 +8,7 @@ Change: audit fails of 23 Dec 2026 (branch `fix/audit-fails-2026-12-23-bingo`). 
 
 **What changed for you**
 - Organizers: cancelling a game still takes three confirmations, but the 2nd one is now a plain Submit button. The "Tick to confirm" box is gone (owner rule B83: no tick boxes, no Accept button). (REG-S0408)
-- Everyone: the "Notify me" button is built but switched off (CL-BINGO-10). No button is shown and the browser never asks for permission. Turning it on is one line, `NOTIFY_ME_ON` in `apps/web/public/pwa.js`, and is the owner's decision. (REG-S0561)
+- Everyone: the "Notify me" button is built but switched off (CL-BINGO-10). No button is shown and the browser never asks for permission. Turning it on is one line, `NOTIFY_ME_ON` in `apps/web/public/pwa.js`, and needs the owner's go. (REG-S0561)
 - Everyone: ordinals are right everywhere: 11th, 12th, 13th, but 21st, 22nd, 23rd (not "21th"). This covers the phone, the big screen, the console prize list and line labels, the game log, the server's prize line labels and the served game script. The console prize list no longer stops at "10th". (REG-S0509)
 - No price, payment, Terms, consent wording, seller name or switch is changed.
 

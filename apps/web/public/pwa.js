@@ -24,7 +24,7 @@
   // The browser's own permission question is asked ONLY after the visitor taps a clear "Notify me" button (never on the first tap of the page).
   const KEY = "cb-asked";
   // CL-BINGO-10 (Bingo 1.6.0, PR11): the "Notify me" button is built but switched OFF. While this stays false no button is drawn and the
-  // browser is never asked for permission. Turning it on is the owner's decision: change false to true in one release.
+  // browser is never asked for permission. To switch it on later, change false to true in one release.
   const NOTIFY_ME_ON = false;
   function notifyButton() {
     try {
