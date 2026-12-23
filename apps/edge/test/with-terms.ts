@@ -38,6 +38,12 @@ export async function handle(req: Request, env0: Env, now?: number): Promise<Res
   if (req.method === "POST") {
     const text = await req.clone().text();
     let b: any = null; try { b = JSON.parse(text); } catch { b = null; }
+    // Bingo 1.9.4 (WO-14, D-25 answer A, REG-S0424): a new game is an ID game unless its creator says otherwise. The older tests were written when the default was the mobile number and they
+    // join with a name or a number, so the wrapper keeps their meaning by saying "mobile" for them. A test that wants the new default says nothing and calls the real handle (privacy-wo14.test.ts).
+    if (path === "/api/z" && b && typeof b === "object" && !Array.isArray(b) && b.verify === undefined) {
+      const headers = new Headers(req.headers); headers.delete("content-length");
+      return handle(new Request(req.url, { method: req.method, headers, body: JSON.stringify({ ...b, verify: "mobile" }) }), env0, now);
+    }
     const k = kindFor(req.method, path, b);
     if (k && b && typeof b === "object" && !Array.isArray(b) && !b.consent) {
       const headers = new Headers(req.headers); headers.delete("content-length");

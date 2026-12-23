@@ -2,6 +2,8 @@
 
 Everything is kept in one Cloudflare D1 database (table `kv` holds small keyed records). The daily housekeeping (`purgeOld`, run from the first organizer request each UTC day) and the scheduled tick (`lifecycleTick`, every 5 minutes) enforce this schedule; the tick also clears the mail log every hour and retries unsent mail once a day. Tests: `apps/edge/test/retention.test.ts`, `apps/edge/test/privacy.test.ts`.
 
+The public promise (Terms 4.1, owner's table v1.2, D-15 answer A of 23 Dec 2026): participants 24 hours; winners and the who-played record 365 days; payer details and invoices as the law requires; a timer's deletion is called "auto-deleted", never "erased". Bingo keeps no separate who-played record after the 24-hour deletion: the winners record (card number, prize, time) is the one record kept for 365 days. Test: `apps/edge/test/privacy-wo14.test.ts`.
+
 | Data | Where | Kept | Then |
 |---|---|---|---|
 | Participant name and mobile number (sealed), seat, invitation record, tickets, votes, claims, working copies of the report | `participant`, `seat`, `claim`, `settled`, `rvote`, `rcand`, `overvote`, `kv seats-base/ rpt*` | 23 hours after the game ends (the promise to players is 24) | Deleted (`erasePersonal`). |
@@ -15,7 +17,7 @@ Everything is kept in one Cloudflare D1 database (table `kv` holds small keyed r
 | Sign-in codes and one-click sign-in tokens (hash only) | `login_code` | 10 minutes; row deleted 1 day after it expires | Deleted by the sweep |
 | Partner sign-up codes and e-mail deletion confirmation codes (hash only) | `kv penr/ delreq/` | 10 minutes (deletion codes 30 minutes); row deleted after 1 day | Deleted by the sweep |
 | Report-link salt | `kv rptsalt/` | Until the engagement is deleted | Deleted with it |
-| Network-address hashes for daily limits (sign-up count, bad sign-in tries, partner limits) | `kv start/ linkfail/ plim/ jlim/ jbm/` (join limits) | 2 days | Deleted by the sweep |
+| Network-address hashes for daily limits (sign-up count, bad sign-in tries, partner limits, demo limits, join limits, per-network write allowances) | `kv start/ linkfail/ plim/ dlim/ jlim/ jbm/ wlim/` | 2 days | Auto-deleted by the sweep (`retentionSweep`; `wlim/` since 1.9.4, AUD-BNG-03) |
 | "New place" records for AI keys (country, network prefix, program family) and the alert clock | `kv seen/ alert/` | While their key is live | Deleted by the sweep when the key is retired or expired |
 | AI audit trail (time, key id, call, status, network address, program, country) | `ai_audit` | 365 days | Deleted |
 | Mail outbox (recipient address and subject) | `outbox` | 3 days. A mail that was sent keeps no body. An unsent mail without a key keeps its body until the daily retry | Deleted every hour by the tick (`purgeOutbox`), not only on an organizer's first request of the day |

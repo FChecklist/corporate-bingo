@@ -42,7 +42,7 @@ describe("the owner's own words are on the screens, word for word", () => {
     "Invite people with just an ID", "No names or personal details are needed.",
     "Just upload or paste the IDs of the people you want to invite: employee ID, associate ID, vendor ID or customer ID, whichever you use.",
     "Your invitee opens the game link and enters their ID. If it is on your list, they join and play. If it is not, you get a request to approve or decline.",
-    "The list and all IDs are deleted within 24 hours after the game ends.",
+    "The list and all IDs are auto-deleted within 24 hours after the game ends.",
   ];
   test("the invite text sits in the console, in the owner's five lines", () => { const s = pub("zc.js"); for (const t of OWNER) expect([t, s.includes(t)]).toEqual([t, true]); });
   test("the start wording: 'The game starts by itself' / 'The game begins at the time you set. You do nothing.'", () => {
