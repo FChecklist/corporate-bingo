@@ -51,4 +51,21 @@ describe("installable app (PWA)", () => {
     expect(sw).toContain("periodicsync"); expect(sw).toContain("notificationclick"); expect(sw).toContain('Notification.permission !== "granted"');
     expect(js + sw).not.toMatch(/pushManager|subscribe\(/); // no push subscription: we never receive an address of the visitor
   });
+  test("CL-BINGO-10: the Notify me button is built but switched OFF (no button is drawn, no permission is asked)", () => {
+    const js = readFileSync(join(PUB, "pwa.js"), "utf8");
+    expect(js).toContain("const NOTIFY_ME_ON = false;");
+    const body = js.slice(js.indexOf("function notifyButton()"));
+    expect(body.indexOf("if (!NOTIFY_ME_ON) return;")).toBeGreaterThan(-1);
+    expect(body.indexOf("if (!NOTIFY_ME_ON) return;")).toBeLessThan(body.indexOf("createElement")); // the switch is checked before anything is drawn
+    // run the script in a minimal fake browser: after load, nothing is appended and no permission question is asked
+    const added: any[] = []; let asked = 0; const listeners: Record<string, Function> = {};
+    const reg = { active: null, showNotification: async () => {}, periodicSync: null };
+    const win: any = { Notification: null as any, addEventListener: (t: string, f: Function) => { listeners[t] = f; }, caches: { open: async () => ({ match: async () => null, put: async () => {} }) } };
+    const nav: any = { serviceWorker: { register: async () => reg, ready: Promise.resolve(reg), getRegistration: async () => reg }, storage: null };
+    const doc: any = { createElement: () => ({ style: {}, setAttribute() {} }), body: { appendChild: (x: any) => added.push(x) } };
+    const Notif: any = { permission: "default", requestPermission: async () => { asked++; return "default"; } };
+    const store: any = { getItem: () => null, setItem() {} }; win.Notification = Notif;
+    new Function("window", "navigator", "document", "Notification", "localStorage", "location", "caches", "fetch", js)(win, nav, doc, Notif, store, { pathname: "/" }, win.caches, async () => ({ ok: false }));
+    return (async () => { await listeners.load!(); await new Promise((r) => setTimeout(r, 5)); expect(added.length).toBe(0); expect(asked).toBe(0); })();
+  });
 });
