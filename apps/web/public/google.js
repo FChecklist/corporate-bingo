@@ -46,7 +46,7 @@
         callback: async (resp) => {
           const credential = resp && resp.credential;
           if (!credential) return;
-          const consent = opt.consent ? opt.consent() : undefined; // signing up (or a Host accepting the role) needs the Terms box ticked first
+          const consent = opt.consent ? opt.consent() : undefined; // signing up (or a Host accepting the role) sends the Terms notice record; there is no box to tick
           if (opt.consent && !consent) { opt.onError && opt.onError("Please press the button again to go on."); return; }
           try {
             const r = await fetch("/api/auth/google", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credential, intent: opt.intent || "signin", ...(opt.hostKey ? { hostKey: opt.hostKey } : {}), ...(consent ? { consent } : {}) }) });
