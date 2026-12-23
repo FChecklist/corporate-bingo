@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.9.4",
+    "date": "2026-12-24",
+    "commit": "unverified",
+    "title": "Joining by the ID only, the owner's retention table and 'auto-deleted' (work order WO-14; owner answers A on D-02, D-09, D-15 and D-25)",
+    "changes": [
+      "A new game that does not say how people get in asks for the ID only; with ID-only joining no name is asked for and a name sent anyway is not kept (REG-S0424)",
+      "Terms 4.1 follows the owner's table: participants 24 hours, winners and the who-played record 365 days, payer details and invoices as the law requires; the join screens, the guide, the console note and the mails say 'auto-deleted' for the 24-hour timer (REG-S0466, REG-S0434, REG-S0442)",
+      "The per-network write counters are deleted after 2 days like the other network-address hashes (AUD-BNG-03); the report mail still carries a link 3 minutes after the end, and the Terms promise about it waits for the owner's words (REG-S0426); no switch, price, payment code or Terms version is changed"
+    ]
+  },
+  {
     "version": "1.9.3",
     "date": "2026-12-23",
     "commit": "unverified",
