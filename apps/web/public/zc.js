@@ -1550,7 +1550,7 @@
     if ($("back")) $("back").onclick = () => { eid = ""; S.cfg = null; S.info = null; S.f = null; S.fFor = ""; S.openInit = ""; S.note = ""; S.sum = null; history.replaceState(null, "", location.pathname + (BASE ? "?api=" + encodeURIComponent(BASE) : "")); refreshHome(); };
     if ($("mk")) $("mk").onclick = async () => { $("mk").disabled = true; try { await startNew(); } catch (e) { noteAndDraw(friendly(e)); } };
     if ($("mkdemo")) $("mkdemo").onclick = async () => { $("mkdemo").disabled = true; try { await startNew(true); } catch (e) { noteAndDraw(friendly(e)); } };
-    if (NEWDEMO && !eid && secret && !S.autoDemo && $("mkdemo")) { S.autoDemo = true; $("mkdemo").click(); } // the website's "Start a demo game" link lands here signed in
+    if (NEWDEMO && !eid && secret && !S.autoDemo && $("mkdemo")) { S.autoDemo = true; $("mkdemo").click(); } // the website's "Free up to 10 people" link lands here signed in
     // moving around
     all("[data-open]", (b) => (b.onclick = () => openStep(Number(b.dataset.open))));
     all("[data-acct]", (b) => (b.onclick = () => { S.acctOpen = !(S.acctOpen === null ? !eid : S.acctOpen); redraw(); if (S.acctOpen) { go("acct"); if (!Array.isArray(S.keys)) loadAccount(); } }));
