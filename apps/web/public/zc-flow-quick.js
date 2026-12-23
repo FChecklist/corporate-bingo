@@ -222,8 +222,7 @@
     b.dispatchEvent(ev); // the pack keeps what is in the box through its own input listener
   }
   Z.registry[5] = function (box, ctx) { ORIG5(box, ctx); fillEmail(box); };
-  var key = function () { try { return (window.CTK ? window.CTK.get("ctz-org") : sessionStorage.getItem("ctz-org")) || ""; } catch (e) { return ""; } };
-  if (key()) Z.call("GET", "/api/whoami").then(function (w) { if (w && typeof w.email === "string" && w.email.indexOf("@") > 0) { Q.email = w.email; fillEmail(document); } }).catch(function () { /* the box stays as it is */ });
+  Z.call("GET", "/api/whoami").then(function (w) { if (w && typeof w.email === "string" && w.email.indexOf("@") > 0) { Q.email = w.email; fillEmail(document); } }).catch(function () { /* the box stays as it is */ });
 
   Z.draw(); // the pack drew once before this file ran: draw again with the Quick start, the day and time, and the planner
 })();
