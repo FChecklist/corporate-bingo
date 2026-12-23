@@ -1,9 +1,20 @@
 [
   {
+    "version": "1.9.3",
+    "date": "2026-12-23",
+    "commit": "unverified",
+    "title": "The owner's one refund sentence and only 'Free up to 10 people' (work order WO-12; owner answers A on D-05 and D-06)",
+    "changes": [
+      "Every page, the console, the e-mails, the AI texts and the invoice say: A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full. The blunt 'no refund' lines are gone; the recorded consent sentence K3 is not changed",
+      "Terms 2.1 says only 'Free up to 10 people.' and the console button and help say 'Free up to 10 people' instead of 'demo game'; rehearsals stay three, after payment",
+      "Audit of PR 41: the 1.9.2 title now says 'during the claim pause', and the report download during a claim pause is tested; no switch, price, payment code, Terms version or legal link is changed"
+    ]
+  },
+  {
     "version": "1.9.2",
     "date": "2026-12-23",
     "commit": "unverified",
-    "title": "A claim being checked is never shown as won (owner decision D-13, answer A; prepare only, the claim pause switch is not changed)",
+    "title": "During the claim pause, a claim being checked is not shown as won (owner decision D-13, answer A; prepare only, the claim pause switch is not changed)",
     "changes": [
       "Organizer console: while a claim is being checked, a win the phones have not confirmed yet says 'Being confirmed by the phones' (as a lucky draw does), and is not in the ranking, the prizes-won count or the report download until then",
       "The big screen and the console already read the stored claim holds for the call times since 1.8.6; checked again, not changed",

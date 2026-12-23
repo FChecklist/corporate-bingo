@@ -128,7 +128,7 @@ export default [
       t.check("cancel preview: allowed, paid, credit of the amount paid", prev.canCancel && prev.paid && prev.credit?.amountInr > 2000, JSON.stringify(prev).slice(0, 200));
       const c = await openConsole(t, org, g1.id, { device: "laptop" }); await openStep(c.page, 7);
       await c.page.click("#cancelopen"); await c.page.waitForSelector("#cancel1");
-      t.check("1st confirmation says there is no refund and offers 'Change the date instead'", /no refund/i.test(await t.text(c.page, "#sec7")) && !!(await c.page.$("#cancelresched")));
+      t.check("1st confirmation gives the owner's refund sentence and offers 'Change the date instead'", /stays with the game as credit for 365 days; a wrong or double charge is refunded in full/.test(await t.text(c.page, "#sec7")) && !!(await c.page.$("#cancelresched")));
       await c.page.click("#cancel1"); await c.page.waitForSelector("#cancel2");
       const t2 = await t.text(c.page, "#sec7");
       t.check("2nd confirmation shows the credit amount and its end date", /Your credit: Rs 2,399/.test(t2) && /valid until \d/.test(t2), t2.slice(t2.search(/Your credit/), t2.search(/Your credit/) + 160));

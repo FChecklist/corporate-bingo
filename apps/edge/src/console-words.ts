@@ -2,8 +2,9 @@
 // The words for that, kept in one small leaf module so the server (credit.ts, cancel.ts), the AI texts and the tests say the same thing (the same file and sentence as Housie 1.17.4).
 // FALSIFIED BY: any other refund sentence on a customer path, or a "move the game" offer for a game the console has already given the money back for.
 
-/** the owner's sentence (5 Dec 2026), exact */
-export const MONEYPENNY_CREDIT_LINE = "A paid game can be cancelled until its start time. It then stays with the Organizer as Moneypenny Credits for a new game of the same kind, in the same currency, within the same 365 days from the date of payment. Unused Moneypenny Credits lapse at the end of day 365, and an e-mail is sent before it lapses.";
+/** The cancel rule plus the owner's one refund sentence, exact (1.9.3, WO-12: owner answer A on D-06, 23 Dec 2026, replaces the 5 Dec "Moneypenny Credits" wording).
+ *  The second sentence is the same on every site, in the chat and on the invoices: "A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full." */
+export const MONEYPENNY_CREDIT_LINE = "A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.";
 
 /** a cancelled game paid through the console can never be moved back: its money has already gone back to Moneypenny */
 export const CONSOLE_CREDIT_REOPEN = "This game's payment came back as Moneypenny Credits. Please create a new game and use the credits.";

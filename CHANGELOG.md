@@ -2,7 +2,23 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
-## 1.9.2 (23 Dec 2026) - A claim being checked is never shown as won
+## 1.9.3 (23 Dec 2026) - The owner's one refund sentence and only "Free up to 10 people"
+
+Change: work order WO-12 (owner answers A on D-05, D-06, D-07, D-12 and D-16 of 23 Dec 2026; D-16 items are left as owner questions), branch `fix/decision-bingo-copy-legal-2026-12-23`. Not deployed. Nothing is switched on or off.
+Points: REG-S0361, REG-S0499, REG-S1740, P1-REFUND-8, P1-REFUND-ONE (refund sentence); REG-S1000 (free wording). Checked, already true, not changed: REG-S0372 (rehearsals), REG-S0941 and REG-S1142 (prices and banner), REG-S1456 (we/our/us). Left for the owner: REG-S0444, REG-S0455, REG-S1355 (wording pass), REG-S0431 and P1-CONTACT (sender address), REG-S1360 (footer without the mobile: not built, because it would write the phone number into new lines). Waiting for the one legal document at home /terms (WO-06): REG-S0494, REG-S0907, REG-S0912.
+
+**What changed for you**
+- Refund: every place that says what happens to the money now uses the owner's sentence, word for word, after the cancel rule: "A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full." That is the Terms (2.3, now headed "Credit"), the home page, the guide, the Trust page, the partner terms, the console (cancel, credit, help and questions), the e-mails, the AI texts and page 2 of the invoice. "Refunds are not given" and "instead of a refund" are gone. The recorded consent sentence K3 is not changed (owner answer A: consent sentences stay as they are for now).
+- Free wording: Terms 2.1 says only "Free up to 10 people." (the old "up to 3 such games in 24 hours" is gone). In the console the button and the help say "Free up to 10 people", not "demo game". Rehearsals stay three, for up to 20 people, only after payment.
+- Audit of PR 41: the 1.9.2 title now says "during the claim pause" (before the pause starts, the console still works the win out from the public numbers), and the report download during the pause has its own test.
+- Not changed: prices (already the 3 December table, cups 100/250/500 and "See all sizes", no festive banner), payment code, `PAY_VIA_CONSOLE`, `CLAIM_HOLD`, `TEST_MODE`, `DEMO_GAME`, `SEND_ENABLED`, `RAZORPAY_INTERNATIONAL`, `MAIL_FROM`, `TERMS_VERSION`, the consent texts, the legal links, the seller name. `brochure.pdf` is not rebuilt (its source `apps/web/tools/brochure-print.html` has the new sentence; the PDF is rebuilt in WO-15).
+
+**For the next developer**
+- The sentence lives in `apps/edge/src/console-words.ts` (`MONEYPENNY_CREDIT_LINE`) and `apps/edge/src/credit.ts` (`NO_REFUND_LINE`); the static pages, `zc.js`, `pay.js`, `site.js`, the AI texts, `packages/billing` and the page builders (`apps/web/tools/make_site.py`, `tools/make-legal-pages.mjs`) carry the same words. `trust.html` follows `ai-facts.ts` and `site-shell.gen.ts` (same output as `bun run tools/make-trust.ts`).
+- New guard: `apps/web/test/wo12-copy-legal-1-9-3.test.ts`. Extended: `apps/web/test/claim-hold-not-won-1-9-2.test.ts` (report download during and after the pause). Pins moved on purpose: `pages.test.ts`, `cancel.test.ts`, `credit.test.ts`, `console-only-1-8-2.test.ts`, `billing.test.ts`, `terms.test.ts`, both `bingo-1-8-3.test.ts`.
+- Version 1.9.3 in `version.json`, both `package.json` files, `apps/edge/src/releases.json`, `KNOWLEDGE.md`, `site-shell.gen.ts` and the version line of every page footer. Saved game files move to `cb-game-v45` (`zsw.js` and `autoupdate.js` together), because `zc.js` and the footers changed.
+
+## 1.9.2 (23 Dec 2026) - During the claim pause, a claim being checked is not shown as won
 
 Change: owner decision D-13 of 23 Dec 2026 (answer A), prepare only: points P1-BINGO-CLAIM and REG-S1697 (branch `fix/decision-claimhold-readers-2026-12-23-bingo`). Not deployed. Nothing is switched on or off.
 
