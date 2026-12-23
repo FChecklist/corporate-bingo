@@ -99,7 +99,8 @@ describe("no own order while the console takes the payment (fail closed)", () =>
 });
 
 describe("one refund sentence: the owner's", () => {
-  const OLD = /stays (with you )?as credit for (your next game|365 days)|becomes credit for your next game|stays with the game as credit for 365 days/;
+  // 1.9.3 (WO-12): the owner chose "stays with the game as credit for 365 days" on 23 Dec 2026 (D-06 answer A), so that phrase is no longer an old wording; the other old ones still fail.
+  const OLD = /stays (with you )?as credit for (your next game|365 days)|becomes credit for your next game|stays with the Organizer as Moneypenny Credits/;
   const files = ["apps/web/public/index.html", "apps/web/public/terms.html", "apps/web/public/trust.html", "apps/web/public/guide.html", "apps/web/public/zc.js", "apps/web/public/site.js", "apps/web/public/pay.js", "apps/edge/src/ai-facts.ts", "apps/edge/src/ai-link.ts", "apps/edge/src/ai-functions.ts", "apps/web/tools/brochure-print.html"];
   for (const f of files) test(f, () => {
     const s = readFileSync(join(ROOT, f), "utf8");
