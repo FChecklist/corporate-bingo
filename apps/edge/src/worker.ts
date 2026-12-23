@@ -392,7 +392,7 @@ async function joinOverLimit(env: Env, req: Request, now: number, paidSeats = 0,
 }
 /** D2 (route review of 12 Dec 2026, Bingo 1.8.12): the open writes below had only the shared daily write budget, so one script could use the whole budget up and block joins.
  *  Each network now has its own daily allowance per route, kept in the same counter table as the join limit (the same network key). The base allowance is the figure here (the tests lower it through the exported WRITE_PER_IP_DAY object).
- *  A paid game raises the allowance for its whole office behind one address: the caller passes the floor (for example pack x 30 for claims), and the higher of the two counts.
+ *  A paid game raises the allowance for its whole office behind one address: the caller passes the floor (for example pack x 45 for claims), and the higher of the two counts.
  *  A normal phone never reaches these figures: claims go in batches of up to 7 and only when a pattern is won; a vote is a few per phone a round; "over" is sent once per phone; funnel events are a few per visit.
  *  A counter that cannot be written lets the write through (a broken counter never blocks a person). true = refuse this try. */
 export const WRITE_PER_IP_DAY: Record<"claims" | "vote" | "over" | "funnel", number> = { claims: 2000, vote: 300, over: 300, funnel: 1000 };
@@ -1964,7 +1964,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       if (checkinRequired(e) || now >= TOLERATE_NO_DEVICE_UNTIL_MS) return json({ error: "This card belongs to another phone.", code: "other-phone" }, 403);
       console.log("claims: tolerated claim with no device (old cached script), kind=old-script, eid", eid); // logged, no pid
     } // the participant id is public: only the card's own phone may act for it
-    // D2: charged only now, after the card and its device passed their checks, so junk posts never use an office's allowance (a paid game raises the cap to pack x 30)
+    // D2: charged only now, after the card and its device passed their checks, so junk posts never use an office's allowance (a paid game raises the cap to pack x 45)
     // only a person who checked in can win
     if (!tracks(e)) return json({ ok: true, stored: 0, tracked: false }); // large engagement: winners are worked out from the public numbers, nothing is stored per claim
     if (await writeOverFull(env, req, now, "claims", (e.pack ?? 0) * 45)) return json({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" }, 429); // read only: charged below, once a claim is really stored
