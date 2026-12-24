@@ -55,7 +55,7 @@ export function layoutReport(d: ReportData): Uint8Array {
   pdf.box("Sent to you", [
     `E-mail address: ${d.organizerEmail}`,
     `Sent on: ${istFull(d.sentAtMs, d.tz)}  (${utcFull(d.sentAtMs)})`,
-    "This PDF is the complete record of your game. Please keep it safe: it is the only copy of this data that exists once the copy held by Corporate Bingo is auto-deleted.",
+    "This PDF holds the statistics, the prizes, the winners by card seat and the invite tree by card seat. It has no participant's name or mobile number. Please keep it safe: it cannot be made again after the link closes.",
   ], [0.93, 0.96, 1], NAVY);
 
   pdf.box("What is kept, and what is deleted", [
@@ -95,7 +95,7 @@ export function layoutReport(d: ReportData): Uint8Array {
     pdf.h2(`${d.rounds > 1 ? `Round ${pr.round}  |  ` : ""}${pr.label}${pr.text ? `   -   ${pr.text}` : ""}`);
     if (!pr.winners.length) { pdf.para("Not won.", { size: 9, color: [0.4, 0.43, 0.48] }); continue; }
     // a winner is shown by card seat only (no name, no mobile number): the winners record holds the seat, not the person
-    pdf.table([{ head: "Seat", width: 5, align: "r" }, { head: "At call", width: 6, align: "r" }, { head: "Time", width: 8 }, { head: "Role", width: 10 }, { head: "Agreed by", width: 8 }, { head: "Prize given", width: 12 }],
+    pdf.table([{ head: "Seat", width: 6, align: "r" }, { head: "At call", width: 9, align: "r" }, { head: "Time", width: 10 }, { head: "Role", width: 14 }, { head: "Agreed by", width: 11 }, { head: "Prize given", width: 18 }],
       pr.winners.map((w) => [w.seat === null ? "-" : String(w.seat), w.callNo === null ? "-" : String(w.callNo), w.atMs ? hm(w.atMs, d.tz) : "-", w.role || "participant", w.verified ? "phones" : "-", w.given ? w.given : "not yet"]));
   }
   { // the ranking: 1st, 2nd, 3rd ... and the top 10 (prize order, then call number); every prize line has exactly one winner
@@ -104,7 +104,7 @@ export function layoutReport(d: ReportData): Uint8Array {
     if (flat.length) {
       pdf.h2("Ranking: top winners");
       const rows = flat.slice(0, 10).map((x, i) => { const tied = flat.some((y) => y !== x && base(y.p.label) === base(x.p.label) && y.w.callNo !== null && y.w.callNo === x.w.callNo); return [String(i + 1), x.p.label, x.w.seat === null ? "-" : String(x.w.seat), x.w.callNo === null ? "-" : String(x.w.callNo), tied ? "same number as another card; order set by a fixed public rule" : ""]; });
-      pdf.table([{ head: "Rank", width: 5, align: "r" }, { head: "Prize", width: 17 }, { head: "Seat", width: 5, align: "r" }, { head: "At call", width: 7, align: "r" }, { head: "How decided", width: 24 }], rows);
+      pdf.table([{ head: "Rank", width: 5, align: "r" }, { head: "Prize", width: 17 }, { head: "Seat", width: 5, align: "r" }, { head: "At call", width: 7, align: "r" }, { head: "How decided", width: 64 }], rows);
     }
   }
   for (const l of d.lucky) {
@@ -206,7 +206,7 @@ export function layoutPeoplePart(d: ReportData, people: ReportPerson[], k: numbe
   pdf.para("Corporate Bingo", { font: "F2", size: 11, color: GOLD, gap: 2 });
   pdf.para(`People, part ${k} of ${n}  |  Game ${d.engagementId}`, { font: "F2", size: 16, color: WHITE });
   pdf.y = pdf.H - 70 - 14;
-  pdf.box("Sent to you", [`E-mail address: ${d.organizerEmail}`, `Sent on: ${istFull(d.sentAtMs, d.tz)}  (${utcFull(d.sentAtMs)})`, `All data about the people is auto-deleted from the system by ${istFull(d.personalDeleteAtMs, d.tz)}. Keep these PDFs safe: they are the only copy.`], [0.93, 0.96, 1], NAVY);
+  pdf.box("Sent to you", [`E-mail address: ${d.organizerEmail}`, `Sent on: ${istFull(d.sentAtMs, d.tz)}  (${utcFull(d.sentAtMs)})`, `All data about the people is auto-deleted from the system by ${istFull(d.personalDeleteAtMs, d.tz)} and is not in these PDFs. Keep these PDFs safe: they cannot be made again after the link closes.`], [0.93, 0.96, 1], NAVY);
   treeSection(pdf, people);
   return pdf.build();
 }

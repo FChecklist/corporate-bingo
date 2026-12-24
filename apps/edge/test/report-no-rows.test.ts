@@ -59,4 +59,13 @@ describe("REG-S0396: the report has no row for any individual participant", () =
     expect(lc).not.toMatch(/openPii/);
     expect(readFileSync(join(ROOT, "apps/web/public/report.js"), "utf8")).toContain("the participants' details are auto-deleted from the system by");
   });
+  test("audit MJ1 and MD1: no shipped text, AI text or doc promises names or numbers in the report, or calls it the only copy", () => {
+    const zc = readFileSync(join(ROOT, "apps/web/public/zc.js"), "utf8");
+    expect(zc).not.toMatch(/every name and mobile number/);
+    expect(zc).not.toMatch(/report is e-mailed to you as a PDF/);
+    expect(zc).toContain("When the game ends, a link to the report is e-mailed to you:");
+    const files = ["apps/web/public/zc.js", "apps/web/public/report.js", "apps/web/public/guide.js", "apps/edge/src/lifecycle.ts", "apps/edge/src/report-layout.ts", "apps/edge/src/worker.ts", "apps/edge/src/ai-functions.ts", "apps/edge/src/ai-link.ts", "apps/edge/src/ai-facts.ts", "docs/AI_WORK_PROMPT_ORGANIZER.md", "docs/AI_LINK.md"];
+    const BAD = /report (holds|has|lists) every|key to every name|every name and (mobile )?number|holds guest data|the only copy|complete record of your game/i;
+    for (const f of files) expect([f, BAD.test(readFileSync(join(ROOT, f), "utf8"))]).toEqual([f, false]);
+  });
 });

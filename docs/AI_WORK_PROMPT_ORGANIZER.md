@@ -41,7 +41,7 @@ Legend for the last column: **YES** = the AI may call it through the AI link; **
 | 7 | Payment page | `/pay?e=<ID>` | Order summary, billing form (organization, country, GSTIN for India, e-mail, mobile), "Pay ... securely with Razorpay" | organizer, signed in | HUMAN, never the AI |
 | 8 | Guest page | `/z?e=<ID>` (invitation: `&from=<seat>&c=<kind>`) | Mobile number + name -> "Get my ticket"; waiting room; the game; prize confirmation; "Invite" | guests | n/a (AI hands over `shareUrl`) |
 | 9 | Big screen | `/big?e=<ID>` | Numbers for a room projector/TV; shows announcements | anyone with the id | PREPARE (AI hands over the address) |
-| 10 | Report | `/report?e=<ID>&k=<key>` | Builds the PDF in the organizer's own browser; "Save bingo-report-<ID>.pdf" | organizer / co-host | HUMAN (the address is a key to every name and number; it is e-mailed to the organizer, `reportlink` answers `url: null` to the AI) |
+| 10 | Report | `/report?e=<ID>&k=<key>` | Builds the PDF in the organizer's own browser; "Save bingo-report-<ID>.pdf" | organizer / co-host | HUMAN (the address is a key to the report; it is e-mailed to the organizer, `reportlink` answers `url: null` to the AI) |
 | 11 | Refer & earn | `/partner` (links: `/?ref=<code>`) | Enrol: mobile, e-mail, name (optional), consent -> e-mailed 6-digit code -> partner key `cbp_...` shown once; "Show my sales" | sales person | HUMAN |
 | 12 | Terms, privacy, data processing | `/terms`, `/legal` (privacy at `/legal#privacy`), `/dpa`, `/subprocessors`, `/partner-terms`, `/organizer-guide` | Static information pages | anyone | YES (read-only; the AI may quote and point to them) |
 | 13 | 404 | any unknown path | friendly not-found page | | |
@@ -334,7 +334,7 @@ The AI calls `POST <L>/z/<ID>/publish` once: it returns `{needsOrganizer:true, c
 
 ## C18. Download the report (HUMAN)
 
-Within 24 hours of the game ending the organizer is e-mailed ONE link (`/report?e=<ID>&k=...`). The PDF is built in the organizer's own browser (parts of up to 1,500 people); press the **Save bingo-report-<ID>.pdf** button(s). Or in the console: card "Participant data" -> **Open the report now**; **New report link** makes a new address and kills the old one. The link works only until participants' details are deleted (22 hours after the end). The report holds every name and number: share it carefully. The AI can read `GET <L>/z/<ID>/reportlink` for `ready` and `sent` only.
+Within 24 hours of the game ending the organizer is e-mailed ONE link (`/report?e=<ID>&k=...`). The PDF is built in the organizer's own browser (parts of up to 1,500 people); press the **Save bingo-report-<ID>.pdf** button(s). Or in the console: card "Participant data" -> **Open the report now**; **New report link** makes a new address and kills the old one. The link works only until participants' details are deleted (22 hours after the end). Anyone who has the link can read the report: share it carefully. The report has no participant's name or mobile number (1.9.5). The AI can read `GET <L>/z/<ID>/reportlink` for `ready` and `sent` only.
 
 ## C19. Other downloads
 

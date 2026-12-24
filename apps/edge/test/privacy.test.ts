@@ -214,6 +214,13 @@ describe("the report and the deletion", () => {
     // the report page never receives a participant's name or mobile number
     expect(JSON.stringify(r.people)).not.toMatch(/"name"|"phone"/);
     expect(m.text).not.toMatch(/name and mobile number of every participant/);
+    // audit MN3: the data the page gets for the winners (base part) and the stored working copy carry no name or number either
+    expect(JSON.stringify(r.head)).not.toMatch(/Olga|Guest \d|Zed|98765|"phone"/);
+    for (const w of [...r.head.base.prizes.flatMap((p: any) => p.winners), ...r.head.base.lucky.flatMap((l: any) => l.winners)]) expect(Object.keys(w).sort()).toEqual(["atMs", "callNo", "confirmed", "given", "role", "seat", "verified"]);
+    const { openText } = await import("../src/pii");
+    const stored = await openText(env as any, (raw.query("SELECT v FROM kv WHERE k='rptc/PRV-1/0'").get() as any).v);
+    expect(stored).toBeTruthy();
+    expect(stored!).not.toMatch(/Olga|Guest \d|Zed|98765|"name"|"phone"/);
     for (const needle of ["The commitment to your data", "auto-deleted from the system within 24 hours", "DPDP", "GDPR", "California Consumer Privacy Act", "advertising", "encryption", "winners record", "Agreed by", "Prize given"]) expect(pdf).toContain(needle);
     expect(pdf).not.toMatch(/personal data(?! protection)/i);
     expect(pdf).not.toMatch(/the law requires|required by law/i);
@@ -266,6 +273,9 @@ describe("the report and the deletion", () => {
     expect((raw.query("SELECT COUNT(*) c FROM kv WHERE k LIKE 'rpt%' OR k LIKE 'seats-base%'").get() as any).c).toBe(0);
     const link = linkOf(sentReports[0]!);
     expect((await call("GET", `/api/report/PRV-1?k=${new URL(link).searchParams.get("k")}&part=base`)).status).toBe(404); // the link no longer opens anything
+    // audit MN3: the closed-link message says auto-deleted
+    const gone = await j(await call("GET", `/api/report/PRV-1?k=${new URL(link).searchParams.get("k")}&part=base`));
+    expect(gone.error).toMatch(/have been auto-deleted/);
     expect((raw.query("SELECT COUNT(*) c FROM winner").get() as any).c).toBe(3); // what, which round, when, which seat
     expect(JSON.stringify(raw.query("SELECT * FROM winner").all())).not.toMatch(/Olga|Guest|98765/);
     expect(raw.query("SELECT v FROM kv WHERE k='contact/PRV-1'").get()).toBeTruthy(); expect(raw.query("SELECT id FROM engagement").get()).toEqual({ id: "PRV-1" });
