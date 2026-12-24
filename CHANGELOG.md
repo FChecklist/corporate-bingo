@@ -2,7 +2,8 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
-## 1.9.9 (24 Dec 2026) - Terms match what Bingo keeps (deploy condition)
+## 1.9.9 (24 Dec 2026) - After the audit: the join screens and Terms 3.1 to 3.3 also cover e-mail ID games, joining by mobile number, and winners' details kept 365 days. `TERMS_VERSION` is not changed.
+- Terms match what Bingo keeps (deploy condition)
 
 Not deployed. No switch, price, payment or server change.
 

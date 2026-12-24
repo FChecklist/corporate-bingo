@@ -97,7 +97,7 @@ describe("REG-S0466 (D-15): the retention table is the owner's table", () => {
 
 describe("REG-S0434 / REG-S0442 (D-15): a timer's deletion says auto-deleted, and nothing says erase", () => {
   test("the retention promises a person reads say auto-deleted", () => {
-    expect(textOf(src("apps/web/public/terms.html"))).toContain("All information about participants is auto-deleted within 24 hours after the game.");
+    expect(textOf(src("apps/web/public/terms.html"))).toContain("Information about participants is auto-deleted within 24 hours after the game, except the details of winners, which are kept 365 days.");
     expect(textOf(src("apps/web/public/guide.html"))).toContain("Names and numbers are auto-deleted within 24 hours after the game.");
     const z = src("apps/web/public/z.js");
     expect(z).not.toContain("What is typed here is deleted within 24 hours"); expect(z).toContain("What is typed here is auto-deleted within 24 hours after the game.");

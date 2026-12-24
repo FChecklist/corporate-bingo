@@ -117,7 +117,7 @@
     const emp = (label, hint) => `<label for="emp">${label}</label><input id="emp" autocomplete="off" ${ek ? `inputmode="email" autocapitalize="none" maxlength="254"` : `autocapitalize="characters" maxlength="60"`} value="${ev}"><p class="zsmall" id="empHint" aria-live="polite" style="margin:2px 0 0"></p>${hint ? `<p class="zsmall" style="margin:2px 0 6px">${hint}</p>` : ""}`;
     if (personal) return "";
     // OWNER RULE (20 Nov 2026): an ID game has ONE box, the ID (employee, associate, vendor or customer ID: only words). No name, no mobile number, no e-mail. Spaces, dashes and symbols do not matter (A-1101, A 1101 and A/1101 are one ID).
-    if (vm === "id") return `<p class="zsmall" style="margin:0 0 6px">Enter your ID to join. If you are on the list, a card is made for you, for this game only. If not, the person who invited you is asked to say yes.</p>` + emp("Enter your ID", "") + `<p class="zsmall" style="margin:2px 0 6px">No name, mobile number or e-mail address is needed. What is typed here is auto-deleted within 24 hours after the game.</p>`;
+    if (vm === "id") return `<p class="zsmall" style="margin:0 0 6px">Enter your ID to join. If you are on the list, a card is made for you, for this game only. If not, the person who invited you is asked to say yes.</p>` + emp("Enter your ID", "") + `<p class="zsmall" style="margin:2px 0 6px">${INFO.idKind === "email" ? "No name or mobile number is needed." : "No name, mobile number or e-mail address is needed."} What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record.</p>`;
     if (vm === "both") return phone("Your mobile number", "") + emp(eo ? `Your ${IDN}` : `Your ${IDN} (employees only)`, eo ? "This game is for employees only." : "Not an employee? Leave this empty.");
     return needPhone ? phone("Your mobile number", "") : "";
   };
@@ -138,7 +138,7 @@
     <label for="emp">Employee, Associate, Vendor or Member ID</label><input id="emp" autocomplete="off" autocapitalize="characters" maxlength="60" value="${esc(J.emp)}"><p class="zsmall" id="empHint" aria-live="polite" style="margin:2px 0 0"></p>
     ${msg ? `<div class="zbanner bad" role="alert">${esc(msg)}</div>` : ""}
     <button class="zbtn" id="go">Ask to join the game</button>
-    <p class="zsmall">No name, mobile number or e-mail address is needed. What is typed here is auto-deleted within 24 hours after the game.</p>
+    <p class="zsmall">No name, mobile number or e-mail address is needed. What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record.</p>
     <p class="zsmall"><a href="/fair.html" target="_blank" rel="noopener">How the game is kept fair</a></p>
     ${DEMO ? "" : CBConsent.html("K4")}</div>`;
     const needPhone = J.mode === "needPhone" || INFO.joinPhone; // the organizer asked guests to give a mobile number, or the link was already opened elsewhere
@@ -153,7 +153,7 @@
     ${joinWho(personal, needPhone)}
     ${msg ? `<div class="zbanner bad" role="alert">${esc(msg)}</div>` : ""}
     <button class="zbtn" id="go" ${DEMO ? "" : 'data-needs="K4" disabled aria-disabled="true"'}>${(INFO.verify || "mobile") === "id" && !personal ? "Join the game" : "Get my card"}</button>
-    <p class="zsmall">${(INFO.verify || "mobile") === "id" ? "What is typed here is auto-deleted within 24 hours after the game. Your organizer sees it. Other participants do not." : "Your name is used for your card and, if you win, to hand over your prize. Your organizer sees it. Other participants do not."}</p>
+    <p class="zsmall">${(INFO.verify || "mobile") === "id" ? "What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record. Your organizer sees it. Other participants do not." : "Your name is used for your card and, if you win, to hand over your prize. Your organizer sees it. Other participants do not."}</p>
     <p class="spriv">You never pay to play.</p>
     <p class="zsmall"><a href="/fair.html" target="_blank" rel="noopener">How the game is kept fair</a></p>
     <p class="spriv"><a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p></div>`;
