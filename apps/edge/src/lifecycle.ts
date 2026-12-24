@@ -187,7 +187,7 @@ async function eraseRoles(env: Env, eid: string, now: number): Promise<void> {
     const m = await import("./console-pay"); await m.eraseConsoleRoles(env, eid, now);
     await env.DB.prepare("DELETE FROM kv WHERE k=?").bind(ROLE_ERASE + eid).run();
   } catch {
-    try { await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(ROLE_ERASE + eid, String(now)).run(); } catch { /* the database is not answering: the 365-day erasure tries again */ }
+    try { await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(ROLE_ERASE + eid, String(now)).run(); } catch { /* the database is not answering: the deletion at the end of the retention time tries again */ }
   }
 }
 const ROLE_ERASE = "roleerase/";
