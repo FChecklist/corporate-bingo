@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.9.9",
+    "date": "2026-12-24",
+    "commit": "unverified",
+    "title": "Terms match what Bingo keeps",
+    "changes": [
+      "Terms 4.1 no longer lists a who-played record, because Bingo keeps none after the 24-hour deletion.",
+      "Terms 3.2 says that taking part with an ID asks for no mobile number and no e-mail address.",
+      "For the team: deploy condition from the audit of pull request 43. Not deployed."
+    ]
+  },
+  {
     "version": "1.9.8",
     "date": "2026-12-24",
     "commit": "unverified",

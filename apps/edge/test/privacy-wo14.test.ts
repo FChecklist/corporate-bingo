@@ -2,7 +2,7 @@
 // Each test fails on 1.9.3 (master 7128c2d560) and passes on 1.9.4:
 //   AUD-BNG-03 (D-02)            the per-network write allowances (kv wlim/) are deleted after 2 days like the other network-address hashes, and docs/RETENTION.md says so;
 //   REG-S0424 (D-25)             a new game made without saying how people get in is an ID game; with ID-only joining no name is asked for or kept;
-//   REG-S0466 (D-15)             the Terms retention table follows the owner's table: participants 24 hours, winners and who-played record 365 days, payer and invoices as the law requires;
+//   REG-S0466 (D-15)             the Terms retention table follows the owner's table: participants 24 hours, winners 365 days, no who-played record, payer and invoices as the law requires;
 //   REG-S0434 / REG-S0442 (D-15) the retention promise says "auto-deleted" for a timer, and no page or text says erase;
 //   REG-S0426 (D-09)             the report mail carries a link (no attachment), 3 minutes after the end, and the code no longer says the report is e-mailed as a PDF.
 // No fixture here holds a real name, e-mail address or mobile number.
@@ -82,10 +82,10 @@ describe("REG-S0466 (D-15): the retention table is the owner's table", () => {
   const t = src("apps/web/public/terms.html");
   const table = t.slice(t.indexOf('<table class="retention">'), t.indexOf("</table>", t.indexOf('<table class="retention">')));
   const rows = [...table.matchAll(/<tr><td>([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g)].map((m) => [m[1], m[2], m[3]]);
-  test("participants 24 hours; winners and the who-played record 365 days; payer and invoices as the law requires; all by timer are auto-deleted", () => {
+  test("participants 24 hours; winners 365 days, no who-played record; payer and invoices as the law requires; all by timer are auto-deleted", () => {
     expect(rows).toContainEqual(["Participant data, codes, invitation records and requests", "Within 24 hours after the game ends", "Auto-deleted"]);
     expect(rows).toContainEqual(["The winners' record: who won which prize place", "365 days", "Auto-deleted"]);
-    expect(rows).toContainEqual(["The who-played record", "365 days", "Auto-deleted"]);
+    expect(rows.some((r) => /who-played/i.test(r[0]!))).toBe(false); // Bingo keeps no who-played record (lifecycle.ts)
     expect(rows).toContainEqual(["Payer details and invoices", "As the law requires", "Billing records are kept as the law requires."]);
     expect(rows.some((r) => r[0] === "Billing records")).toBe(false); // the old "Kept / For audit and tax" row is gone
   });

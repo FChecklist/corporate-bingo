@@ -185,6 +185,21 @@ describe("no refund machinery is left", () => {
 });
 
 
+describe("Confirming your payment (webhook kept after WO-23)", () => {
+  // The old checkout route answers 410, so the order made before its removal is written straight into the table.
+  test("the gateway's 'authorized' webhook alone shows confirming (and still nothing is Paid); it wears off after 30 minutes", async () => {
+    const t = await team();
+    raw.prepare("INSERT INTO payment (id, email, pack, currency, amount, tax, rzp_order_id, status, created_ms, meta, eid) VALUES ('pay_old', 'payer@acme.com', 300, 'INR', 1000, 0, 'order_old', 'created', ?, '{}', 'CAN-1')").run(T);
+    const body = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_w", order_id: "order_old", amount: 100000 } } } });
+    const sig = createHmac("sha256", "whsec").update(body).digest("hex");
+    const r = await handle(new Request("http://x/api/payments/webhook", { method: "POST", headers: { "x-razorpay-signature": sig }, body }), env as Env, T);
+    expect(r.status).toBe(200);
+    expect((await j(await call("GET", "/api/z/CAN-1/summary", undefined, t.master))).payment.status).toBe("confirming");
+    expect(raw.prepare("SELECT COUNT(*) AS c FROM payment WHERE status='paid'").get()).toEqual({ c: 0 });
+    expect((await j(await call("GET", "/api/z/CAN-1/summary", undefined, t.master, T + 31 * 60_000))).payment.status).toBe("pending");
+  });
+});
+
 describe("late payment starts 2 minutes after confirmation", () => {
   test("the first number comes 120 to 123 seconds after the payment is confirmed (was about 3 minutes)", async () => {
     const master = await start("boss@acme.com");
