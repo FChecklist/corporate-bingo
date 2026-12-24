@@ -1,6 +1,6 @@
 [
   {
-    "version": "1.9.5",
+    "version": "1.9.6",
     "date": "2026-12-24",
     "commit": "unverified",
     "title": "The game report has no row for any participant: no name, no mobile number (work order WO-14b; owner answer A on the PR 43 audit question)",
@@ -8,6 +8,17 @@
       "The report PDF has no list of everyone; the invite tree shows card seats only; winners are shown by card seat, as the winners record holds them; no participant's name or mobile number is read for the report or printed in it (REG-S0396)",
       "The report e-mail no longer says the report holds every participant's name and mobile number; the report, its page and its link message say 'auto-deleted' where they state a timer; the link-only mail (no attachment) is unchanged; the console, the AI hint and the docs no longer promise names and numbers in the report or call it the only copy; the invite tree stays, by card seat only (owner ruling A)",
       "The 365-day game log (REG-S1460) is analysed only and left for the owner; no schema, data, switch, price, payment code or Terms text is changed"
+    ]
+  },
+  {
+    "version": "1.9.5",
+    "date": "2026-12-24",
+    "commit": "unverified",
+    "title": "Bingo outside India: US$ and no Diwali in the console, the AI helper and the partner page; brochure.pdf rebuilt (work order WO-15; owner answer A on D-21)",
+    "changes": [
+      "Outside India the console shows a game for 10 people or fewer as US$ 0, offers no Diwali party and shows a US$ credit in US$; India sees what it saw before (REG-S0910, REG-S1150)",
+      "The AI guided path in a US time zone shows US$ only and no Diwali; the AI manual's examples use US Eastern time and no Diwali game code; the partner page shows US$ only outside India and a US$ commission in US$ (REG-S0910, REG-S1150)",
+      "brochure.pdf is rebuilt from its print page and now carries the owner's refund sentence; the footer version follows version.json; no switch, price, payment code or Terms version is changed"
     ]
   },
   {

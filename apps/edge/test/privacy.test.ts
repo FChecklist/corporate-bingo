@@ -248,7 +248,7 @@ describe("the report and the deletion", () => {
     // the blackout prize at seat 3 was handed over: one fewer "not yet" in the winners tables
     expect((r.text.match(/not yet/g) ?? []).length).toBe(wins - 1);
   });
-  test("WO-14b: a working copy stored before 1.9.5 with names and numbers is served without them", async () => {
+  test("WO-14b: a working copy stored before 1.9.6 with names and numbers is served without them", async () => {
     await prep();
     const end = await endBoundMs(env as any, raw.query("SELECT * FROM engagement WHERE id='PRV-1'").get());
     let guard = 0; while (!sentReports.length && guard++ < 20) await tick(end + 5 * 60_000);

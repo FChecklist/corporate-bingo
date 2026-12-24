@@ -245,7 +245,7 @@ async function reportStep(env: LifeEnv, e: any, life: { end_ms: number }, now: n
       for (const callNo of nums) st.tl.push({ callNo, atMs: (await callTimeMs(env, e, 1, callNo, sch)) ?? 0, present: 0, late: 0 });
     }
     if (st.next < st.total) {
-      // WO-14b (1.9.5, REG-S0396): the report has no row for any individual participant, so the sealed name and mobile number are not even read here:
+      // WO-14b (1.9.6, REG-S0396): the report has no row for any individual participant, so the sealed name and mobile number are not even read here:
       // the working copy below holds only seat, times, role and invite links (for the statistics and the invite tree by seat)
       const rows = (await env.DB.prepare("SELECT p.pid AS pid, p.joined_ms AS joined_ms, s.seq AS seq, COALESCE(s.jr,0) AS jr, s.role AS role, s.inv AS inv, s.dev AS dev, s.src AS src, pe.inviter AS via, pe.approved_by AS appr, pe.removed_ms AS rmv FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid LEFT JOIN person pe ON pe.eid=p.eid AND pe.ph=p.phone_hash WHERE p.eid=? ORDER BY COALESCE(s.seq, 1000000), p.pid LIMIT ? OFFSET ?").bind(eid, CHUNK, st.next).all<any>()).results ?? [];
       const people: ReportPerson[] = [];
@@ -323,7 +323,7 @@ export async function reportApi(env: LifeEnv, eid: string, url: URL, now = Date.
     const i = Number(url.searchParams.get("i"));
     if (!Number.isInteger(i) || i < 0 || i >= st.chunks) return json({ people: [] });
     const t = await openText(env, (await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`rptc/${eid}/${i}`).first<{ v: string }>())?.v);
-    // a working copy made before 1.9.5 may still hold a name and a mobile number: they are dropped here, so the report page never receives them
+    // a working copy made before 1.9.6 may still hold a name and a mobile number: they are dropped here, so the report page never receives them
     return json({ people: t ? (JSON.parse(t) as any[]).map(({ name: _n, phone: _p, ...keep }) => keep as ReportPerson) : [] });
   }
   const sch = await schedule(env, e);
@@ -336,7 +336,7 @@ export async function reportApi(env: LifeEnv, eid: string, url: URL, now = Date.
 async function baseData(env: LifeEnv, e: any, cfg: EngagementCfg, sch: Awaited<ReturnType<typeof schedule>>, st: RptState, email: string, sentAt: number, endMs: number, first: number): Promise<ReportData> {
   const eid = e.id as string;
   const wrows = (await env.DB.prepare("SELECT round, pattern, ordinal, seat, idx, at_ms, src FROM winner WHERE eid=? ORDER BY round, pattern, ordinal, seat").bind(eid).all<any>()).results ?? [];
-  // WO-14b (1.9.5, REG-S0396): a winner is reported as the winners record holds it, by card seat; no name or mobile number is opened for the report
+  // WO-14b (1.9.6, REG-S0396): a winner is reported as the winners record holds it, by card seat; no name or mobile number is opened for the report
   // (the hand-over details the winner confirmed stay in the prize record and the console, not in the report)
   const seatInfo = new Map<number, { role: string | null }>();
   for (const sNo of new Set(wrows.map((w: any) => w.seat as number))) {

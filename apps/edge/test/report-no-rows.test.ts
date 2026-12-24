@@ -1,4 +1,4 @@
-// CORP_TAMBOLA / Bingo 1.9.5, WO-14b, 2026-12-24, point REG-S0396.
+// CORP_TAMBOLA / Bingo 1.9.6, WO-14b, 2026-12-24, point REG-S0396.
 // The owner rule: the game report has NO row for any individual participant. These tests feed the report layout data that still carries names and
 // mobile numbers (as an older stored copy could) and check that none of them is printed: not in a list, not in the invite tree, not with a winner.
 // They also check the report says "auto-deleted" where it states a timer, and that the e-mail text no longer promises every participant's name and number.

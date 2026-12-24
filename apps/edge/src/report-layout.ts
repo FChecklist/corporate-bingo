@@ -1,6 +1,6 @@
 // The game report the organizer receives by e-mail: one PDF with the statistics, the prizes and winners (by card seat), the invite tree and a plain statement of what
 // is deleted and when. This file only lays data out; it knows nothing about the database (see lifecycle.ts for where the data comes from).
-// WO-14b (1.9.5, 2026-12-24, REG-S0396): the owner rule says the report has NO row for any individual participant, so no participant's name or mobile number is
+// WO-14b (1.9.6, 2026-12-24, REG-S0396): the owner rule says the report has NO row for any individual participant, so no participant's name or mobile number is
 // printed anywhere in it: not in a list, not in the invite tree, not with a winner (the winners record holds the card seat only). Even if an older stored copy of
 // the data still carries a name or a number, nothing here reads those fields.
 import { BRAND } from "./brand";

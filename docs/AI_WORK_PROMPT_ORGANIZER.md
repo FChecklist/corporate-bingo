@@ -334,7 +334,7 @@ The AI calls `POST <L>/z/<ID>/publish` once: it returns `{needsOrganizer:true, c
 
 ## C18. Download the report (HUMAN)
 
-Within 24 hours of the game ending the organizer is e-mailed ONE link (`/report?e=<ID>&k=...`). The PDF is built in the organizer's own browser (parts of up to 1,500 people); press the **Save bingo-report-<ID>.pdf** button(s). Or in the console: card "Participant data" -> **Open the report now**; **New report link** makes a new address and kills the old one. The link works only until participants' details are deleted (22 hours after the end). Anyone who has the link can read the report: share it carefully. The report has no participant's name or mobile number (1.9.5). The AI can read `GET <L>/z/<ID>/reportlink` for `ready` and `sent` only.
+Within 24 hours of the game ending the organizer is e-mailed ONE link (`/report?e=<ID>&k=...`). The PDF is built in the organizer's own browser (parts of up to 1,500 people); press the **Save bingo-report-<ID>.pdf** button(s). Or in the console: card "Participant data" -> **Open the report now**; **New report link** makes a new address and kills the old one. The link works only until participants' details are deleted (22 hours after the end). Anyone who has the link can read the report: share it carefully. The report has no participant's name or mobile number (1.9.6). The AI can read `GET <L>/z/<ID>/reportlink` for `ready` and `sent` only.
 
 ## C19. Other downloads
 

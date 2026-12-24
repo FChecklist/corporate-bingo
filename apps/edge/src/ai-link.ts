@@ -27,7 +27,7 @@ const ORG_ENDPOINTS: Endpoint[] = [
   { m: "GET", path: "map", what: "Everything you can get done for the organizer, who does each (you / the organizer taps once / only the organizer), and the address for each. ?format=json for data." },
   { m: "GET", path: "facts", what: "The 10 facts to answer questions about safety, privacy, law, cost and what the software does." },
   { m: "GET", path: "whoami", what: "Check that the link works and which role it has -> {kind}" },
-  { m: "GET", path: "z/schedule?at=2026-10-20T16:00:00%2B05:30&tz=Asia/Kolkata", what: "Turn a date and time (with time zone) into startRound -> {ok, startRound, startsInMinutes, startsAtIST}. Only reads. Must be in the future. At most 30 days ahead for a game that is not paid for yet (else code \"too-far\"); for a paid game add &e={id} and any day within 365 days of the payment is accepted." },
+  { m: "GET", path: "z/schedule?at=2026-10-20T16:00:00-04:00&tz=America/New_York", what: "Turn a date and time (with time zone) into startRound -> {ok, startRound, startsInMinutes, startsAtIST}. Only reads. Must be in the future. At most 30 days ahead for a game that is not paid for yet (else code \"too-far\"); for a paid game add &e={id} and any day within 365 days of the payment is accepted." },
   { m: "GET", path: "history", what: "The organizer's games and head-counts" },
   { m: "POST", path: "z", what: "Create a game. It is a draft nobody else can see. -> {ok, draft, openUrl}", body: "{id (4-40 letters, digits, - or _), startRound, callSeconds: 6|9|12|15, cap, closed?, tickets?, rounds?, rewards?, breaks?}" },
   { m: "GET", path: "z/{id}/summary", what: "Read back everything saved (time, speed, limit, tickets, rewards, breaks, rounds, invitations, head-count, status, consoleUrl). Use it to confirm details with the owner after every change." },
@@ -77,11 +77,11 @@ export const AI_CANNOT: { what: string; ask: string }[] = [
 const examples = (base: string, startRound: number) => {
   const q = (o: unknown) => encodeURIComponent(JSON.stringify(o));
   return [
-    `Read what is saved:        GET ${base}/z/DIWALI-2026/summary`,
-    `Create (mode without headers): GET ${base}/z?_method=POST&_body=${q({ id: "DIWALI-2026", startRound, callSeconds: 9, cap: 250 })}`,
-    `Change settings:           GET ${base}/z/DIWALI-2026/settings?_method=PATCH&_body=${q({ tickets: 2, rewards: [{ pattern: "blackout", ordinal: 1, text: "Voucher 50" }] })}`,
-    `Mark card 3 as host:     GET ${base}/z/DIWALI-2026/mark?_method=POST&_body=${q({ seat: 3, role: "host" })}`,
-    `Send a message to guests:  GET ${base}/z/DIWALI-2026/announce?_method=POST&_body=${q({ text: "Welcome! The game starts in 10 minutes." })}`,
+    `Read what is saved:        GET ${base}/z/TEAM-EVENT-2026/summary`,
+    `Create (mode without headers): GET ${base}/z?_method=POST&_body=${q({ id: "TEAM-EVENT-2026", startRound, callSeconds: 9, cap: 250 })}`,
+    `Change settings:           GET ${base}/z/TEAM-EVENT-2026/settings?_method=PATCH&_body=${q({ tickets: 2, rewards: [{ pattern: "blackout", ordinal: 1, text: "Voucher 50" }] })}`,
+    `Mark card 3 as host:     GET ${base}/z/TEAM-EVENT-2026/mark?_method=POST&_body=${q({ seat: 3, role: "host" })}`,
+    `Send a message to guests:  GET ${base}/z/TEAM-EVENT-2026/announce?_method=POST&_body=${q({ text: "Welcome! The game starts in 10 minutes." })}`,
   ];
 };
 
@@ -177,7 +177,7 @@ export function manualText(origin: string, key: string, role: LinkRole, now: num
 
 /** The numbered conversation both the manual and the header manifest teach. */
 export const CONVERSATION: string[] = [
-  "1. The event and the guests: what is the occasion (for example a Diwali party, a dealer meet, a town hall) and who takes part (employees, their families, dealers, customers, vendors). This is only context for your suggestions; nothing needs to be saved.",
+  "1. The event and the guests: what is the occasion (for example a dealer meet, a town hall) and who takes part (employees, their families, dealers, customers, vendors). This is only context for your suggestions; nothing needs to be saved.",
   "2. How many people at most. Recommend a limit a little above the headcount. See the sizes. Nothing is charged for building and publishing; the game does not begin until it is paid for (any time until the guest data is auto-deleted).",
   "3. Date and time, and their time zone (default Asia/Kolkata). The date must be at most 30 days ahead (the organizer can move a paid game to any day within 365 days of the payment). Turn it into startRound with GET {api}/z/schedule?at=<ISO time with offset> (this call only reads, so you may use it before the organizer has said yes). It must be in the future. Suggest at least 2 hours ahead so everyone can join.",
   "4. Calling speed: 6 seconds fast, 9 normal (recommended), 12 relaxed, 15 slow. A full game is about 9, 14, 18 or 22 minutes of calling.",
