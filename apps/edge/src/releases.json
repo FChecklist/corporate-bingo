@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.9.7",
+    "date": "2026-12-24",
+    "commit": "unverified",
+    "title": "The report page shows the deletion time in the game's own time zone (work order WO-15, D-21 A)",
+    "changes": [
+      "A game set to a zone outside India no longer reads in IST on the report page; an India game reads as before (REG-S0910, REG-S1150)"
+    ]
+  },
+  {
     "version": "1.9.6",
     "date": "2026-12-24",
     "commit": "unverified",

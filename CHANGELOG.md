@@ -2,6 +2,18 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.7 (24 Dec 2026) - The report page shows the game's own time, not IST
+
+Change: work order WO-15 (owner answer A on D-21), a gap left by 1.9.5, branch `fix/decision-bingo-us-clean-2026-12-23`. Not deployed. Nothing is switched on or off.
+Points: REG-S0910, REG-S1150.
+
+**What changed for you**
+- The report page (`report.js`) showed the deletion time in India time, labelled "IST", for every game. It now uses the game's own time zone (for example "Oct 21, 4:30 PM EDT"). An India game, or one with no zone saved, reads as before.
+- Not changed: the report PDF and the e-mails still state the end of the 365th day in IST (that is the rule's own clock), the old pay pages (payment code) and the shared pack screens.
+
+**For the next developer**
+- New guard: `apps/web/test/us-clean-report-1-9-7.test.ts`. Saved game files move to `cb-game-v49`.
+
 ## 1.9.6 (24 Dec 2026) - The game report has no row for any participant
 
 Change: work order WO-14b (owner answer A on the question raised in the audit of PR 43: the report has no per-participant rows), branch `fix/bingo-report-no-participant-rows-2026-12-24`. Not deployed. Nothing is switched on or off.

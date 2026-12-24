@@ -17,6 +17,12 @@
     i.onload = () => { try { const w = i.naturalWidth, h = i.naturalHeight, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, w, h).data, out = []; const hx = (n) => (n < 16 ? "0" : "") + n.toString(16); for (let k = 0; k < d.length; k += 4) out.push(hx(d[k]) + hx(d[k + 1]) + hx(d[k + 2])); res({ w, h, hex: out.join("") }); } catch { res(null); } };
     i.onerror = () => res(null); i.src = url;
   });
+  // 1.9.7 (WO-15, D-21 A): the time is shown in the game's own time zone. An India game, or one with no zone saved, reads as before ("... IST").
+  const when = (ms, tz) => {
+    const o = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true };
+    if (tz && tz !== "Asia/Kolkata") return new Date(ms).toLocaleString("en-US", { ...o, timeZone: tz, timeZoneName: "short" });
+    return new Date(ms).toLocaleString("en-IN", { ...o, timeZone: "Asia/Kolkata" }) + " IST";
+  };
   const files = [];
   const save = (bytes, name) => { const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })); files.push({ url, name }); };
   async function run() {
@@ -38,7 +44,7 @@
       for (let k = 0; k < parts; k++) { pg(`Laying out part ${k + 2} of ${total}…`); await new Promise((r) => setTimeout(r, 10)); save(RPT.layoutPeoplePart(base, people.slice(k * head.partSize, (k + 1) * head.partSize), k + 1, parts), `bingo-report-${EID}-part-${k + 2}-of-${total}-people.pdf`); }
     }
     draw(`<div class="zcard"><h2>Your report is ready</h2>
-      <p class="zsmall">It was made on this device. Save it now: the participants' details are auto-deleted from the system by ${esc(new Date(base.personalDeleteAtMs).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }))} IST, and this report cannot be made after that.</p>
+      <p class="zsmall">It was made on this device. Save it now: the participants' details are auto-deleted from the system by ${esc(when(base.personalDeleteAtMs, base.tz))}, and this report cannot be made after that.</p>
       ${files.map((f) => `<p><a class="zbtn" style="display:inline-flex;text-decoration:none;align-items:center" href="${f.url}" download="${esc(f.name)}">Save ${esc(f.name)}</a></p>`).join("")}
       <p class="zsmall">You can share this link with a Host. Anyone who has it can read the report, so share it carefully. Open it again later to include any prize you have since marked as given.</p></div>`);
   }
