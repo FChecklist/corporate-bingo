@@ -13,6 +13,9 @@
     return j;
   };
   const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  // 1.9.5 (WO-15, owner answer A on D-21): a commission is shown in the currency of its sale (the server sends it with each row), so a US$ sale never reads as rupees.
+  const dollars = (n) => "US$ " + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const inCur = (n, cur) => (cur === "USD" ? dollars(n) : inr(n));
   const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const S = { linkToken: (/^[0-9a-f]{48}$/.test(q.get("t") || "") ? q.get("t") : ""), note: "", err: "", me: null, fresh: null , f: { ph: "", em: "", nm: "" }};
 
@@ -66,12 +69,16 @@
   }
   function dashView() {
     const m = S.me; const t = m.totals;
+    // the server's totals count rupee sales only; US$ sales are added up here from the same rows, and shown next to them
+    const usdOf = (st) => m.sales.filter((s) => s.currency === "USD" && s.status === st && typeof s.amount === "number").reduce((a, s) => a + s.amount, 0);
+    const usdEarned = usdOf("accrued") + usdOf("paid"), usdPaid = usdOf("paid");
+    const both = (rupees, usd) => [rupees || !usd ? inr(rupees) : "", usd ? dollars(usd) : ""].filter(Boolean).join(" · ");
     const fresh = S.fresh ? `<div class="zbanner ok">You are in. You stay signed in on this phone or laptop. On another device, or if you ever sign out, just sign in with your e-mail again: nothing to remember.</div>` : "";
-    const rows = m.sales.length ? `<table><tr><th>Date</th><th>Pack</th><th>Status</th><th>Commission</th></tr>${m.sales.map((s) => `<tr><td>${day(s.date)}</td><td>${s.pack ? "up to " + s.pack : "-"}</td><td>${statusText(s)}</td><td>${s.amount === null ? "to be announced" : inr(s.amount)}</td></tr>`).join("")}</table>` : `<p class="zsmall" style="margin:0">No sales yet. Share your link to get started.</p>`;
+    const rows = m.sales.length ? `<table><tr><th>Date</th><th>Pack</th><th>Status</th><th>Commission</th></tr>${m.sales.map((s) => `<tr><td>${day(s.date)}</td><td>${s.pack ? "up to " + s.pack : "-"}</td><td>${statusText(s)}</td><td>${s.amount === null ? "to be announced" : inCur(s.amount, s.currency)}</td></tr>`).join("")}</table>` : `<p class="zsmall" style="margin:0">No sales yet. Share your link to get started.</p>`;
     return `<div class="zhead"><b>Corporate Bingo · Refer &amp; earn</b><button class="zsnd" id="out">Sign out</button></div>${fresh}
       ${m.state !== "active" ? `<div class="zbanner warn">Your partner account is paused. Please write from the contact page.</div>` : ""}
       <div class="zcard"><h2>Your link</h2>${shareBlock(m.code, m.link)}</div>
-      <div class="zgrid"><div class="zcard"><h2>Sales</h2><div class="zstat">${t.sales}</div></div><div class="zcard"><h2>Earned so far</h2><div class="zstat">${inr(t.accruedInr + t.paidInr)}</div><p class="zsmall" style="margin:4px 0 0">${t.paidInr ? inr(t.paidInr) + " paid" : "None paid yet"}</p></div></div>
+      <div class="zgrid"><div class="zcard"><h2>Sales</h2><div class="zstat">${t.sales}</div></div><div class="zcard"><h2>Earned so far</h2><div class="zstat">${both(t.accruedInr + t.paidInr, usdEarned)}</div><p class="zsmall" style="margin:4px 0 0">${t.paidInr || usdPaid ? both(t.paidInr, usdPaid) + " paid" : "None paid yet"}</p></div></div>
       ${!m.rateAnnounced && t.waitingForRate ? `<div class="zbanner info">${t.waitingForRate} sale${t.waitingForRate === 1 ? " is" : "s are"} counted for you. The commission will be announced soon and applied to them.</div>` : ""}
       <div class="zcard"><h2>Your sales</h2>${rows}<p class="zsmall">A person who opens your link counts for ${m.attributionDays} days. Buyers' details are never shown.</p></div>
       <p class="zsmall"><a href="#" id="pclose">Close my partner account</a></p>`;
@@ -129,15 +136,23 @@
   const RATE = 0.5, packs = (window.TB && window.TB.PACKS) || [];
   const money = (n) => "₹" + Number(n).toLocaleString("en-IN", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const usd = (n) => "US$ " + Number(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
-  const both = (p, f = 1) => money(p[1] * f) + " / " + usd(p[2] * f); // rupees and US dollars side by side
+  // 1.9.5 (WO-15, D-21 A): the same rule as the price cups (common.js TB.currency: the visitor's own choice, else the IP). In India: rupees and US dollars side by side, as before.
+  // Everywhere else: US dollars only, no rupees.
+  const usView = !!(window.TB && window.TB.currency && window.TB.currency() === "USD");
+  const both = (p, f = 1) => (usView ? usd(p[2] * f) : money(p[1] * f) + " / " + usd(p[2] * f));
   const table = document.getElementById("earn-table");
   if (table && packs.length) {
     table.innerHTML = `<div class="rrow rh" role="row"><span>Pack</span><span>Software price</span><span>You earn, first purchase (50%)</span></div>` + packs.map((p, i) => `<div class="rrow${i === 2 ? " hot" : ""}" role="row"><span>Up to <b>${p[0].toLocaleString("en-IN")}</b> people</span><span>${both(p)}</span><span><b class="e">${both(p, RATE)}</b> per sale</span></div>`).join("");
-    const top = document.getElementById("top-earn"); if (top) top.textContent = money(Math.floor(packs[packs.length - 1][1] * RATE)) + " / " + usd(Math.floor(packs[packs.length - 1][2] * RATE));
+    const top = document.getElementById("top-earn"); if (top) top.textContent = (usView ? "" : money(Math.floor(packs[packs.length - 1][1] * RATE)) + " / ") + usd(Math.floor(packs[packs.length - 1][2] * RATE));
     const sel = document.getElementById("calc-pack"), n = document.getElementById("calc-n"), out = document.getElementById("calc-out"), nv = document.getElementById("calc-nv");
     sel.innerHTML = packs.map((p, i) => `<option value="${i}"${i === 2 ? " selected" : ""}>Up to ${p[0].toLocaleString("en-IN")} people (${both(p)})</option>`).join("");
-    const calc = () => { nv.textContent = n.value; const k = Number(n.value) * RATE, pk = packs[Number(sel.value)]; out.textContent = money(k * pk[1]) + " / " + usd(k * pk[2]); };
+    const calc = () => { nv.textContent = n.value; const k = Number(n.value) * RATE, pk = packs[Number(sel.value)]; out.textContent = (usView ? "" : money(k * pk[1]) + " / ") + usd(k * pk[2]); };
     sel.onchange = calc; n.oninput = calc; calc();
+    // outside India: the page's own example (the Small cup, 50% on the first purchase, 20% on a repeat, as the page says) and "0 to join", in US dollars
+    if (usView) {
+      const cup = packs[0], put = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      put("ex-cup", usd(cup[2])); put("ex-first", usd(cup[2] * RATE)); put("ex-repeat", usd(cup[2] * 0.2)); put("join-zero", usd(0));
+    }
   }
   // the sticky "get my link" bar steps aside while the form (or the last call to action) is on screen
   try {

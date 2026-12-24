@@ -2,6 +2,22 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.5 (24 Dec 2026) - Bingo outside India: US$ and no Diwali in the console, the AI helper and the partner page; brochure.pdf rebuilt
+
+Change: work order WO-15 (owner answer A on D-21 of 23 Dec 2026: Razorpay international is the only foreign gateway, and Bingo's US pages are cleaned), branch `fix/decision-bingo-us-clean-2026-12-24`. Not deployed. Nothing is switched on or off.
+Points: REG-S0910 and REG-S1150 (console, AI helper, partner page, brochure). Checked, already true, not changed: the footer version (it follows `version.json` through `releases.json` since 1.8.0; the live 1.4.0 was an old deployment) and the console times (the organizer's own time zone, saved with the game). Left for the owner: replacement US examples (the words), the AI manual's "default Asia/Kolkata" (the server's default zone for a game sent without one), the partner page's 20% repeat line, and a real US$ payment (never made here).
+
+**What changed for you**
+- Console: outside India the free game reads "US$ 0" (the step 2 chip and note, Publish, Pay and the demo message), the occasion list has no "Diwali party", and the gift card hint has no rupee example. A credit from a US$ payment is shown in US$, not as rupees. A console in India time shows exactly what it showed before.
+- AI helper: in a US (or any other non-India) time zone the guided path lists the sizes and reads the game back in US$ only, and offers no Diwali occasion; a link that still says Diwali reads as the plain corporate event there. India time is unchanged. The AI manual's examples use a US Eastern time (`2026-10-20T16:00:00-04:00`, `America/New_York`) and the game code TEAM-EVENT-2026 instead of DIWALI-2026; the occasion question no longer gives a Diwali party as an example. The manual's size line (rupees and US$, for organizers everywhere) is not changed.
+- Partner page: a visitor outside India (the same rule as the price cups: their own choice, else the IP) sees the earnings table, the top figure, the calculator, the example and "0 to join" in US$ only; India still sees rupees and US$ side by side. On the partner's own page a commission shows the currency of its sale, and US$ earnings are added up from the rows (the server's totals count rupee sales only).
+- Brochure: `brochure.pdf` is rebuilt from `apps/web/tools/brochure-print.html` (`node tools/make-brochure.mjs`, headless Chrome on the builder's laptop). It now carries the owner's refund sentence instead of "Refunds are not given". It shows US$ and rupees side by side, as its test requires.
+- Not changed: payment code, prices, the seller name, `RAZORPAY_INTERNATIONAL`, `PAY_VIA_CONSOLE`, `CLAIM_HOLD`, `TEST_MODE`, `DEMO_GAME`, `SEND_ENABLED`, `ID_ONLY`, `TERMS_VERSION`, the server's default time zone, the old pay pages (`pay.js`, `paykit.js`, `paylink.js`), and the shared new organizer screens (`pack/zc-flow.js`, edited only in the console repo).
+
+**For the next developer**
+- New guard: `apps/web/test/us-clean-1-9-5.test.ts` (console in New York and in India, the AI path in US Eastern and India time, the AI manual, the partner page outside and inside India and the partner's own page, the brochure text). Moved on purpose: `apps/web/test/price-table.test.ts` (the partner example amounts sit in spans `ex-cup`, `ex-first`, `ex-repeat`).
+- Version 1.9.5 in `version.json`, both `package.json` files, `apps/edge/src/releases.json`, `KNOWLEDGE.md`, `site-shell.gen.ts` and the version line of every page footer. Saved game files move to `cb-game-v47` (`zsw.js` and `autoupdate.js` together), because `zc.js` and the footers changed.
+
 ## 1.9.4 (24 Dec 2026) - Joining by the ID only, the owner's retention table and "auto-deleted"
 
 Change: work order WO-14 (owner answers A on D-02, D-09, D-15 and D-25 of 23 Dec 2026), branch `fix/decision-bingo-privacy-2026-12-23`. Not deployed. Nothing is switched on or off.
