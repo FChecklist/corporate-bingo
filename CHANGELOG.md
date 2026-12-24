@@ -4,6 +4,9 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 
 ## Unreleased (PR 48, audit fixes)
 
+Merge 385ccae9, audited head 8c45cebd. Not deployed.
+
+- WO-23: Bingo's own Razorpay checkout and the old pay routes are removed; payment goes only through the console. The old pay pages redirect to the console and the old order routes answer 410. `PAY_VIA_CONSOLE` is not changed.
 - Mails, pages and AI texts no longer say that credit held by this game can be spent on another game; they say it cannot and where to ask. No record is changed.
 - "Copy payment link" and its 7-day text are removed. An old e-mailed pay link now opens its own game in the console.
 
