@@ -303,9 +303,9 @@ const bodyFor = (eid: string, d: ReportData, link: string) => [
   `Your game ${eid} has ended. Your complete report is ready: when the game started, how many people took part at each stage, every prize and the card that won it, the invite tree and all statistics.`, ``,
   `Open it here (the PDF is built on your own computer or phone, so this link is all that is sent):`,
   link, ``,
-  `The link works until ${istFull(reportLinkUntil(d.endMs))}; the participants' details are auto-deleted at ${istFull(d.personalDeleteAtMs)}, as promised. Please open it and save the PDF before then: the report cannot be made after that. You can share the link with your co-host; anyone who has it can read the report, so share it carefully. Winners confirm the name and mobile number their prize goes to on their own phone; the report shows whether you have handed the prize over, so open it again after you have ticked "Prize given" in your console.`, ``,
+  `The link works until ${istFull(reportLinkUntil(d.endMs))}; the participants' details are auto-deleted at ${istFull(d.personalDeleteAtMs)}, as promised. Details of winners are the exception: they are kept 365 days. Please open it and save the PDF before then: the report cannot be made after that. You can share the link with your co-host; anyone who has it can read the report, so share it carefully. Winners confirm the name and mobile number their prize goes to on their own phone; the report shows whether you have handed the prize over, so open it again after you have ticked "Prize given" in your console.`, ``,
   `What happens to the data:`,
-  `- By ${istFull(d.personalDeleteAtMs)} (within 24 hours of the game ending) every participant's name, mobile number, seat, join record and invite record is auto-deleted from the system.`,
+  `- By ${istFull(d.personalDeleteAtMs)} (within 24 hours of the game ending) every participant's name, mobile number, seat, join record and invite record is auto-deleted from the system. Details of winners are the exception: they are kept 365 days.`,
   `- For 365 days only these are kept: the organizer, host and co-host details, the log of what your AI assistant did, and the winners record (which prize, which round, what time, which seat, and the name and mobile number each winner confirmed so the prize can be handed over, with whether it was given).`,
   `- Everything about this game is auto-deleted at 00:00 hours IST on ${istDate(d.fullDeleteAtMs)} (the end of the 365th day). Billing data is kept for audit and tax reasons.`,
   ``,
@@ -330,7 +330,7 @@ export async function reportApi(env: LifeEnv, eid: string, url: URL, now = Date.
   const e = await env.DB.prepare("SELECT * FROM engagement WHERE id=?").bind(eid).first<any>();
   const life = await env.DB.prepare("SELECT * FROM life WHERE eid=?").bind(eid).first<any>();
   const st: RptState | null = JSON.parse((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`rpt/${eid}`).first<{ v: string }>())?.v ?? "null");
-  if (!e || !life || !st || (st.stage !== "send" && st.stage !== "done") || now >= reportLinkUntil(life.end_ms)) return json({ error: "This report is not ready, or the link has closed and the participants' details are being or have been auto-deleted (that happens within 24 hours of the game ending, as promised).", code: "gone" }, 404);
+  if (!e || !life || !st || (st.stage !== "send" && st.stage !== "done") || now >= reportLinkUntil(life.end_ms)) return json({ error: "This report is not ready, or the link has closed and the participants' details are being or have been auto-deleted (that happens within 24 hours of the game ending, as promised). Details of winners are the exception: they are kept 365 days.", code: "gone" }, 404);
   await env.DB.prepare("INSERT OR IGNORE INTO kv(k,v) VALUES(?,?)").bind(`rptopen/${eid}`, String(now)).run();
   const part = url.searchParams.get("part");
   if (part === "people") {
@@ -383,7 +383,7 @@ async function remindReport(env: LifeEnv, e: any, life: any, now: number) {
   const email = contact ? (JSON.parse(contact.v).email as string) : null;
   await env.DB.prepare("INSERT OR IGNORE INTO kv(k,v) VALUES(?,?)").bind(`rptremind/${eid}`, String(now)).run();
   if (!email) return;
-  await sendReportMail(env, email, `Reminder: open your Corporate Bingo report ${eid} before ${istFull(reportLinkUntil(life.end_ms), tzOfRow(e))}`, `Hello,\n\nYour game ${eid} report has not been opened yet. The link closes at ${istFull(reportLinkUntil(life.end_ms), tzOfRow(e))} and the participants' details are auto-deleted at ${istFull(personalDeleteAt(life.end_ms), tzOfRow(e))}, and the report cannot be made after that.\n\nOpen it here and save the PDF:\n${await reportLink(env, eid)}\n\nCorporate Bingo`, []);
+  await sendReportMail(env, email, `Reminder: open your Corporate Bingo report ${eid} before ${istFull(reportLinkUntil(life.end_ms), tzOfRow(e))}`, `Hello,\n\nYour game ${eid} report has not been opened yet. The link closes at ${istFull(reportLinkUntil(life.end_ms), tzOfRow(e))} and the participants' details are auto-deleted at ${istFull(personalDeleteAt(life.end_ms), tzOfRow(e))}, and the report cannot be made after that. Details of winners are the exception: they are kept 365 days.\n\nOpen it here and save the PDF:\n${await reportLink(env, eid)}\n\nCorporate Bingo`, []);
 }
 
 // ------------------------------------------------------------------------------------------------ games that did not start

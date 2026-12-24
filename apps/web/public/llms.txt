@@ -21,4 +21,4 @@ The organizer has a personal link of the form https://bingo.corporatetambola.com
 ## Honest limits
 - The words are "designed to follow" India's DPDP Act 2023, the EU GDPR and the US CCPA: this is a statement of intent, not a certificate. There is no outside certification such as ISO 27001 or SOC 2.
 - Cheating is very hard, not impossible.
-- Guests' names and mobile numbers are auto-deleted within 24 hours after a game ends; the organizer's details and the winners' record are kept 365 days, then deleted.
+- Guests' names and mobile numbers are auto-deleted within 24 hours after a game ends; the organizer's details and the winners' record are kept 365 days, then deleted. Details of winners are the exception: they are kept 365 days.

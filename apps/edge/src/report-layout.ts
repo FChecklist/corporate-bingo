@@ -59,7 +59,7 @@ export function layoutReport(d: ReportData): Uint8Array {
   ], [0.93, 0.96, 1], NAVY);
 
   pdf.box("What is kept, and what is deleted", [
-    `Within 24 hours of the game ending, and no later than ${istFull(d.personalDeleteAtMs, d.tz)}, every participant's name, mobile number, join record, card assignment and invite link record is auto-deleted from the system. After that nobody at Corporate Bingo, and nothing in the software or database, holds them.`,
+    `Within 24 hours of the game ending, and no later than ${istFull(d.personalDeleteAtMs, d.tz)}, every participant's name, mobile number, join record, card assignment and invite link record is auto-deleted from the system. After that nobody at Corporate Bingo, and nothing in the software or database, holds them. Details of winners are the exception: they are kept 365 days.`,
     "For 365 days, only these are kept: (1) the details of the organizer, host and co-hosts (name, e-mail, mobile number); (2) the winners record: which prize, which round, at what time, and the card seat number; and (3) the name (and mobile number, if given) each winner confirmed for the prize hand-over, with the date it was given. The winners record itself holds no names or numbers.",
     `Everything about this game, including those two records, is auto-deleted at 00:00 hours (IST) on ${istDate(d.fullDeleteAtMs)}, which is the end of the 365th day. Billing data is kept for audit and tax reasons.`,
     "You can reuse the people list in another game until it is auto-deleted (the reuse button in your console).",
@@ -146,7 +146,7 @@ export function layoutReport(d: ReportData): Uint8Array {
 
   pdf.h1("7. The commitment to your data");
   pdf.box("All of it is auto-deleted. Here is exactly what, and when.", [
-    `1. Everything about the people in this game (every name, mobile number, seat, join record and invite record) is auto-deleted from the system within 24 hours of the game ending, and no later than ${istFull(d.personalDeleteAtMs, d.tz)}. After that none of it is held.`,
+    `1. Everything about the people in this game (every name, mobile number, seat, join record and invite record) is auto-deleted from the system within 24 hours of the game ending, and no later than ${istFull(d.personalDeleteAtMs, d.tz)}. Details of winners are the exception: they are kept 365 days. After that none of it is held.`,
     "2. Only these are kept, for 365 days: the details of the organizer, host and co-hosts (name, e-mail address and mobile number), the winners record (which prize, which round, at what time, which seat number), and the name (and mobile number, if given) each winner confirmed for the prize hand-over. The winners record itself has no names and no mobile numbers.",
     `3. At 00:00 hours IST on ${istDate(d.fullDeleteAtMs)}, the end of the 365th day, everything else is auto-deleted too. Billing data is kept for audit and tax reasons.`,
     "4. Names and mobile numbers are stored encrypted while they are held.",
@@ -206,7 +206,7 @@ export function layoutPeoplePart(d: ReportData, people: ReportPerson[], k: numbe
   pdf.para("Corporate Bingo", { font: "F2", size: 11, color: GOLD, gap: 2 });
   pdf.para(`People, part ${k} of ${n}  |  Game ${d.engagementId}`, { font: "F2", size: 16, color: WHITE });
   pdf.y = pdf.H - 70 - 14;
-  pdf.box("Sent to you", [`E-mail address: ${d.organizerEmail}`, `Sent on: ${istFull(d.sentAtMs, d.tz)}  (${utcFull(d.sentAtMs)})`, `All data about the people is auto-deleted from the system by ${istFull(d.personalDeleteAtMs, d.tz)} and is not in these PDFs. Keep these PDFs safe: they cannot be made again after the link closes.`], [0.93, 0.96, 1], NAVY);
+  pdf.box("Sent to you", [`E-mail address: ${d.organizerEmail}`, `Sent on: ${istFull(d.sentAtMs, d.tz)}  (${utcFull(d.sentAtMs)})`, `All data about the people is auto-deleted from the system by ${istFull(d.personalDeleteAtMs, d.tz)} and is not in these PDFs. Details of winners are the exception: they are kept 365 days. Keep these PDFs safe: they cannot be made again after the link closes.`], [0.93, 0.96, 1], NAVY);
   treeSection(pdf, people);
   return pdf.build();
 }

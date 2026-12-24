@@ -2,6 +2,19 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.9 (24 Dec 2026) - The "what do you hold about me" answer, the list-already-deleted message and the page-generator sources say that details of winners are kept 365 days.
+- The report PDF, the report e-mails and the report-link message say that details of winners are kept 365 days.
+- Every page, help, brochure and AI text that says participant details are deleted within 24 hours now states that winners' details are kept 365 days.
+- After the audit: the join screens and Terms 3.1 to 3.3 also cover e-mail ID games, joining by mobile number, and winners' details kept 365 days. `TERMS_VERSION` is not changed.
+- Terms match what Bingo keeps (deploy condition)
+
+Not deployed. No switch, price, payment or server change.
+
+- Terms 4.1: the "who-played record, 365 days" row is removed. Bingo keeps no such record after the 24-hour deletion (audit of PR 43, M1).
+- Terms 3.2: "Taking part with an ID asks for no mobile number and no e-mail address." The old line said none was taken or kept, but the server still accepts them from a non-standard client. The consent version is not changed.
+- Tests: the webhook "authorized shows confirming" test, removed with the old checkout tests in WO-23, is back in `cancel.test.ts`.
+- Page footers 1.9.9 and phone cache `cb-game-v51`.
+
 ## Unreleased (PR 48, audit fixes)
 
 Merge 385ccae9, audited head 8c45cebd. Not deployed.
