@@ -7,3 +7,4 @@ export const PAYLINK_SCHEMA: string[] = [
 
 /** The smallest pack that holds the game's limit, or null when the game needs a custom arrangement. */
 export const packFor = (cap: number): number | null => PACKS.find((x) => x[0] >= cap)?.[0] ?? null;
+

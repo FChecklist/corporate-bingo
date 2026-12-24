@@ -733,8 +733,10 @@
   // ---------- cancel the game (Organizer and Host): three taps, each more serious; the server wants confirmations: 3 ----------
   const CANCEL_NO = "This game cannot be cancelled now.";
   const CREDIT_LINE = "A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."; // the cancel rule plus the owner's one refund sentence, exact (1.9.3, WO-12, D-06 answer A; same words as MONEYPENNY_CREDIT_LINE in apps/edge/src/console-words.ts)
+  /** WO-23: the approved words for credit this game holds itself (same sentence as HELD_CREDIT_LINE on the server). */
+  const HELD_LINE = "This credit cannot be used to pay for another game here. To ask about an unused credit, write to hello@corporatetambola.com.";
   /** "Your credit: ₹ 2,358.82, valid until 14 Jun 2027." (no refund: a paid game that is cancelled becomes credit for 365 days) */
-  const creditText = (c) => (c ? `Your credit: ${money(c.amountInr)}, valid until ${dayIst(c.expiresMs)}.` : "");
+  const creditText = (c) => (c ? `Your credit: ${money(c.amountInr)}, valid until ${dayIst(c.expiresMs)}. ${HELD_LINE}` : "");
   const cloneButton = () => (canRun() && eid ? `<div class="zc-chips zc-gap"><button type="button" class="zc-btn zc-btn-s zc-btn-alt" data-clonebtn="1">Create a new game like this one</button></div>` : "");
   /** A cancelled PAID game can be moved to any date within 365 days of the payment (the payment stays with the game as its credit). */
   function moveBlock() {
@@ -742,14 +744,14 @@
     if (!I.rescheduleUntilMs) return "";
     if (M.done) return `<p class="zc-small" id="movedone" role="status"><b>Your game is moved.</b> Send your guests the link again: they need to join again.</p>`;
     const until = esc(dayIst(I.rescheduleUntilMs));
-    if (I.canReschedule === false) return `<p class="zc-small" id="movecant">${I.consoleCredit ? esc(I.rescheduleReason || "This game can no longer be moved.") : "This game can no longer be moved. Your payment stays as credit for a new game."}</p>`; // paid through the console: its money came back as Moneypenny Credits, so it can never be moved back
-    return `<div id="moveblock"><p class="zc-small"><b>You can move this game to a new date until ${until}.</b> Your payment then stays with this game and nothing more is due. If you use the credit for another game first, this game can no longer be moved.</p><div class="zc-chips"><input type="datetime-local" id="movedt" aria-label="New date and time"> <button type="button" class="zc-btn zc-btn-s" id="movego"${M.busy ? " disabled" : ""}>Move your game to this date</button></div>${M.err ? `<p class="zc-small zc-warnt" role="status" id="moveerr">${esc(M.err)}</p>` : ""}</div>`;
+    if (I.canReschedule === false) return `<p class="zc-small" id="movecant">${I.consoleCredit ? esc(I.rescheduleReason || "This game can no longer be moved.") : "This game can no longer be moved. " + HELD_LINE}</p>`; // paid through the console: its money came back as Moneypenny Credits, so it can never be moved back
+    return `<div id="moveblock"><p class="zc-small"><b>You can move this game to a new date until ${until}.</b> Your payment then stays with this game and nothing more is due.</p><div class="zc-chips"><input type="datetime-local" id="movedt" aria-label="New date and time"> <button type="button" class="zc-btn zc-btn-s" id="movego"${M.busy ? " disabled" : ""}>Move your game to this date</button></div>${M.err ? `<p class="zc-small zc-warnt" role="status" id="moveerr">${esc(M.err)}</p>` : ""}</div>`;
   }
   function cancelBlock() {
     if (!canRun() || !S.info || S.draft) return "";
     const C = S.cancel || { stage: 0 }, name = (S.cfg && S.cfg.name) || (S.info && S.info.name) || "this game";
     const IC = Object.assign({}, S.info, S.sum);
-    if (isCancelled()) return `<div class="zc-block" id="cancelled"><h3>This game was cancelled</h3>${small("Guests see that the game was cancelled. Nothing more is needed from you.")}${IC.consoleCredit ? `<p class="zc-small" id="creditnote">${esc(IC.creditLine || CREDIT_LINE)}</p>` : C.credit ? `<p class="zc-small" id="creditnote"><b>Your payment of ${esc(money(C.credit.amountInr))} stays as credit until ${esc(dayIst(C.credit.expiresMs))}.</b> Use it for your next game.</p>` : small(esc(CREDIT_LINE))}${moveBlock()}${cloneButton()}</div>`;
+    if (isCancelled()) return `<div class="zc-block" id="cancelled"><h3>This game was cancelled</h3>${small("Guests see that the game was cancelled. Nothing more is needed from you.")}${IC.consoleCredit ? `<p class="zc-small" id="creditnote">${esc(IC.creditLine || CREDIT_LINE)}</p>` : C.credit ? `<p class="zc-small" id="creditnote"><b>Your payment of ${esc(money(C.credit.amountInr))} stays as credit until ${esc(dayIst(C.credit.expiresMs))}.</b> ${HELD_LINE}</p>` : small(esc(CREDIT_LINE))}${moveBlock()}${cloneButton()}</div>`;
     let b = "";
     if (C.stage === 0) b = small("You can cancel before the game starts. Guests will be told.") + `<div class="zc-chips"><button type="button" class="zc-btn zc-btn-s zc-btn-bad" id="cancelopen">Cancel this game</button></div>`;
     else if (C.err) b = `<p class="zc-small zc-warnt" role="status">${esc(C.err)}</p><div class="zc-chips"><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="cancelback">Close</button></div>`;

@@ -7,7 +7,7 @@
 // Nothing here may carry an AI link (mails.ts is the only place that builds those).
 import { zoneStamp, tzOfRow } from "./tz";
 import { creditExpiryMs, creditFromPayment, creditLastDay, mailTeam, NO_REFUND_LINE, restoreCreditUses, rs, teamEmails, type CreditRow } from "./credit";
-import { CONSOLE_CREDIT_REOPEN, MONEYPENNY_CREDIT_LINE } from "./console-words";
+import { CONSOLE_CREDIT_REOPEN, HELD_CREDIT_LINE, MONEYPENNY_CREDIT_LINE } from "./console-words";
 import type { PayEnv } from "./pay";
 import type { D1 } from "./worker";
 
@@ -88,7 +88,7 @@ async function reopenBlocker(db: D1, e: any, now: number): Promise<{ reason?: st
   const restored = (await db.prepare("SELECT cu.id AS id, cu.credit_id AS credit_id, cu.amount_inr AS amount_inr, c.expires_ms AS exp FROM credit_use cu JOIN credit c ON c.id=cu.credit_id WHERE cu.eid=? AND cu.status='restored'").bind(e.id).all<RestoredUse>()).results ?? [];
   for (const c of made) {
     if (c.status === "expired" || c.expires_ms <= now) return { ...none, reason: "The credit from this payment has lapsed (365 days after the payment), so the game can no longer be moved." };
-    if (c.status !== "active" || Math.round(c.remaining_inr * 100) !== Math.round(c.total_inr * 100)) return { ...none, reason: "The credit from this payment has already been used for another game, so this game can no longer be moved. What is left of the credit is still yours for a new game." };
+    if (c.status !== "active" || Math.round(c.remaining_inr * 100) !== Math.round(c.total_inr * 100)) return { ...none, reason: "The credit from this payment has already been used for another game, so this game can no longer be moved. " + HELD_CREDIT_LINE };
   }
   for (const u of restored) if (u.exp <= now) return { ...none, reason: "Part of the credit that paid for this game has lapsed, so the game can no longer be moved." };
   const exps = [...made.map((c) => c.expires_ms), ...restored.map((u) => u.exp)];
@@ -172,10 +172,10 @@ export async function cancelGame(env: PayEnv, e: any, now: number, by: string): 
     `The game "${name}" (${e.id}) was cancelled by ${who} on ${istStamp(now, tzOfRow(e))}. It was due to start on ${istStamp(roundMs(e.start_round), tzOfRow(e))}.`,
     "Guests who open the link are told: This game was cancelled by the organizer. Their names and mobile numbers are auto-deleted within 24 hours.",
     credit && e.pack !== 0
-      ? `Your game is cancelled. ${credit.expiresMs <= now ? `The credit from your payment of ${rs(credit.amountInr)} lapsed on ${creditLastDay(credit.expiresMs)}, 365 days after the payment, so there is nothing left to use.` : `Your payment of ${rs(credit.amountInr)} stays as credit until ${creditLastDay(credit.expiresMs)}. Use it for your next game.`}${test ? " (This is a TEST game: nothing was really paid.)" : ""}\n\n${NO_REFUND_LINE}${credit.expiresMs <= now ? "" : `\n\nYou can also move this game to a new date until ${creditLastDay(credit.expiresMs)}: open it in your console and choose a new date. Your payment then stays with this game. If you use the credit for another game first, this game can no longer be moved.`}`
+      ? `Your game is cancelled. ${credit.expiresMs <= now ? `The credit from your payment of ${rs(credit.amountInr)} lapsed on ${creditLastDay(credit.expiresMs)}, 365 days after the payment, so there is nothing left to use.` : `Your payment of ${rs(credit.amountInr)} stays as credit until ${creditLastDay(credit.expiresMs)}. ${HELD_CREDIT_LINE}`}${test ? " (This is a TEST game: nothing was really paid.)" : ""}\n\n${NO_REFUND_LINE}${credit.expiresMs <= now ? "" : `\n\nYou can also move this game to a new date until ${creditLastDay(credit.expiresMs)}: open it in your console and choose a new date. Your payment then stays with this game.`}`
       : e.pack !== 0 && (await hasConsolePayment(db, e.id)) ? `Your game is cancelled. ${MONEYPENNY_CREDIT_LINE}`
       : e.pack !== 0 ? "Nothing was paid for this game through this service, so there is no credit." : "The game had not been paid for, so no money is involved.",
-    ...(e.pack === 0 && credit ? [`The credit you had applied to this game (${rs(credit.amountInr)}) is back in your account, valid until ${creditLastDay(credit.expiresMs)}.`] : []),
+    ...(e.pack === 0 && credit ? [`The credit you had applied to this game (${rs(credit.amountInr)}) is back in your account, valid until ${creditLastDay(credit.expiresMs)}. ${HELD_CREDIT_LINE}`] : []),
   ];
   for (const c of made) await db.prepare("UPDATE credit SET mail_created_ms=? WHERE id=? AND mail_created_ms IS NULL").bind(now, c.id).run(); // this mail is the "credit created" mail: one of each per credit
   await mailTeam(env, e.org, e.id, `Game cancelled: ${name}`, lines.join("\n\n"), now);

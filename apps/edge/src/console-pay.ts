@@ -249,6 +249,20 @@ export function legacyPayGate(req: Request, env: ConsoleEnv): Response | null {
   return new Response(JSON.stringify({ error: PAY_IN_CONSOLE, code: "pay-in-console", console: to }), { status: 410, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 
+/** An e-mailed /paylink.html?t=<token> link still lands on ITS game in the console: the stored hash of the token names the game.
+ *  Read only: nothing is written and no price or payer detail is shown. Null = not such a link, or unknown: the ordinary pay gate then answers. */
+export async function oldPayLinkRedirect(req: Request, env: { DB?: any; CONSOLE_ORIGIN?: string }): Promise<Response | null> {
+  const u = new URL(req.url), token = u.searchParams.get("t") ?? "";
+  if (!/^\/paylink(\.html)?\/?$/.test(u.pathname) || !/^[0-9a-f]{48}$/.test(token) || !env.DB) return null;
+  try {
+    const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("paylink|" + token));
+    const hash = Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, "0")).join("");
+    const row = (await env.DB.prepare("SELECT eid FROM paylink WHERE hash=?").bind(hash).first()) as { eid?: string } | null;
+    if (!row?.eid) return null;
+    return new Response(null, { status: 302, headers: { location: consoleOrigin(env) + "/?game=bingo&eid=" + encodeURIComponent(row.eid), "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+  } catch { return null; }
+}
+
 /** The pages (and routes) where this game used to have its own sign-in. With LOGIN_VIA_CONSOLE=1 they send the person to the one sign-in (home) and the console. */
 export const LOGIN_PAGES = /^\/signin(\.html)?$/;
 export const LOGIN_API = /^\/api\/(start|auth\/(email|verify|google|link))$/;
