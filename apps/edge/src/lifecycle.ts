@@ -5,6 +5,7 @@
 //      and the participants' personal part of the audit log is crypto-shredded (audit.ts `shredParticipantAudit`: its per-engagement key is destroyed, the hash chain still verifies);
 //   3. only the organizer / host / co-host details and the winners record (seat, prize, round, time) remain, until 00:00 IST at the end of the 365th day, then everything goes.
 // Called by the scheduled job (and, as a fallback, by any outside timer with the platform key). Every call does a bounded amount of work and can be repeated safely.
+import { BRIDGE_SCHEMA } from "./console-bridge/schema";
 import { tzOfRow } from "./tz";
 import { checkinRequired, deviceMatches, keepWinnerEvidence, prefixEnd } from "./checkin";
 import { restoreCreditUses } from "./credit";
@@ -180,9 +181,22 @@ export async function acceptOver(env: Env, e: any, eid: string, b: any, now: num
 }
 
 // ------------------------------------------------------------------------------------------------ deletion
-/** The master console's Host / Co-host rows of a game (sealed e-mail addresses) and their keys. Best effort: a failure must not stop the erasure it belongs to. */
+/** The master console's Host / Co-host rows of a game (sealed e-mail addresses) and their keys. A failure must not stop the erasure it belongs to, so it leaves a retry mark (the game id and the time, no address) that every tick works through. */
 async function eraseRoles(env: Env, eid: string, now: number): Promise<void> {
-  try { const m = await import("./console-pay"); await m.eraseConsoleRoles(env, eid, now); } catch { /* tried again by the next erasure of this game */ }
+  try {
+    const m = await import("./console-pay"); await m.eraseConsoleRoles(env, eid, now);
+    await env.DB.prepare("DELETE FROM kv WHERE k=?").bind(ROLE_ERASE + eid).run();
+  } catch {
+    try { await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(ROLE_ERASE + eid, String(now)).run(); } catch { /* the database is not answering: the deletion at the end of the retention time tries again */ }
+  }
+}
+const ROLE_ERASE = "roleerase/";
+/** Retries every marked role erasure, oldest try first. The bridge tables are made again first, because the bridge only makes them once per connection. */
+async function roleErasePass(env: Env, now: number): Promise<void> {
+  const marked = (await env.DB.prepare("SELECT k FROM kv WHERE k >= ? AND k < ? ORDER BY v LIMIT 25").bind(ROLE_ERASE, prefixEnd(ROLE_ERASE)).all<{ k: string }>()).results ?? [];
+  if (!marked.length) return;
+  for (const s of BRIDGE_SCHEMA) await env.DB.prepare(s).run();
+  for (const x of marked) await eraseRoles(env, x.k.slice(ROLE_ERASE.length), now);
 }
 /** Deletes every participant's name, number, seat, invite record, card link and working copy of the report, and crypto-shreds the participants' personal part of the audit log (unless the owner set a legal hold). The winners record, the prize hand-over record, the organizer's details and the engagement itself stay. */
 export async function erasePersonal(env: Env, eid: string, now: number, by: string): Promise<void> {
@@ -481,6 +495,8 @@ export async function lifecycleTick(env: LifeEnv, now: number): Promise<{ checke
     const bare = (await env.DB.prepare("SELECT e.* FROM engagement e LEFT JOIN life l ON l.eid=e.id WHERE l.eid IS NULL AND e.pack IS NOT 0 AND e.cancelled_ms IS NULL AND NOT EXISTS (SELECT 1 FROM participant p WHERE p.eid=e.id) AND NOT EXISTS (SELECT 1 FROM person q WHERE q.eid=e.id) AND NOT EXISTS (SELECT 1 FROM waiting w WHERE w.eid=e.id) ORDER BY e.start_round LIMIT 25").all<any>()).results ?? [];
     for (const e of bare) { const end = await endBoundMs(env, e); if (now >= end) { await env.DB.prepare("INSERT OR IGNORE INTO life(eid,end_ms,end_src,purged_ms,report_state) VALUES(?,?,'schedule',?,'no-guests')").bind(e.id, end, now).run(); await eraseRoles(env, e.id, now); } } // this path marks the game erased without erasePersonal: its Host / Co-host rows go here
   } catch { /* tried again at the next tick */ }
+  // Host / Co-host rows whose erasure failed earlier
+  try { await roleErasePass(env, now); } catch { /* tried again at the next tick */ }
   // the mail log (recipient address and subject of mail sent) keeps nothing older than 3 days: forgotten every hour from THIS clock, not only when an organizer happens to visit; unsent mail gets one more try a day
   try {
     const h = new Date(now).toISOString().slice(0, 13), lastH = await env.DB.prepare("SELECT v FROM kv WHERE k='outbox_sweep_hour'").first<{ v: string }>();

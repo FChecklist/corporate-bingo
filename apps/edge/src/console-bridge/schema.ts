@@ -11,6 +11,8 @@ export const BRIDGE_SCHEMA: string[] = [
   "CREATE TABLE IF NOT EXISTS console_handoff (token_hash TEXT PRIMARY KEY, eid TEXT NOT NULL, kind TEXT NOT NULL, org TEXT NOT NULL, created_by TEXT NOT NULL, expires_ms INTEGER NOT NULL)",
   // one row per Moneypenny order the console has told this game about: a game is marked paid once per order id (state marking -> paid)
   "CREATE TABLE IF NOT EXISTS console_paid (order_ref TEXT PRIMARY KEY, eid TEXT NOT NULL, state TEXT NOT NULL, at_ms INTEGER NOT NULL)",
+  // D-23 (23 Dec 2026): role-invitation allowances. k = "g/<game>" (for ever, deleted with the game), "o/<day>/<account>" or "r/<day>/<mailbox hash>" (daily, swept the next day). Holds no address.
+  "CREATE TABLE IF NOT EXISTS console_invite_count (k TEXT PRIMARY KEY, n INTEGER NOT NULL, day TEXT)",
 ];
 
 const ready = new WeakSet<object>();

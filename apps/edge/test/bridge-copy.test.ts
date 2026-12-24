@@ -1,4 +1,4 @@
-// The bridge (apps/edge/src/console-bridge) is copied byte for byte from the console repo (packages/bridge, branch claude/console-game-pay-step-91b60a, commit 2db8168). Nobody edits it here:
+// The bridge (apps/edge/src/console-bridge) is copied byte for byte from the console repo (packages/bridge, branch claude/master-console-complete-882589, commit d3c70adf). Nobody edits it here:
 // a change is made there and copied again with tools/vendor-bridge.mjs. This test fails if a copied file no longer matches the hash written when it was copied.
 // FALSIFIED BY: bridge-copy-edited
 import { describe, expect, test } from "bun:test";

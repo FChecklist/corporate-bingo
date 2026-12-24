@@ -1,6 +1,6 @@
 {
   "name": "@bingo/edge",
-  "version": "1.9.7",
+  "version": "1.9.8",
   "type": "module",
   "main": "src/worker.ts"
 }

@@ -21,11 +21,11 @@ describe("payment switched off", () => {
     expect((await create(o.key, id, { cap: 20 })).status).toBe(200);
     expect((await publish(o.key, id)).status).toBe(200);
     const p = await j(await callRaw("POST", "/api/console/payable", { eid: id, assertion: await notice(o.email, id, "payable") }, {}, T));
-    expect(p).toMatchObject({ owner: true, item: null, paid: false });
+    expect(p.error).toBe("not_found"); // bridge build 3: the route is closed while the pay switch is off
     const pi = await j(await callRaw("POST", "/api/console/payinfo", { eid: id, assertion: await notice(o.email, id, "games") }, {}, T));
     expect(pi).toMatchObject({ ok: true, payable: false, item: null, reason: "payment_off" });
     const r = await callRaw("POST", "/api/console/paid", { eid: id, item: "100", orderRef: "ORD-OFF-0001", assertion: await notice(o.email, id, "paid") }, {}, T);
-    expect([r.status, (await j(r)).error]).toEqual([409, "game_refused"]);
+    expect([r.status, (await j(r)).error]).toEqual([404, "not_found"]);
     expect(one("SELECT pack FROM engagement WHERE id=?", id).pack).toBe(0);
     const sub = await sha("email|" + o.email);
     for (const flag of ["0", "", "true"]) {

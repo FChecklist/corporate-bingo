@@ -777,7 +777,7 @@
   }
  },
  {
-  "name": "preview: the Organizer gets a short-lived address of the player's screen view",
+  "name": "preview: the Organizer gets a short-lived address of the participant's screen view",
   "route": "POST /api/console/preview",
   "requestSchema": "PreviewRequest",
   "key": "alice/organizer",

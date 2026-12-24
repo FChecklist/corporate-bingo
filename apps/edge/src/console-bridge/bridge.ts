@@ -10,7 +10,7 @@ import { parseKeyList, verifyAssertion, type Act, type Payload } from "./asserti
 import { ensureBridgeSchema } from "./schema";
 
 export const BRIDGE_VERSION = 1; // the contract number (contract/VERSION)
-export const BRIDGE_SCHEMA_NUMBER = 2; // the build of the bridge itself; the Versions page warns when a game is behind
+export const BRIDGE_SCHEMA_NUMBER = 3; // the build of the bridge itself; the Versions page warns when a game is behind. 3 = D-23 (23 Dec 2026): invitation allowances (table console_invite_count), hand-off checks, pay flag gate, eraseRoles. WO-08b (24 Dec 2026) changes inside build 3, which no game has taken yet: a failed invitation is taken back completely; invitation addresses are plain ASCII with one trailing dot dropped
 export const KEY_LIFE_MS = 2 * 3600_000;
 export const HANDOFF_KEY_MS = 16 * 3600_000;
 export const HANDOFF_LINK_MS = 60_000;
@@ -47,6 +47,8 @@ export interface Adapter<Env = any> {
   live(env: Env): Promise<{ playing: number; startingWithin60: number; tournamentsRunning?: number; story?: string; counts?: { joined?: number; waiting?: number; done?: number; total?: number } }>;
   capabilities(env: Env): Promise<{ sizes: any[]; freeDemoCap: number; currencies: string[]; features: Record<string, boolean>; limits: { drafts: number }; options?: Record<string, unknown> }>;
   // mail and sealing
+  /** WO-08b: seal() and sendRoleInvite() may throw (a mail outage, a missing key): the bridge then takes the whole invitation back (role row removed, all allowances given back) and answers 503 "unavailable"; nothing of the thrown error is passed on. */
+  // RULE (WO-08b audit M2): sendRoleInvite must throw ONLY when the mail was NOT handed to the mail provider; after a successful hand-over it must not throw (catch a late time-out or a failed log write inside the game). The bridge's give-back after a throw (op invite in handleConsole) is safe only under this rule. WO-29, WO-31 and WO-32 must check each game's function against it.
   sendRoleInvite(env: Env, o: { to: string; eid: string; role: "host" | "cohost"; gameName: string }): Promise<void>;
   seal(env: Env, text: string): Promise<string>;
   unseal(env: Env, sealed: string): Promise<string>;
@@ -55,7 +57,53 @@ export interface Adapter<Env = any> {
   payInfo?(env: Env, o: { eid: string; sub: string }): Promise<{ owner: boolean; item: string | null; paid: boolean }>;
   markPaid?(env: Env, o: { eid: string; sub: string; item: string; orderRef: string; nowMs: number }): Promise<void>;
   previewUrl?(env: Env, o: { eid: string; nowMs: number }): Promise<{ url: string; expiresMs: number } | null>;
+  /** D-23: the game's own pay switch (its PAY_VIA_CONSOLE value, as text). /api/console/payable and /api/console/paid answer only when it is exactly "1"; a game without this method, or with any other value, gets the ordinary 404 (closed unless switched on). */
+  payFlag?(env: Env): string | undefined;
+  /** D-23: optional per-game override of the role-invitation allowances (INVITE_LIMITS). Only whole numbers from 1 to 1000 are taken; anything else keeps the default. */
+  inviteLimits?(env: Env): Partial<InviteLimits> | undefined;
 }
+
+/** D-23 (owner answer A, 23 Dec 2026): a role invitation sends an e-mail to an address someone typed, so every invitation uses up allowances.
+ *  The numbers are a DRAFT waiting for the owner's words (NEEDS-OWNER-WORDS): they are the ones the Bingo 1.7.0 audit rounds used. A game may set its own with Adapter.inviteLimits.
+ *  activePerRole: Hosts (or Co-hosts) invited or accepted on one game at the same time. perGame: invitations one game may ever send.
+ *  perOrganizerDay: invitations one organizer account may send per day (UTC). perRecipientDay: invitations one mailbox may receive per day (UTC), aliases counted as one mailbox. */
+export interface InviteLimits { activePerRole: number; perGame: number; perOrganizerDay: number; perRecipientDay: number }
+export const INVITE_LIMITS: Readonly<InviteLimits> = Object.freeze({ activePerRole: 5, perGame: 20, perOrganizerDay: 30, perRecipientDay: 3 });
+const limitsOf = (o: Partial<InviteLimits> | undefined): InviteLimits => {
+  const out: InviteLimits = { ...INVITE_LIMITS };
+  for (const k of Object.keys(out) as (keyof InviteLimits)[]) { const v = o?.[k]; if (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 1000) out[k] = v as number; } // a bad value never opens the gate wider than a real number
+  return out;
+};
+/** WO-08b (audit M2 of PR 40): the ONE form an invitation address may take. The address is read the way every address in the console is read (normEmail: full-width look-alikes become plain, spaces go, lower case),
+ *  then exactly ONE trailing dot of the domain is dropped ("demo1@demo-test.invalid." is the same mailbox as "demo1@demo-test.invalid"), then it must be plain printable ASCII and nothing else:
+ *  the name part holds letters, digits and . _ % + - (1 to 64 characters); the domain holds letters, digits and hyphens in parts split by single dots (no empty part, no part that starts or ends with a hyphen, a last part of at least 2 characters).
+ *  Anything else (a hidden or direction character, a soft hyphen, a variation selector, a tag or filler character, a control character, a letter of another script, a second dot at the end) answers null: the mail would go to an address that only LOOKS like the one shown,
+ *  and it would count as a different address with its own allowance and its own duplicate check. The answer is the one form that is counted, hashed, compared, sealed and mailed. */
+const INVITE_NAME_RE = /^[a-z0-9._%+-]{1,64}$/;
+const INVITE_DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/;
+export function inviteAddress(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const e = normEmail(raw);
+  const at = e.indexOf("@");
+  if (e.length > 400 || at < 1 || at !== e.lastIndexOf("@")) return null;
+  const name = e.slice(0, at);
+  let domain = e.slice(at + 1);
+  if (domain.endsWith(".")) domain = domain.slice(0, -1); // exactly one: a second dot is left in place and refused below
+  if (domain.length > 255 || !INVITE_NAME_RE.test(name) || !INVITE_DOMAIN_RE.test(domain)) return null;
+  return name + "@" + domain;
+}
+/** The mailbox as the per-recipient allowance sees it: no +tag, and for Gmail no dots and googlemail = gmail, so the aliases of one mailbox share one allowance. Used for the counter only; the invitation itself goes to the address in its one form (inviteAddress).
+ *  WO-08b: one trailing dot of the domain is dropped here too, so a dotted domain can never switch the Gmail rule off. */
+export function inviteMailbox(email: string): string {
+  const k = normEmail(email); const at = k.lastIndexOf("@"); if (at < 1) return k;
+  let u = k.slice(0, at), d = k.slice(at + 1);
+  if (d.endsWith(".")) d = d.slice(0, -1);
+  u = u.split("+")[0] as string;
+  if (d === "googlemail.com") d = "gmail.com";
+  if (d === "gmail.com") u = u.replace(/\./g, "");
+  return u + "@" + d;
+}
+const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 const CORS: Record<string, string> = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type, x-organizer, x-console-step", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-max-age": "86400" };
 const H = { "content-type": "application/json", "cache-control": "no-store", ...CORS };
@@ -199,14 +247,52 @@ export async function handleConsole<Env>(ad: Adapter<Env>, req: Request, env: En
       const s = await step("role-add", eid); if ("res" in s) return s.res;
       const who = await ad.organizerOf(env, s.pl.sub);
       if (!who || who.org !== a.org) return err(403, "forbidden", "That confirmation belongs to someone else.");
-      if (!["host", "cohost"].includes(body.role) || typeof body.email !== "string" || !EMAIL_RE.test(normEmail(body.email))) return err(400, "invalid", "Please give a role and a valid e-mail address.");
+      const email = typeof body.email === "string" ? inviteAddress(body.email) : null; // D-23 / WO-08b: plain printable ASCII only, one trailing dot of the domain dropped (see inviteAddress); a hidden character would make a second "different" address for the same mailbox
+      if (!["host", "cohost"].includes(body.role) || !email) return err(400, "invalid", "Please give a role and a valid e-mail address.");
       if (e.ended) return err(409, "too_late", "That game is over.");
-      const email = normEmail(body.email), eh = await emailHashOf(email);
+      const eh = await emailHashOf(email);
       if (await db.prepare("SELECT 1 x FROM game_role WHERE eid=? AND email_hash=? AND state IN ('invited','accepted')").bind(eid, eh).first()) return err(409, "conflict", "That person is already on this game.");
-      const roleId = randHex(5);
-      await db.prepare("INSERT INTO game_role(role_id,eid,role,email_hash,email_sealed,state,invited_ms,invited_by) VALUES(?,?,?,?,?,'invited',?,?)").bind(roleId, eid, body.role, eh, await ad.seal(env, email), nowMs, a.org).run();
-      await ad.sendRoleInvite(env, { to: email, eid, role: body.role, gameName: e.name }); // goes ONLY to the typed address
-      return ok({ roleId });
+      // D-23 allowances. They are taken only HERE: after the Organizer key, the game of that account, the step-up proof (now used up), the role and the address were all checked,
+      // so a stranger's or a broken request can never use up or lock out someone else's allowance. Each one is taken with one atomic statement, so requests sent at the same moment cannot all pass.
+      const L = limitsOf(ad.inviteLimits?.(env)), day = dayOf(nowMs), role: "host" | "cohost" = body.role;
+      await db.prepare("DELETE FROM console_invite_count WHERE day IS NOT NULL AND day<?").bind(day).run(); // yesterday's daily counters are no longer needed
+      const taken: string[] = [];
+      /** gives every allowance taken so far back, once: a key is taken off the list before it is given back, so a second call never gives one back twice. It never throws: an allowance that cannot be given back stays used (the safe side). */
+      const giveBack = async () => { while (taken.length) { const k = taken.pop() as string; try { await bumpInvite(db, k, null, -1); } catch { /* stays used */ } } };
+      let madeRole: string | null = null; // the role row of THIS invitation, named just before it is written
+      /** WO-08b (audit M1 of PR 40): any failure after the allowances were taken (the game's seal or its mail throws) takes this invitation back completely: its role row goes (so a retry for the same address is possible), then all allowances.
+       *  If the role row cannot be removed it stays and so do the allowances (the row is an invitation that exists); it never throws. */
+      const undoInvite = async () => {
+        if (madeRole) { try { await db.prepare("DELETE FROM game_role WHERE role_id=? AND eid=? AND state='invited'").bind(madeRole, eid).run(); } catch { return; } }
+        await giveBack();
+      };
+      try {
+        const allowances: Array<[string, string | null, number, string]> = [
+          ["g/" + eid, null, L.perGame, "This game has sent as many invitations as it may."],
+          ["o/" + day + "/" + a.org, day, L.perOrganizerDay, "You have sent as many invitations as are allowed today. Please try again tomorrow."],
+          ["r/" + day + "/" + (await sha256hex("email|" + inviteMailbox(email))), day, L.perRecipientDay, "That e-mail address has been invited as many times as are allowed today. Please try again tomorrow."],
+        ];
+        for (const [k, d, max, msg] of allowances) {
+          const n = await bumpInvite(db, k, d, 1); taken.push(k);
+          if (n > max) { await giveBack(); return err(429, "rate_limited", msg); }
+        }
+        const roleId = randHex(5), sealed = await ad.seal(env, email);
+        madeRole = roleId; // from here on a failure removes the row too (a delete of a row that was never written does nothing)
+        // one statement: no second live row for the same person, and no more live Hosts (or Co-hosts) than allowed, even when two invitations arrive together
+        const ins = await db.prepare("INSERT INTO game_role(role_id,eid,role,email_hash,email_sealed,state,invited_ms,invited_by) SELECT ?,?,?,?,?,'invited',?,? WHERE NOT EXISTS (SELECT 1 FROM game_role WHERE eid=? AND email_hash=? AND state IN ('invited','accepted')) AND (SELECT COUNT(*) FROM game_role WHERE eid=? AND role=? AND state IN ('invited','accepted'))<?")
+          .bind(roleId, eid, role, eh, sealed, nowMs, a.org, eid, eh, eid, role, L.activePerRole).run();
+        if (ins.meta.changes !== 1) {
+          await giveBack();
+          if (await db.prepare("SELECT 1 x FROM game_role WHERE eid=? AND email_hash=? AND state IN ('invited','accepted')").bind(eid, eh).first()) return err(409, "conflict", "That person is already on this game.");
+          return err(429, "rate_limited", `This game already has ${L.activePerRole} ${role === "cohost" ? "Co-hosts" : "Hosts"}. Remove one first.`);
+        }
+        // RULE (WO-08b audit M2): a throw from sendRoleInvite is read as "no mail left", so the catch below removes the row and gives all three allowances back. The game's function must therefore never throw after the mail was handed to the provider (see the Adapter comment and docs/CONTRACT_V1.md 8(e)).
+        await ad.sendRoleInvite(env, { to: email, eid, role: body.role, gameName: e.name }); // goes ONLY to the address in its one form
+        return ok({ roleId });
+      } catch {
+        await undoInvite(); // the answer carries nothing of the game's own error (no stack, no detail, no secret)
+        return err(503, "unavailable", "The invitation could not be sent just now, and it did not count against your limits. Please try again in a moment.");
+      }
     }
     if (body.op === "remove") {
       const s = await step("role-remove", eid); if ("res" in s) return s.res;
@@ -226,12 +312,18 @@ export async function handleConsole<Env>(ad: Adapter<Env>, req: Request, env: En
     const a = await keyOf();
     let org: string | undefined;
     if (isNew) { if (a && a.kind === "master" && a.org && !a.eid) org = a.org; }
-    else org = (await mayUse(a, body.eid))?.org;
+    let game: { org: string; ended: boolean } | null = null;
+    if (!isNew) { game = await mayUse(a, body.eid); org = game?.org; }
     if (!org || !a) return err(403, "forbidden", isNew ? "Only the organizer can start a new game." : "You do not have a role in this game.");
+    // D-23: only a key the console made (it names the person "c:<person>" or the role "r:<role>") may make a hand-off link. A key with no maker was once filed under "c:<account>",
+    // a group that belongs to nobody: Sign out could never end it. Such a key, and an old one already filed that way, is refused.
+    if (!a.createdBy || !/^[cr]:./.test(a.createdBy) || a.createdBy === "c:" + a.org) return err(403, "forbidden", "Please open this game again from your console.");
+    // D-23: a game that is over is not handed off. Its Organizer may still open the organizer page (results); Hosts, Co-hosts and every other page are refused.
+    if (game?.ended && (a.kind !== "master" || body.target !== "organizer")) return err(409, "too_late", "That game is over.");
     const eid = isNew ? NEW_EID : body.eid;
     const kind: KeyKind = a.kind === "master" ? "master" : a.kind === "host" ? "host" : "cohost";
     const t = randHex(24);
-    await db.prepare("INSERT INTO console_handoff(token_hash,eid,kind,org,created_by,expires_ms) VALUES(?,?,?,?,?,?)").bind(await sha256hex("handoff|" + t), eid, kind, org, a.createdBy || "c:" + org, nowMs + HANDOFF_LINK_MS).run();
+    await db.prepare("INSERT INTO console_handoff(token_hash,eid,kind,org,created_by,expires_ms) VALUES(?,?,?,?,?,?)").bind(await sha256hex("handoff|" + t), eid, kind, org, a.createdBy, nowMs + HANDOFF_LINK_MS).run();
     await db.prepare("DELETE FROM console_handoff WHERE expires_ms<?").bind(nowMs - 3600_000).run(); // keep the table small
     return ok({ url: `${aud}/signin.html?t=${t}&go=console&e=${eid}${isNew ? (body.free === true ? "&free=1" : "") : "&to=" + body.target}`, expiresMs: nowMs + HANDOFF_LINK_MS }); // the page asked for travels in the address, so the game opens that page and not always the organizer screen
   }
@@ -241,6 +333,11 @@ export async function handleConsole<Env>(ad: Adapter<Env>, req: Request, env: En
     const row = await db.prepare("SELECT eid, kind, org, created_by, expires_ms FROM console_handoff WHERE token_hash=?").bind(th).first<any>();
     const used = row ? await db.prepare("DELETE FROM console_handoff WHERE token_hash=?").bind(th).run() : null; // single use
     if (!row || !used || used.meta.changes !== 1 || row.expires_ms < nowMs) return err(401, "expired", "This link has run out. Please open the game again from your console.");
+    if (row.eid !== NEW_EID) { // D-23: the game may have ended in the minute since the link was made; the same rule as when it was made
+      const g = await ad.engagement(env, row.eid);
+      if (!g || g.org !== row.org) return err(401, "expired", "This link has run out. Please open the game again from your console.");
+      if (g.ended && row.kind !== "master") return err(409, "too_late", "That game is over.");
+    }
     const life = row.eid === NEW_EID ? KEY_LIFE_MS : HANDOFF_KEY_MS; // a key for "start a new game" belongs to no single game yet, so it lives only as long as an ordinary console key
     const key = await ad.mintKey(env, { kind: row.kind, org: row.org, eid: row.eid === NEW_EID ? null : row.eid, expiresMs: nowMs + life, createdBy: row.created_by });
     return ok({ key, kind: row.kind, eid: row.eid, expiresMs: nowMs + life });
@@ -254,7 +351,7 @@ export async function handleConsole<Env>(ad: Adapter<Env>, req: Request, env: En
   }
 
   if (req.method === "POST" && path === "/api/console/payable") { // read-only: does this person own this game as its organizer, and what size is it
-    if (!ad.payInfo) return err(404, "not_found", "This game does not take a paid notice yet.");
+    if (!ad.payInfo || ad.payFlag?.(env) !== "1") return err(404, "not_found", "This game does not take a paid notice yet."); // D-23: closed unless the game's own pay switch is on
     if (!body || typeof body.assertion !== "string" || typeof body.eid !== "string" || !EID_RE.test(body.eid)) return err(400, "invalid", "The request is not complete.");
     const r = await assertion(body.assertion, "payable", body.eid); if ("res" in r) return r.res;
     const i = await ad.payInfo(env, { eid: body.eid, sub: r.pl.sub });
@@ -262,7 +359,7 @@ export async function handleConsole<Env>(ad: Adapter<Env>, req: Request, env: En
   }
 
   if (req.method === "POST" && path === "/api/console/paid") { // the console tells the game: this game is paid. Once per order id; the game then unlocks its start.
-    if (!ad.markPaid) return err(404, "not_found", "This game does not take a paid notice yet.");
+    if (!ad.markPaid || ad.payFlag?.(env) !== "1") return err(404, "not_found", "This game does not take a paid notice yet."); // D-23: closed unless the game's own pay switch is on (a 404 is not a refusal: the console keeps the order and repeats it)
     if (!body || typeof body.assertion !== "string" || typeof body.item !== "string" || !/^[A-Za-z0-9_.-]{1,40}$/.test(body.item) || typeof body.orderRef !== "string" || !/^[A-Za-z0-9_-]{4,100}$/.test(body.orderRef) || typeof body.eid !== "string" || !EID_RE.test(body.eid)) return err(400, "invalid", "The request is not complete.");
     const r = await assertion(body.assertion, "paid", body.eid); if ("res" in r) return r.res;
     const row = await db.prepare("SELECT eid, state FROM console_paid WHERE order_ref=?").bind(body.orderRef).first<any>();
@@ -286,12 +383,12 @@ export async function handleConsole<Env>(ad: Adapter<Env>, req: Request, env: En
   }
 
   if (req.method === "POST" && path === "/api/console/preview") {
-    if (!ad.previewUrl) return err(404, "not_found", "This game does not offer the player's screen view yet.");
+    if (!ad.previewUrl) return err(404, "not_found", "This game does not offer the participant's screen view yet.");
     if (!body || typeof body.eid !== "string" || !EID_RE.test(body.eid)) return err(400, "invalid", "The request is not complete.");
     const a = await keyOf();
     if (!(await mayUse(a, body.eid))) return err(403, "forbidden", "You do not have a role in this game.");
     const p = await ad.previewUrl(env, { eid: body.eid, nowMs });
-    return p ? ok(p) : err(404, "not_found", "This game does not offer the player's screen view yet.");
+    return p ? ok(p) : err(404, "not_found", "This game does not offer the participant's screen view yet.");
   }
 
   return err(404, "not_found", "There is nothing at this address.");
@@ -303,7 +400,27 @@ async function revoke<Env>(ad: Adapter<Env>, env: Env, group: string): Promise<v
   await ad.db(env).prepare("DELETE FROM console_handoff WHERE created_by=?").bind(group).run();
 }
 
-/** call when a game ends (and when it is erased): every Host / Co-host key of that game stops, the role rows stay as history until the person's e-mail is purged */
+/** D-23: one atomic step on an invitation counter (insert or add, never below 0), answering the new count. A counter back at 0 leaves no row behind. */
+async function bumpInvite(db: D1, k: string, day: string | null, by: 1 | -1): Promise<number> {
+  const r = await db.prepare("INSERT INTO console_invite_count(k,n,day) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET n=MAX(n+?,0) RETURNING n").bind(k, by === 1 ? 1 : 0, day, by).first<{ n: number }>();
+  const n = Number(r?.n ?? 0);
+  if (n === 0) await db.prepare("DELETE FROM console_invite_count WHERE k=? AND n=0").bind(k).run();
+  return n;
+}
+
+/** D-23 (ties to D-15): call when a game's personal data is erased. Every Host / Co-host key of the game stops, and the role rows (which hold the sealed e-mail address),
+ *  any unopened hand-off link of the game and the game's invitation counter are deleted with it. Answers the number of role rows deleted. */
+export async function eraseRoles<Env>(ad: Adapter<Env>, env: Env, eid: string): Promise<number> {
+  const db = ad.db(env);
+  await ensureBridgeSchema(db);
+  await endRoles(ad, env, eid);
+  const gone = (await db.prepare("DELETE FROM game_role WHERE eid=?").bind(eid).run()).meta.changes;
+  await db.prepare("DELETE FROM console_handoff WHERE eid=?").bind(eid).run();
+  await db.prepare("DELETE FROM console_invite_count WHERE k=?").bind("g/" + eid).run();
+  return gone;
+}
+
+/** call when a game ends: every Host / Co-host key of that game stops, the role rows stay as history until the game is erased (eraseRoles) or the person's e-mail is purged */
 export async function endRoles<Env>(ad: Adapter<Env>, env: Env, eid: string): Promise<number> {
   const db = ad.db(env);
   const rows = (await db.prepare("SELECT role_id FROM game_role WHERE eid=? AND state<>'ended'").bind(eid).all<any>()).results;
