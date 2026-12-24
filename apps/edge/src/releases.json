@@ -9,6 +9,7 @@
       "Terms 3.2 says that taking part with an ID asks for no mobile number and no e-mail address.",
       "The join screens and Terms 3.1 to 3.3 cover e-mail IDs, joining by mobile number and winners' details kept 365 days.",
       "Pages, help, brochure and AI texts about deletion within 24 hours say that details of winners are kept 365 days.",
+      "The report PDF, the report e-mails and the report-link message say that details of winners are kept 365 days.",
       "For the team: deploy condition from the audit of pull request 43. Not deployed."
     ]
   },
