@@ -208,12 +208,24 @@ describe("the report and the deletion", () => {
     const link = linkOf(m); expect(link).toMatch(/report\.html\?e=PRV-1&k=/);
     const r = await buildReport(link); const pdf = r.text;
     expect(pdf.startsWith("%PDF-1.4")).toBe(true); expect(pdf).toMatch(/%%EOF\s*$/);
-    for (const needle of ["Organizer Olga", "Guest 3", "98765 00001", "98765 00002", "Zed ??", "organizer", "Blackout", "Line", "boss@acme.com", "Sent on:", "deleted", "365th day"]) expect(pdf.toLowerCase()).toContain(needle.toLowerCase());
-    for (const needle of ["The commitment to your data", "permanently deleted from the system within 24 hours", "DPDP", "GDPR", "California Consumer Privacy Act", "advertising", "encryption", "winners record", "Agreed by", "Prize given"]) expect(pdf).toContain(needle);
+    for (const needle of ["organizer", "Blackout", "Line", m.to, "Sent on:", "auto-deleted", "365th day"]) expect(pdf.toLowerCase()).toContain(needle.toLowerCase());
+    // WO-14b (REG-S0396): no row for any individual participant, no name, no mobile number
+    for (const needle of ["Organizer Olga", "Guest 3", "Zed", "98765 0000", "Everyone, with name and mobile number"]) expect([needle, pdf.includes(needle)]).toEqual([needle, false]);
+    // the report page never receives a participant's name or mobile number
+    expect(JSON.stringify(r.people)).not.toMatch(/"name"|"phone"/);
+    expect(m.text).not.toMatch(/name and mobile number of every participant/);
+    // audit MN3: the data the page gets for the winners (base part) and the stored working copy carry no name or number either
+    expect(JSON.stringify(r.head)).not.toMatch(/Olga|Guest \d|Zed|98765|"phone"/);
+    for (const w of [...r.head.base.prizes.flatMap((p: any) => p.winners), ...r.head.base.lucky.flatMap((l: any) => l.winners)]) expect(Object.keys(w).sort()).toEqual(["atMs", "callNo", "confirmed", "given", "role", "seat", "verified"]);
+    const { openText } = await import("../src/pii");
+    const stored = await openText(env as any, (raw.query("SELECT v FROM kv WHERE k='rptc/PRV-1/0'").get() as any).v);
+    expect(stored).toBeTruthy();
+    expect(stored!).not.toMatch(/Olga|Guest \d|Zed|98765|"name"|"phone"/);
+    for (const needle of ["The commitment to your data", "auto-deleted from the system within 24 hours", "DPDP", "GDPR", "California Consumer Privacy Act", "advertising", "encryption", "winners record", "Agreed by", "Prize given"]) expect(pdf).toContain(needle);
     expect(pdf).not.toMatch(/personal data(?! protection)/i);
     expect(pdf).not.toMatch(/the law requires|required by law/i);
     expect(pdf).not.toMatch(/(rs|inr|usd|price)[^\n(]{0,12}per (person|participant|head|user)/i);
-    expect(pdf).toMatch(/Who invited whom/); expect(pdf).toMatch(/\+- Guest 3/);
+    expect(pdf).toMatch(/Who invited whom/); expect(pdf).toMatch(/\+- seat 3/);
     expect(raw.query("SELECT report_ms FROM life").get()).not.toEqual({ report_ms: null });
     expect((raw.query("SELECT COUNT(*) c FROM kv WHERE k LIKE 'rpt%'").get() as any).c).toBeGreaterThanOrEqual(2); // working copies exist until the deletion
     // the link is the credential: a wrong key, and a link for another engagement, open nothing
@@ -222,7 +234,7 @@ describe("the report and the deletion", () => {
     expect((await j(await call("GET", "/api/z/PRV-1/reportlink", undefined, org))).url).toBe(link);
     expect((await call("GET", "/api/z/PRV-1/reportlink")).status).toBe(403);
   });
-  test("the report shows what each winner confirmed, whether they changed it, and whether the prize was given", async () => {
+  test("WO-14b: the report shows whether the prize was given, but never the name or mobile number a winner confirmed or joined with", async () => {
     const pids = await prep();
     const dev = String(3).padStart(32, "0"); // joinAs(3) used this device
     expect((await call("POST", "/api/z/PRV-1/confirm", { pid: pids[2], device: dev, name: "Gita Menon", phone: "9000000003" }, {}, T)).status).toBe(200);
@@ -230,7 +242,23 @@ describe("the report and the deletion", () => {
     const end = await endBoundMs(env as any, raw.query("SELECT * FROM engagement WHERE id='PRV-1'").get());
     let guard = 0; while (!sentReports.length && guard++ < 20) await tick(end + 5 * 60_000);
     const r = await buildReport(linkOf(sentReports[0]!));
-    expect(r.text).toContain("Gita Menon"); expect(r.text).toContain("90000 00003"); expect(r.text).toMatch(/details changed after the game/); expect(r.text).toMatch(/joined as Guest 3/);
+    for (const needle of ["Gita Menon", "90000 00003", "details changed after the game", "joined as", "Guest 3"]) expect([needle, r.text.includes(needle)]).toEqual([needle, false]);
+    expect(r.text).toContain("Prize given");
+    const wins = (raw.query("SELECT COUNT(*) c FROM winner").get() as any).c;
+    // the blackout prize at seat 3 was handed over: one fewer "not yet" in the winners tables
+    expect((r.text.match(/not yet/g) ?? []).length).toBe(wins - 1);
+  });
+  test("WO-14b: a working copy stored before 1.9.6 with names and numbers is served without them", async () => {
+    await prep();
+    const end = await endBoundMs(env as any, raw.query("SELECT * FROM engagement WHERE id='PRV-1'").get());
+    let guard = 0; while (!sentReports.length && guard++ < 20) await tick(end + 5 * 60_000);
+    const { sealText } = await import("../src/pii");
+    const old = [{ seat: 1, name: "Old Copy Name", phone: "+10000000009", joinedMs: 1, late: false, role: null, invitedBy: null, onRoster: false, joined: true }];
+    raw.query("UPDATE kv SET v=? WHERE k='rptc/PRV-1/0'").run(await sealText(env as any, JSON.stringify(old)));
+    const k = new URL(linkOf(sentReports[0]!)).searchParams.get("k");
+    const got = await j(await call("GET", `/api/report/PRV-1?k=${k}&part=people&i=0`, undefined, {}, end + 10 * 60_000));
+    expect(got.people.length).toBe(1); expect(got.people[0].seat).toBe(1);
+    expect(JSON.stringify(got)).not.toMatch(/Old Copy Name|10000000009|"name"|"phone"/);
   });
   test("22 hours after the end every participant record is gone (working copies too); the winners record, the organizer's details and the engagement stay", async () => {
     await prep();
@@ -245,6 +273,9 @@ describe("the report and the deletion", () => {
     expect((raw.query("SELECT COUNT(*) c FROM kv WHERE k LIKE 'rpt%' OR k LIKE 'seats-base%'").get() as any).c).toBe(0);
     const link = linkOf(sentReports[0]!);
     expect((await call("GET", `/api/report/PRV-1?k=${new URL(link).searchParams.get("k")}&part=base`)).status).toBe(404); // the link no longer opens anything
+    // audit MN3: the closed-link message says auto-deleted
+    const gone = await j(await call("GET", `/api/report/PRV-1?k=${new URL(link).searchParams.get("k")}&part=base`));
+    expect(gone.error).toMatch(/have been auto-deleted/);
     expect((raw.query("SELECT COUNT(*) c FROM winner").get() as any).c).toBe(3); // what, which round, when, which seat
     expect(JSON.stringify(raw.query("SELECT * FROM winner").all())).not.toMatch(/Olga|Guest|98765/);
     expect(raw.query("SELECT v FROM kv WHERE k='contact/PRV-1'").get()).toBeTruthy(); expect(raw.query("SELECT id FROM engagement").get()).toEqual({ id: "PRV-1" });
@@ -259,7 +290,7 @@ describe("the report and the deletion", () => {
     await tick(end + PURGE_AFTER_MS + 1000);
     expect((raw.query("SELECT COUNT(*) c FROM participant").get() as any).c).toBe(0);
   });
-  test("a big game: one link, the report page reads the people in pieces and lays out the parts on the device, which together list every person once", async () => {
+  test("a big game: one link, the report page reads the people in pieces and lays out the parts on the device, whose invite tree shows every seat once and no name (WO-14b)", async () => {
     await create("PRV-BIG", { cap: 5000 }); await setContact("PRV-BIG");
     const N = 1620;
     for (let i = 1; i <= N; i++) {
@@ -273,8 +304,8 @@ describe("the report and the deletion", () => {
     const r = await buildReport(linkOf(sentReports[0]!));
     expect(r.pdfs.length).toBe(3); // a summary and two people parts
     expect(r.people.length).toBe(N);
-    expect(r.text).toMatch(/Person 1\b/); expect(r.text).toMatch(/Person 1620\b/); expect(r.text).toMatch(/1620 people/);
-    expect((r.text.match(/Person 777\b/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    expect(r.text).not.toMatch(/Person \d/); expect(r.text).toMatch(/seat 1620\b/); expect(r.text).toMatch(/1620 people/);
+    expect((r.text.match(/\+- seat 777\)/g) ?? []).length).toBe(1);
     expect(calls).toBeLessThan(25);
   }, 120_000);
 });

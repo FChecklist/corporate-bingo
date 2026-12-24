@@ -7,13 +7,13 @@ const base = (extra: Partial<ReportData> = {}): ReportData => ({
   rounds: 1, callSeconds: 9, ticketsPerPerson: 1, cap: 100, inviteOnly: false, numbersCalled: 90, people: [], prizes: [], lucky: [], timeline: [], breaks: [], personalDeleteAtMs: 1_800_050_000_000, fullDeleteAtMs: 1_830_000_000_000, ...extra,
 });
 const text = (b: Uint8Array) => Buffer.from(b).toString("latin1");
-describe("report PDF prints a foreign mobile number in full", () => {
-  test("+971, +44 and a 15-digit number are not cut in the winners, lucky-draw and everyone tables", () => {
+describe("report PDF prints no participant's mobile number (WO-14b, REG-S0396)", () => {
+  test("+971, +44 and a 15-digit number given with winners and people appear in no table of the report", () => {
     const nums = ["+971501234567", "+447911123456", "+123456789012345"];
     const people = nums.map((phone, i) => ({ seat: i + 1, name: "P" + i, phone, joinedMs: 1_799_990_000_000, late: false, role: null, invitedBy: null, onRoster: false, joined: true }));
     const w = (phone: string, i: number) => ({ seat: i + 1, name: "P" + i, phone, role: null, callNo: 5, atMs: 1_799_990_500_000, verified: true, given: null });
-    const t = text(layoutReport(base({ people, prizes: [{ round: 1, label: "Full house", text: "Full house", winners: nums.map(w) }] as any, lucky: [{ label: "Lucky", winners: nums.map(w) }] as any })));
-    for (const n of nums) { expect(t.split(n).length - 1).toBeGreaterThanOrEqual(3); expect(t).not.toContain(n.slice(0, 11) + ".."); }
+    const t = text(layoutReport(base({ people: people as any, prizes: [{ round: 1, label: "Full house", text: "Full house", winners: nums.map(w) }] as any, lucky: [{ label: "Lucky", winners: nums.map(w) }] as any })));
+    for (const n of nums) { expect(t).not.toContain(n); expect(t).not.toContain(n.slice(0, 8)); }
   });
 });
 describe("report PDF carries the organizer's brand", () => {

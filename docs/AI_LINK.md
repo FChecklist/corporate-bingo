@@ -66,7 +66,7 @@ Words in the product: **Organizer** (1), **Host** (up to 5), **Co-host** (no lim
 | Tick "prize given" | **now allowed** (recorded as "organizer's AI") | allowed | |
 | Create a Host key | **now allowed** (max 5); the answer gives the Host's own AI link | no | narrow key |
 | Read the AI audit trail | **now allowed** (own) | no | |
-| Report link | status only; the address is withheld | full | the address is a key to every name and number; it is e-mailed to the organizer |
+| Report link | status only; the address is withheld | full | the address is a key to the report; it is e-mailed to the organizer |
 | Payment | never | never | a human act on the payment page |
 | Publish | hand-over only (the organizer confirms their e-mail and mobile and presses Publish) | no | unchanged |
 | Erase participant data | ask only (`control/request`, organizer confirms) | no | unchanged |

@@ -475,10 +475,13 @@ describe("export, privacy and cleanup", () => {
   });
   test("the report's who-invited-whom tree shows roles and who admitted whom", async () => {
     const { treeLines } = await import("../src/report-layout");
-    const P = (o: any) => ({ seat: null, name: null, phone: null, joinedMs: 1, late: false, role: null, invitedBy: null, onRoster: false, joined: true, ...o });
+    const P = (o: any) => ({ seat: null, joinedMs: 1, late: false, role: null, invitedBy: null, onRoster: false, joined: true, ...o });
     const lines = treeLines([P({ seat: 1, name: "Boss", role: "organizer", via: "Organizer" }), P({ seat: 2, name: "Asha", via: "Host Priya", admittedBy: "Organizer" }), P({ seat: 3, name: "Kid", via: "Host Priya", invitedBy: 2 }), P({ seat: 4, name: "Zed", via: "Co-host Ravi", removed: true })]);
     expect(lines[0]).toBe("[Organizer]"); expect(lines.join(" ")).toContain("[Host Priya]"); expect(lines.join(" ")).toContain("[Co-host Ravi]");
-    expect(lines.find((l) => l.includes("Asha"))).toContain("(admitted by Organizer)"); expect(lines.find((l) => l.includes("Zed"))).toContain("(removed)");
-    expect(lines.find((l) => l.includes("Kid"))!.indexOf("Kid")).toBeGreaterThan(lines.find((l) => l.includes("Asha"))!.indexOf("Asha")); // a guest's guest sits under the guest
+    // WO-14b (REG-S0396): a participant is shown by card seat only, even when the data still carries a name
+    expect(lines.join(" ")).not.toMatch(/Boss|Asha|Kid|Zed/);
+    expect(lines.find((l) => l.includes("seat 2"))).toContain("(admitted by Organizer)"); expect(lines.find((l) => l.includes("seat 4"))).toContain("(removed)");
+    // a guest's guest sits under the guest
+    expect(lines.find((l) => l.includes("seat 3"))!.indexOf("seat 3")).toBeGreaterThan(lines.find((l) => l.includes("seat 2"))!.indexOf("seat 2"));
   });
 });

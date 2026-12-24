@@ -20,7 +20,7 @@ import { fetchRound } from "../../../packages/beacon/src/index";
 import { storedHolds } from "./claimhold";
 import { cfgOf as controlCfg, readPublished, resolveControl, type KV } from "../../../packages/beacon/src/control";
 import { seatOfPid } from "../../../packages/beacon/src/unique-ticket";
-import { openPii, openText, sealText, type PiiEnv } from "./pii";
+import { openText, sealText, type PiiEnv } from "./pii";
 import { layoutReport, layoutPeoplePart, istDate, istFull, emptyAgg, type Agg, type ReportData, type ReportPerson, type ReportPrize, type ReportWinner } from "./report-layout";
 import { purgeOutbox, retryOutbox, sendReportMail, type PayEnv } from "./pay";
 import { eraseCohostsSql, mailDataDeleted, mailErasureHeadsUp } from "./cancel";
@@ -245,15 +245,16 @@ async function reportStep(env: LifeEnv, e: any, life: { end_ms: number }, now: n
       for (const callNo of nums) st.tl.push({ callNo, atMs: (await callTimeMs(env, e, 1, callNo, sch)) ?? 0, present: 0, late: 0 });
     }
     if (st.next < st.total) {
-      const rows = (await env.DB.prepare("SELECT p.pid AS pid, p.pii AS pii, p.joined_ms AS joined_ms, s.seq AS seq, COALESCE(s.jr,0) AS jr, s.role AS role, s.inv AS inv, s.dev AS dev, s.src AS src, pe.inviter AS via, pe.approved_by AS appr, pe.removed_ms AS rmv FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid LEFT JOIN person pe ON pe.eid=p.eid AND pe.ph=p.phone_hash WHERE p.eid=? ORDER BY COALESCE(s.seq, 1000000), p.pid LIMIT ? OFFSET ?").bind(eid, CHUNK, st.next).all<any>()).results ?? [];
+      // WO-14b (1.9.6, REG-S0396): the report has no row for any individual participant, so the sealed name and mobile number are not even read here:
+      // the working copy below holds only seat, times, role and invite links (for the statistics and the invite tree by seat)
+      const rows = (await env.DB.prepare("SELECT p.pid AS pid, p.joined_ms AS joined_ms, s.seq AS seq, COALESCE(s.jr,0) AS jr, s.role AS role, s.inv AS inv, s.dev AS dev, s.src AS src, pe.inviter AS via, pe.approved_by AS appr, pe.removed_ms AS rmv FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid LEFT JOIN person pe ON pe.eid=p.eid AND pe.ph=p.phone_hash WHERE p.eid=? ORDER BY COALESCE(s.seq, 1000000), p.pid LIMIT ? OFFSET ?").bind(eid, CHUNK, st.next).all<any>()).results ?? [];
       const people: ReportPerson[] = [];
       const keyLabels = new Map<string, string>(); // who is "Host Asha" / "Co-host Ravi" in the who-invited-whom tree
       for (const k of (await env.DB.prepare("SELECT substr(hash,1,7) AS h, kind, label FROM organizer_key WHERE org=? AND kind IN ('host','cohost')").bind(e.org).all<any>()).results ?? []) keyLabels.set((k.kind === "host" ? "h:" : "c:") + k.h, `${k.kind === "host" ? "Host" : "Co-host"}${k.label ? " " + k.label : ""}`);
       const labelOf = (id: string | null | undefined): string | null => (!id ? null : id === "o" ? "Organizer" : id.startsWith("s:") ? null : keyLabels.get(id) ?? (id.startsWith("h:") ? "Host" : "Co-host"));
       for (const r of rows) {
-        const o = await openPii(env, r.pii);
         const joined = r.seq === null || r.dev !== null;
-        people.push({ seat: r.seq ?? null, name: o?.name ?? null, phone: o?.phone ?? null, joinedMs: r.joined_ms ?? null, late: r.jr > 0, role: r.role ?? null, invitedBy: r.inv ?? null, onRoster: r.src === "roster" || r.src === "reuse" || r.src === "list", joined, via: labelOf(r.via), admittedBy: r.appr ? labelOf(r.appr) : null, removed: !!r.rmv });
+        people.push({ seat: r.seq ?? null, joinedMs: r.joined_ms ?? null, late: r.jr > 0, role: r.role ?? null, invitedBy: r.inv ?? null, onRoster: r.src === "roster" || r.src === "reuse" || r.src === "list", joined, via: labelOf(r.via), admittedBy: r.appr ? labelOf(r.appr) : null, removed: !!r.rmv });
         if (joined) for (const t of st.tl) if ((r.joined_ms ?? 0) <= t.atMs) { t.present++; if (r.jr > 0) t.late++; }
         const g = st.agg; // totals for the summary, kept as we go so a big game's summary needs no second look at the people
         if (joined) { g.joined++; if (r.jr > 0) g.late++; else { g.joinedInTime++; if (r.joined_ms && (g.firstJoinMs === null || r.joined_ms < g.firstJoinMs)) g.firstJoinMs = r.joined_ms; } }
@@ -285,10 +286,10 @@ async function reportStep(env: LifeEnv, e: any, life: { end_ms: number }, now: n
 
 const bodyFor = (eid: string, d: ReportData, link: string) => [
   `Hello,`, ``,
-  `Your game ${eid} has ended. Your complete report is ready: when the game started, how many people took part at each stage, every prize and who won it, the invite tree, all statistics, and the name and mobile number of every participant.`, ``,
+  `Your game ${eid} has ended. Your complete report is ready: when the game started, how many people took part at each stage, every prize and the card that won it, the invite tree and all statistics.`, ``,
   `Open it here (the PDF is built on your own computer or phone, so this link is all that is sent):`,
   link, ``,
-  `The link works until ${istFull(reportLinkUntil(d.endMs))}; the participants' details are auto-deleted at ${istFull(d.personalDeleteAtMs)}, as promised. Please open it and save the PDF before then: it is the only copy of this data once the copy held by Corporate Bingo is deleted. You can share the link with your co-host; anyone who has it can read the report, so share it carefully. Winners confirm the name and mobile number their prize goes to on their own phone; the report shows what they confirmed, whether they changed anything, and whether you have handed the prize over, so open it again after you have ticked "Prize given" in your console.`, ``,
+  `The link works until ${istFull(reportLinkUntil(d.endMs))}; the participants' details are auto-deleted at ${istFull(d.personalDeleteAtMs)}, as promised. Please open it and save the PDF before then: the report cannot be made after that. You can share the link with your co-host; anyone who has it can read the report, so share it carefully. Winners confirm the name and mobile number their prize goes to on their own phone; the report shows whether you have handed the prize over, so open it again after you have ticked "Prize given" in your console.`, ``,
   `What happens to the data:`,
   `- By ${istFull(d.personalDeleteAtMs)} (within 24 hours of the game ending) every participant's name, mobile number, seat, join record and invite record is auto-deleted from the system.`,
   `- For 365 days only these are kept: the organizer, host and co-host details, the log of what your AI assistant did, and the winners record (which prize, which round, what time, which seat, and the name and mobile number each winner confirmed so the prize can be handed over, with whether it was given).`,
@@ -315,14 +316,15 @@ export async function reportApi(env: LifeEnv, eid: string, url: URL, now = Date.
   const e = await env.DB.prepare("SELECT * FROM engagement WHERE id=?").bind(eid).first<any>();
   const life = await env.DB.prepare("SELECT * FROM life WHERE eid=?").bind(eid).first<any>();
   const st: RptState | null = JSON.parse((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`rpt/${eid}`).first<{ v: string }>())?.v ?? "null");
-  if (!e || !life || !st || (st.stage !== "send" && st.stage !== "done") || now >= reportLinkUntil(life.end_ms)) return json({ error: "This report is not ready, or the link has closed and the participants' details are being or have been deleted (that happens within 24 hours of the game ending, as promised).", code: "gone" }, 404);
+  if (!e || !life || !st || (st.stage !== "send" && st.stage !== "done") || now >= reportLinkUntil(life.end_ms)) return json({ error: "This report is not ready, or the link has closed and the participants' details are being or have been auto-deleted (that happens within 24 hours of the game ending, as promised).", code: "gone" }, 404);
   await env.DB.prepare("INSERT OR IGNORE INTO kv(k,v) VALUES(?,?)").bind(`rptopen/${eid}`, String(now)).run();
   const part = url.searchParams.get("part");
   if (part === "people") {
     const i = Number(url.searchParams.get("i"));
     if (!Number.isInteger(i) || i < 0 || i >= st.chunks) return json({ people: [] });
     const t = await openText(env, (await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`rptc/${eid}/${i}`).first<{ v: string }>())?.v);
-    return json({ people: t ? (JSON.parse(t) as ReportPerson[]) : [] });
+    // a working copy made before 1.9.6 may still hold a name and a mobile number: they are dropped here, so the report page never receives them
+    return json({ people: t ? (JSON.parse(t) as any[]).map(({ name: _n, phone: _p, ...keep }) => keep as ReportPerson) : [] });
   }
   const sch = await schedule(env, e);
   const contact = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`contact/${eid}`).first<{ v: string }>();
@@ -331,25 +333,19 @@ export async function reportApi(env: LifeEnv, eid: string, url: URL, now = Date.
   return json({ base, totalPeople: st.total, chunks: st.chunks, chunkSize: CHUNK, partSize: PART });
 }
 
-async function attachNames(_env: LifeEnv, _d: ReportData, _people: ReportPerson[]) { /* names are already inside the sealed chunks */ }
-
 async function baseData(env: LifeEnv, e: any, cfg: EngagementCfg, sch: Awaited<ReturnType<typeof schedule>>, st: RptState, email: string, sentAt: number, endMs: number, first: number): Promise<ReportData> {
   const eid = e.id as string;
   const wrows = (await env.DB.prepare("SELECT round, pattern, ordinal, seat, idx, at_ms, src FROM winner WHERE eid=? ORDER BY round, pattern, ordinal, seat").bind(eid).all<any>()).results ?? [];
-  const seatInfo = new Map<number, { name: string | null; phone: string | null; role: string | null }>();
+  // WO-14b (1.9.6, REG-S0396): a winner is reported as the winners record holds it, by card seat; no name or mobile number is opened for the report
+  // (the hand-over details the winner confirmed stay in the prize record and the console, not in the report)
+  const seatInfo = new Map<number, { role: string | null }>();
   for (const sNo of new Set(wrows.map((w: any) => w.seat as number))) {
-    const r = await env.DB.prepare("SELECT p.pii AS pii, s.role AS role FROM seat s JOIN participant p ON p.eid=s.eid AND p.pid=s.pid WHERE s.eid=? AND s.seq=?").bind(eid, sNo).first<{ pii: string | null; role: string | null }>();
-    const o = await openPii(env, r?.pii); seatInfo.set(sNo, { name: o?.name ?? null, phone: o?.phone ?? null, role: r?.role ?? null });
+    const r = await env.DB.prepare("SELECT s.role AS role FROM seat s WHERE s.eid=? AND s.seq=?").bind(eid, sNo).first<{ role: string | null }>();
+    seatInfo.set(sNo, { role: r?.role ?? null });
   }
-  const prow = new Map<string, any>();
-  for (const r of (await env.DB.prepare("SELECT round, pattern, ordinal, seat, pii, orig, trail, confirmed_ms, given_ms FROM prize WHERE eid=?").bind(eid).all<any>()).results ?? []) prow.set(`${r.round}|${r.pattern}|${r.ordinal}|${r.seat}`, r);
-  const pinfo = new Map<string, { name: string | null; phone: string | null; confirmed: boolean; changedFrom: string | null; given: string | null }>();
-  for (const [k, r] of prow) {
-    const cur = await openPii(env, r.pii), orig = await openPii(env, r.orig);
-    let trail: any[] = []; try { trail = JSON.parse((await openText(env, r.trail)) ?? "[]"); } catch { /* none */ }
-    pinfo.set(k, { name: cur?.name ?? null, phone: cur?.phone ?? null, confirmed: !!r.confirmed_ms, changedFrom: trail.length ? `joined as ${orig?.name || "?"}, ${orig?.phone || "?"}` : null, given: r.given_ms ? istDate(r.given_ms) : null });
-  }
-  const winnerOf = (w: any): ReportWinner => { const i = seatInfo.get(w.seat), pz = pinfo.get(`${w.round}|${w.pattern}|${w.ordinal}|${w.seat}`); return { seat: w.seat, name: pz?.name ?? i?.name ?? null, phone: pz?.phone ?? i?.phone ?? null, role: i?.role ?? null, verified: w.src === "console" || w.src === "phones", callNo: w.idx === null ? null : w.idx + 1, atMs: w.at_ms, confirmed: pz?.confirmed ?? false, changedFrom: pz?.changedFrom ?? null, given: pz?.given ?? null }; };
+  const pinfo = new Map<string, { confirmed: boolean; given: string | null }>();
+  for (const r of (await env.DB.prepare("SELECT round, pattern, ordinal, seat, confirmed_ms, given_ms FROM prize WHERE eid=?").bind(eid).all<any>()).results ?? []) pinfo.set(`${r.round}|${r.pattern}|${r.ordinal}|${r.seat}`, { confirmed: !!r.confirmed_ms, given: r.given_ms ? istDate(r.given_ms) : null });
+  const winnerOf = (w: any): ReportWinner => { const i = seatInfo.get(w.seat), pz = pinfo.get(`${w.round}|${w.pattern}|${w.ordinal}|${w.seat}`); return { seat: w.seat, role: i?.role ?? null, verified: w.src === "console" || w.src === "phones", callNo: w.idx === null ? null : w.idx + 1, atMs: w.at_ms, confirmed: pz?.confirmed ?? false, given: pz?.given ?? null }; };
   const prizes: ReportPrize[] = [];
   for (let round = 1; round <= cfg.rounds; round++) for (const key of keysInPlay(cfg.rewards)) for (const line of linesFor(cfg.rewards, key)) prizes.push({ round, label: lineLabel(cfg, key, line.ordinal), text: line.text, winners: wrows.filter((w: any) => w.round === round && w.pattern === key && w.ordinal === line.ordinal).map(winnerOf) });
   const lucky = cfg.breaks.filter((b) => b.kind === "lucky").map((b, i) => ({ title: b.title, winners: wrows.filter((w: any) => w.pattern === "lucky" && w.ordinal === i + 1).map(winnerOf) }));
