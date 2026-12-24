@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.9.5",
+    "date": "2026-12-24",
+    "commit": "unverified",
+    "title": "Bingo outside India: US$ and no Diwali in the console, the AI helper and the partner page; brochure.pdf rebuilt (work order WO-15; owner answer A on D-21)",
+    "changes": [
+      "Outside India the console shows a game for 10 people or fewer as US$ 0, offers no Diwali party and shows a US$ credit in US$; India sees what it saw before (REG-S0910, REG-S1150)",
+      "The AI guided path in a US time zone shows US$ only and no Diwali; the AI manual's examples use US Eastern time and no Diwali game code; the partner page shows US$ only outside India and a US$ commission in US$ (REG-S0910, REG-S1150)",
+      "brochure.pdf is rebuilt from its print page and now carries the owner's refund sentence; the footer version follows version.json; no switch, price, payment code or Terms version is changed"
+    ]
+  },
+  {
     "version": "1.9.4",
     "date": "2026-12-24",
     "commit": "unverified",
