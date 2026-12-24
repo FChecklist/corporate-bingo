@@ -61,7 +61,8 @@ describe("one price table: cups, size list, pay screen and server are identical"
     const line = `Small ₹2,399, Medium ₹3,499, Large ₹4,699`;
     expect(pub("llms.txt")).toContain(line); expect(read("apps/edge/src/trust-page.ts")).toContain(line);
     expect(pub("pricing.html")).toContain(`content="Corporate Bingo prices by game size: ${line}.`);
-    expect(pub("partner.html")).toContain("a Small cup is &#8377;2,399: you earn &#8377;1,199.50");
+    // 1.9.5: the amounts sit in spans, so a visitor outside India sees the same example in US$
+    expect(pub("partner.html")).toContain('a Small cup is <span id="ex-cup">&#8377;2,399</span>: you earn <span id="ex-first">&#8377;1,199.50</span>');
     expect(tableRow(100)[1] / 2).toBe(1199.5); // the example above is half of the table price
   });
 

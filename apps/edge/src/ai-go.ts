@@ -23,6 +23,8 @@ export const ZONES: Record<string, { tz: string; label: string }> = {
 const zoneKey = (q: URLSearchParams) => (q.get("z") && ZONES[q.get("z")!] ? q.get("z")! : "");
 const zoneOf = (q: URLSearchParams) => (zoneKey(q) ? ZONES[zoneKey(q)]!.tz : DEFAULT_TZ);
 const zoneLabel = (q: URLSearchParams) => (zoneKey(q) ? ZONES[zoneKey(q)]!.label : ZONES.in!.label);
+/** 1.9.5 (WO-15, owner answer A on D-21): India time (or no zone, which is India time) gets the rupee prices and the Diwali example; every other zone gets US$ only and no Diwali. */
+const indiaZone = (q: URLSearchParams) => !zoneKey(q) || zoneKey(q) === "in";
 export const OCCASIONS: Record<string, { label: string; code: string }> = {
   team: { label: "Team event", code: "TEAM-EVENT" }, holiday: { label: "Holiday party", code: "HOLIDAY-PARTY" }, allhands: { label: "All-hands opener", code: "ALL-HANDS" },
   newhire: { label: "New-hire welcome", code: "NEW-HIRE" }, customer: { label: "Customer event", code: "CUSTOMER-EVENT" }, friday: { label: "Friday team break", code: "TEAM-BREAK" },
@@ -45,7 +47,11 @@ const timeLabel = (t: string) => { const h = Number(t.slice(0, 2)); return `${h 
 export const startMsOf = (d: string, t: string, tz: string = DEFAULT_TZ): number => { const [y, m, dd] = d.split("-").map(Number); return zoneLocalToUtc(y!, m!, dd!, Number(t.slice(0, 2)), Number(t.slice(2)), tz); };
 export const startRoundOf = (ms: number): number => roundAt(ms);
 const validDay = (d: string | null) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d), validTime = (t: string | null) => !!t && SLOTS.includes(t);
-const money = (n: number, inIndia = true) => inIndia ? `₹${price(n, "INR").total.toLocaleString("en-IN")} (about US$ ${price(n, "USD").total})` : `US$ ${price(n, "USD").total} (or ₹${price(n, "INR").total.toLocaleString("en-IN")})`;
+const money = (n: number, inIndia = true) => inIndia ? `₹${price(n, "INR").total.toLocaleString("en-IN")} (about US$ ${price(n, "USD").total})` : `US$ ${price(n, "USD").total}`;
+/** The occasions offered in that zone: "Diwali party" only in India time. */
+const occasionsFor = (q: URLSearchParams) => Object.entries(OCCASIONS).filter(([k]) => k !== "diwali" || indiaZone(q));
+/** The occasion of the link; outside India time a "diwali" link reads as the plain corporate event. */
+const occasionOf = (q: URLSearchParams) => (q.get("o") === "diwali" && !indiaZone(q) ? OCCASIONS.other! : OCCASIONS[q.get("o") || "other"] ?? OCCASIONS.other!);
 const packFor = (cap: number) => PACKS.find((p) => p[0] >= cap)?.[0] ?? null;
 
 /** The params a step carries forward, in a stable short order. */
@@ -75,10 +81,10 @@ const timeRows = (ctx: GoCtx, q: URLSearchParams, next: string): [string, string
   return SLOTS.filter((t) => startMsOf(d, t, tz) >= ctx.now + 2 * 3_600_000).map((t) => [timeLabel(t) + " (" + zoneLabel(q) + ")", link(ctx, next, q, { t }), t === "1600"] as [string, string, boolean?]);
 };
 const summaryLines = (q: URLSearchParams): string[] => {
-  const d = q.get("d")!, t = q.get("t")!, o = OCCASIONS[q.get("o") || "other"] ?? OCCASIONS.other!, c = Number(q.get("c")), k = q.get("k") === "2" ? 2 : 1, s = Number(q.get("s")) || 12, r = Number(q.get("r")) || 1;
+  const d = q.get("d")!, t = q.get("t")!, o = occasionOf(q), c = Number(q.get("c")), k = q.get("k") === "2" ? 2 : 1, s = Number(q.get("s")) || 12, r = Number(q.get("r")) || 1;
   const v = Number(q.get("v")) || 0, p = BUNDLES[q.get("p") || "c"] ?? BUNDLES.c!, x = q.get("x") === "l";
   const pk = packFor(c);
-  return [`Game: ${o!.label}`, `Day and time: ${dayLabel(d)}, ${timeLabel(t)} ${zoneLabel(q)} (the first number is called 2 minutes after)`, `People: up to ${c}${pk ? ` (${money(pk)})` : ""}`,
+  return [`Game: ${o!.label}`, `Day and time: ${dayLabel(d)}, ${timeLabel(t)} ${zoneLabel(q)} (the first number is called 2 minutes after)`, `People: up to ${c}${pk ? ` (${money(pk, indiaZone(q))})` : ""}`,
     `${k} card${k === 1 ? "" : "s"} per person, a number every ${s} seconds, ${r} round${r === 1 ? "" : "s"}`, "Invite-only: only people whose ID is on your list can join (other IDs wait for your yes or no)",
     v ? `Each guest may invite up to ${v} more people` : "Guests may not invite others", `Prizes: ${p.label}`, x ? "One lucky draw (1 winner); you name the prize later" : "No lucky draw", "Nothing is charged until you pay, before the start time."];
 };
@@ -94,8 +100,8 @@ export async function goScreen(ctx: GoCtx, step: string, q: URLSearchParams): Pr
     case "time": if (!validDay(q.get("d"))) return goScreen(ctx, "new", q);
       return { say: `${dayLabel(q.get("d")!)}. At what time should it start? (Guests can join before; the first number is called 2 minutes after the start time.)`, choices: choices(timeRows(ctx, q, "occ")), ifWrong: WRONG };
     case "occ": if (!validDay(q.get("d")) || !validTime(q.get("t"))) return goScreen(ctx, "new", q);
-      return { say: "What is the occasion?", choices: choices(Object.entries(OCCASIONS).map(([k, v]) => [v.label, L("size", { o: k })] as [string, string])), ifWrong: WRONG };
-    case "size": return { say: "How many people at most? Choose a little above your headcount (people invited by your guests count too). The price follows the size and is paid only when you are ready, before the start.", choices: choices(PACKS.map(([n]) => [`Up to ${n} people: ${money(n, zoneKey(q) === "in" || !zoneKey(q))}`, L("play", { c: String(n) }), n === 250] as [string, string, boolean?])), ifWrong: WRONG };
+      return { say: "What is the occasion?", choices: choices(occasionsFor(q).map(([k, v]) => [v.label, L("size", { o: k })] as [string, string])), ifWrong: WRONG };
+    case "size": return { say: "How many people at most? Choose a little above your headcount (people invited by your guests count too). The price follows the size and is paid only when you are ready, before the start.", choices: choices(PACKS.map(([n]) => [`Up to ${n} people: ${money(n, indiaZone(q))}`, L("play", { c: String(n) }), n === 250] as [string, string, boolean?])), ifWrong: WRONG };
     case "play": {
       const k = q.get("k") === "2" ? 2 : 1, v = Number(q.get("v")) || 0;
       const lines = `Here is how it will play: ${k} card${k === 1 ? "" : "s"} per person, a number every ${Number(q.get("s")) || 12} seconds, ${Number(q.get("r")) || 1} round. Invite-only: people join with their ID. ${v ? `Guests may invite up to ${v} more people each.` : "Guests may not invite others."}`;
@@ -111,7 +117,7 @@ export async function goScreen(ctx: GoCtx, step: string, q: URLSearchParams): Pr
       if (!validDay(q.get("d")) || !validTime(q.get("t")) || !q.get("c")) return goScreen(ctx, "new", q);
       const tz = zoneOf(q), startMs = startMsOf(q.get("d")!, q.get("t")!, tz);
       if (startMs <= ctx.now) return { say: "That start time has already passed. Please choose a new day and time.", choices: choices([["Choose a new day and time", `${ctx.base}/go/new`]]) };
-      const o = OCCASIONS[q.get("o") || "other"] ?? OCCASIONS.other!, k = q.get("k") === "2" ? 2 : 1, p = BUNDLES[q.get("p") || "c"] ?? BUNDLES.c!;
+      const o = occasionOf(q), k = q.get("k") === "2" ? 2 : 1, p = BUNDLES[q.get("p") || "c"] ?? BUNDLES.c!;
       const seen: Record<string, number> = {}; const rewards = p.houses.map((h) => { seen[h] = (seen[h] ?? 0) + 1; return { pattern: h, ordinal: seen[h], text: "" }; });
       const base = `${o.code}-${pad(istParts(startMs, tz).mo)}${pad(istParts(startMs, tz).d)}`; let id = base, made: any = null;
       for (let i = 1; i <= 9; i++) {
