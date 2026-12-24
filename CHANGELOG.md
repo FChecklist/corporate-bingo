@@ -2,6 +2,21 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.5 (24 Dec 2026) - The game report has no row for any participant
+
+Change: work order WO-14b (owner answer A on the question raised in the audit of PR 43: the report has no per-participant rows), branch `fix/bingo-report-no-participant-rows-2026-12-24`. Not deployed. Nothing is switched on or off.
+Points: REG-S0396 fixed. REG-S1460 (the 365-day game log) analysed only: removing it needs a schema and data decision, so it is left for the owner (no change).
+
+**What changed for you**
+- The report PDF (`apps/edge/src/report-layout.ts`, rebuilt `apps/web/public/reportgen.js`): the section "Everyone, with name and mobile number" is gone; the invite tree shows card seats, roles and who admitted whom, never a name or a mobile number; winners in the prize tables, the ranking and the lucky draw are shown by card seat (the winners record holds the seat only), with the call, the time, the role, "Agreed by" and "Prize given". The statistics, the timeline, the prizes and the deletion dates stay. Where the report states a timer it now says "auto-deleted"; sentences that said the report holds the names and mobile numbers are cut; the later sections are numbered 6 and 7.
+- The report data (`apps/edge/src/lifecycle.ts`): the working copy made for the report no longer opens or stores any participant's name or mobile number, and a winner's name and number are no longer looked up for it. A working copy made before 1.9.5 is served without its name and phone fields.
+- The report e-mail: the list of contents no longer ends with "the name and mobile number of every participant"; "deleted" became "auto-deleted"; the line about winners now says the report shows whether the prize was handed over. Still a link only, no attachment, 3 minutes after the end, link open 19 hours. The report page (`report.js`) and the closed-link message say "auto-deleted". The AI helper's note no longer says the report holds every participant's name and number.
+- Not changed: the retention lines inside the report and the mail (the hand-over name and mobile number a winner confirms stay in the prize record for 365 days, as before), Terms 3.4 (it already says the report "has no row for any individual participant"), the game log, the schema, any data, `CLAIM_HOLD`, `PAY_VIA_CONSOLE`, `ID_ONLY`, `TEST_MODE`, `SEND_ENABLED`, prices, payment code.
+
+**For the next developer**
+- New guard: `apps/edge/test/report-no-rows.test.ts` (0 pass 5 fail on 1.9.4, 5 pass on 1.9.5). Moved on purpose: `privacy.test.ts` (the report has no names, no numbers, no "joined as"; the big game's tree has every seat), `people.test.ts` (the tree by seat), `report-logo.test.ts` (no foreign number is printed), both `bingo-1-8-3.test.ts`.
+- Version 1.9.5 in `version.json`, both `package.json` files, `apps/edge/src/releases.json`, `KNOWLEDGE.md`, `site-shell.gen.ts` and the version line of every page footer (date unchanged, 24 Dec 2026). Saved game files move to `cb-game-v47` (`zsw.js` and `autoupdate.js` together), because `report.js`, `reportgen.js` and the footers changed.
+
 ## 1.9.4 (24 Dec 2026) - Joining by the ID only, the owner's retention table and "auto-deleted"
 
 Change: work order WO-14 (owner answers A on D-02, D-09, D-15 and D-25 of 23 Dec 2026), branch `fix/decision-bingo-privacy-2026-12-23`. Not deployed. Nothing is switched on or off.
