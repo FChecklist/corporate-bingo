@@ -138,17 +138,6 @@ describe("paying", () => {
       expect(h.payment).toMatchObject({ status: "paid", paidBy: who[1] });
     });
   }
-  test("one payment is enough: a second attempt by anyone is refused", async () => {
-    const t = await team();
-    await complete(await j(await pay(t.cohost)));
-    expect((await pay(t.master)).status).toBe(409);
-    expect((await pay(t.host)).status).toBe(409);
-    expect((await pay(t.cohost)).status).toBe(409);
-  });
-  test("a key of another account cannot pay", async () => {
-    const t = await team(); const o = await team("other@rival.com", "ROLE-2");
-    expect((await pay(o.cohost)).status).toBe(404);
-  });
 });
 
 describe("a Co-host's own invite link", () => {

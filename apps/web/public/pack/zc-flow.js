@@ -218,7 +218,7 @@
   const payLink = (origin, eid) => origin + "/pay.html?e=" + eid;
   const boardLink = (origin, eid) => origin + "/board.html?e=" + eid;
   const shareMessage = (name, link, eid) => "You are welcome to join the " + name + " game." + (eid ? " Game ID: " + eid + "." : "") + " Open this game link on your phone: " + link;
-  const PAY_PRINT = "The payment is small, so many organizers pay it themselves and claim it back (recommended). You can also copy the payment link and share it with the person who will pay. The payment link works for 7 days.";
+  const PAY_PRINT = "The payment is small, so many organizers pay it themselves and claim it back (recommended). Pay now opens the console, where the Organizer, a Host or a Co-host pays.";
   /* employee ID: the same function as employee-id.js (a test keeps the two identical). An employee ID is always shown in this one cleaned form. */
   function cleanEmployeeId(raw) { return String(raw == null ? "" : raw).normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
   /** The waiting table: Ticket number always; Name, Employee ID, Email ID, Mobile and Referred by only when somebody gave them. */
@@ -892,7 +892,7 @@ el("span", { class: "zf-pillstatus " + S.tone, id: "zf-status", "data-status": s
     const pill = st === "free" ? ["Free up to 10 people", "green"] : st === "pending" || st === "overdue" ? ["Pending", "amber"] : ["Done", "green"];
     const sec = el("section", { class: "zf-pay", id: "zf-pay" }, el("h3", {}, "Payment ", el("span", { class: "zf-pillstatus " + pill[1], id: "zf-paypill", text: pill[0] })));
     if (st === "pending" || st === "overdue") {
-      sec.append(el("a", { class: "zf-go", id: "zf-paynow", href: payLink(o, eid), target: "_blank", rel: "noopener" }, "Pay now"), " ", el("button", { type: "button", class: "zf-add", id: "zf-copypay", onclick: async () => { let u = ""; try { u = (await call("POST", `/api/z/${eid}/paylink`, {})).url || ""; } catch (e) { dash.note = e.message; return draw(); } copy(u || payLink(o, eid), "Payment link"); } }, "Copy payment link"),
+      sec.append(el("a", { class: "zf-go", id: "zf-paynow", href: payLink(o, eid), target: "_blank", rel: "noopener" }, "Pay now"),
         el("p", { class: "zf-small", id: "zf-payprint", text: PAY_PRINT }));
       if (st === "overdue") sec.append(el("p", {}, el("a", { class: "zf-add", id: "zf-changedate", href: "/zc.html?e=" + encodeURIComponent(eid) }, "Change the date"), " ", el("a", { class: "zf-add", id: "zf-cancelgame", href: "/zc.html?e=" + encodeURIComponent(eid) }, "Cancel this game")));
     }

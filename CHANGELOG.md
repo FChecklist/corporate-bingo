@@ -2,6 +2,11 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## Unreleased (PR 48, audit fixes)
+
+- Mails, pages and AI texts no longer say that credit held by this game can be spent on another game; they say it cannot and where to ask. No record is changed.
+- "Copy payment link" and its 7-day text are removed. An old e-mailed pay link now opens its own game in the console.
+
 ## 1.9.8 (24 Dec 2026) - The console connection is copied again from the master console
 
 Change: work order WO-31 (owner answer A on D-23), branch `fix/decision-bridge-revendor-2026-12-23`. Not deployed. No switch is changed.

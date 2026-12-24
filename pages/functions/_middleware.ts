@@ -3,11 +3,11 @@
 // (3) 1.8.4: every HTML page gets the cb-ipcur cookie (INR for India or an unknown country, USD elsewhere), the starting currency of the price pages (apps/edge/src/ip-currency.ts).
 import { domainRedirect } from "../../apps/edge/src/domain-redirect";
 import { BRAND } from "../../apps/edge/src/brand";
-import { legacyPayGate, loginGate } from "../../apps/edge/src/console-pay";
+import { legacyPayGate, loginGate, oldPayLinkRedirect } from "../../apps/edge/src/console-pay";
 import { withIpCurrency } from "../../apps/edge/src/ip-currency";
 
 export const onRequest = async (ctx: { request: Request; env: any; next: () => Promise<Response> }) => {
-  const early = domainRedirect(ctx.request, ctx.env.PUBLIC_ORIGIN || BRAND.defaultOrigin) ?? ((ctx.request.method === "GET" || ctx.request.method === "HEAD") && !new URL(ctx.request.url).pathname.startsWith("/api/") ? legacyPayGate(ctx.request, ctx.env) ?? loginGate(ctx.request, ctx.env) : null);
+  const early = domainRedirect(ctx.request, ctx.env.PUBLIC_ORIGIN || BRAND.defaultOrigin) ?? ((ctx.request.method === "GET" || ctx.request.method === "HEAD") && !new URL(ctx.request.url).pathname.startsWith("/api/") ? (await oldPayLinkRedirect(ctx.request, ctx.env)) ?? legacyPayGate(ctx.request, ctx.env) ?? loginGate(ctx.request, ctx.env) : null);
   if (early) return early;
   const res = await ctx.next();
   return ctx.request.method === "GET" && !new URL(ctx.request.url).pathname.startsWith("/api/") ? withIpCurrency(ctx.request, res) : res;

@@ -74,9 +74,8 @@ describe("the pay button goes to the console with the chosen currency", () => {
     expect(w.TB.consolePayUrl("https://console.corporatetambola.com/", undefined)).toBe("https://console.corporatetambola.com/?currency=USD");
     w.close();
   });
-  test("home order sheet and /pay build their console link through it", () => {
+  test("home order sheet builds its console link through it", () => {
     expect(rd("site.js")).toContain('href="${TB.consolePayUrl(CONSOLE_PAY, S.cur)}">Open the console</a>');
-    expect(rd("pay.js")).toContain('esc(TB.consolePayUrl(CONSOLE_PAY + "?game=bingo&eid=" + encodeURIComponent(eid), TB.currency()))');
   });
   test("the organizer console's Pay link carries the stored choice, else the IP pick, else INR", () => {
     const z = rd("zc.js");

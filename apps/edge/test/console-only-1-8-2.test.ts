@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { HOUR, T, W, call, callRaw, create, j, one, organizer, publish, q, reset, restore, startIn, uid } from "./param-harness";
 import { makeKeyPair, signAssertion, type Payload } from "../src/console-bridge/assertion";
 import { legacyPayGate } from "../src/console-pay";
-import { payRoute } from "../src/pay";
 
 setDefaultTimeout(60_000); // the first test of a cold run builds the schema and the console bridge
 const ROOT = join(import.meta.dir, "../../..");
@@ -77,11 +76,11 @@ describe("a cancelled game paid through the console is never moved back (console
 });
 
 describe("no own order while the console takes the payment (fail closed)", () => {
-  test("the pay module itself refuses every own-order route with 410 and the console line (not a 502), and opens nothing with Razorpay", async () => {
+  test("the Worker refuses every old own-order route with 410 and the console line (not a 502), and opens nothing with Razorpay", async () => {
     const o = await organizer(`c182o${++n}@acme.com`);
     const outbound: string[] = []; const inner = globalThis.fetch; globalThis.fetch = (async (u: any, i?: any) => { outbound.push(String(u)); return inner(u, i); }) as any;
     for (const p of ["/api/checkout", "/api/payments/test", "/api/payments/paytest", "/api/proforma", "/api/paylink/" + "a".repeat(48) + "/checkout"]) {
-      const r = await payRoute(new Request("http://x" + p, { method: "POST", headers: { "content-type": "application/json", ...o.h }, body: JSON.stringify({ pack: 100, country: "IN", consent: {} }) }), W.env as any, T, async () => true);
+      const r = await callRaw("POST", p, { pack: 100, country: "IN", consent: {} }, o.h, T);
       expect([p, r?.status]).toEqual([p, 410]);
       expect(await j(r!)).toMatchObject({ code: "pay-in-console", error: "Payment is made in your console now. Please open your console and press Pay." });
     }
@@ -94,14 +93,14 @@ describe("no own order while the console takes the payment (fail closed)", () =>
       expect(r!.headers.get("location")!.startsWith("https://console.test/")).toBe(true);
     }
     (W.env as any).PAY_VIA_CONSOLE = "0";
-    expect(legacyPayGate(new Request("https://bingo.test/pay?e=ABC-123"), W.env as any)).toBeNull(); // roll back: the old page opens again
+    expect(legacyPayGate(new Request("https://bingo.test/pay?e=ABC-123"), W.env as any)!.status).toBe(302); // WO-23: there is no old page to roll back to
   });
 });
 
 describe("one refund sentence: the owner's", () => {
   // 1.9.3 (WO-12): the owner chose "stays with the game as credit for 365 days" on 23 Dec 2026 (D-06 answer A), so that phrase is no longer an old wording; the other old ones still fail.
   const OLD = /stays (with you )?as credit for (your next game|365 days)|becomes credit for your next game|stays with the Organizer as Moneypenny Credits/;
-  const files = ["apps/web/public/index.html", "apps/web/public/terms.html", "apps/web/public/trust.html", "apps/web/public/guide.html", "apps/web/public/zc.js", "apps/web/public/site.js", "apps/web/public/pay.js", "apps/edge/src/ai-facts.ts", "apps/edge/src/ai-link.ts", "apps/edge/src/ai-functions.ts", "apps/web/tools/brochure-print.html"];
+  const files = ["apps/web/public/index.html", "apps/web/public/terms.html", "apps/web/public/trust.html", "apps/web/public/guide.html", "apps/web/public/zc.js", "apps/web/public/site.js", "apps/edge/src/ai-facts.ts", "apps/edge/src/ai-link.ts", "apps/edge/src/ai-functions.ts", "apps/web/tools/brochure-print.html"];
   for (const f of files) test(f, () => {
     const s = readFileSync(join(ROOT, f), "utf8");
     expect([f, OLD.exec(s)?.[0] ?? null]).toEqual([f, null]);

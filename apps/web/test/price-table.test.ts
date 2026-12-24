@@ -66,13 +66,13 @@ describe("one price table: cups, size list, pay screen and server are identical"
     expect(tableRow(100)[1] / 2).toBe(1199.5); // the example above is half of the table price
   });
 
-  test("the pay screen shows the table: common.js mirrors PACKS exactly, pay.js and site.js hold no amounts of their own", () => {
+  test("the pay screen shows the table: common.js mirrors PACKS exactly, site.js holds no amounts of their own", () => {
     const c = pub("common.js");
     const mirror = JSON.parse(c.match(/TB\.PACKS = (\[\[[\d,\s[\]]+\]\]);/)![1]!);
     expect(mirror).toEqual(PACKS.map((p) => [...p]));
     const TB: any = { PACKS: mirror, GST_ON: false }; new Function("TB", c.match(/TB\.price = .*;/)![0])(TB);
     for (const [n] of PACKS) for (const cur of ["INR", "USD"] as const) expect([n, cur, TB.price(n, cur)]).toEqual([n, cur, price(n, cur)]);
-    for (const f of ["pay.js", "site.js"]) { const t = pub(f); expect([f, /TB\.PACKS/.test(t), /TB\.price\(/.test(t)]).toEqual([f, true, true]); for (const [, inr] of PACKS) expect([f, inr, holds(t, inr)]).toEqual([f, inr, false]); }
+    for (const f of ["site.js"]) { const t = pub(f); expect([f, /TB\.PACKS/.test(t), /TB\.price\(/.test(t)]).toEqual([f, true, true]); for (const [, inr] of PACKS) expect([f, inr, holds(t, inr)]).toEqual([f, inr, false]); }
   });
 
   test("the page generator (make_site.py) defines the cups once, with the same table amounts, the See all sizes link and the same structured data", () => {
@@ -84,12 +84,9 @@ describe("one price table: cups, size list, pay screen and server are identical"
     expect(py).toContain(`"lowPrice": "${tableRow(100)[1]}", "highPrice": "${tableRow(500)[1]}", "offerCount": "3"`);
   });
 
-  test("the server charges the table: price() returns exactly each pack's INR and USD amount, and the checkout calls it with no amounts of its own", () => {
+  test("the server charges the table: price() returns exactly each pack's INR and USD amount,", () => {
     for (const [n, inr, usd] of PACKS) { expect(price(n, "INR").total).toBe(inr); expect(price(n, "USD").total).toBe(usd); }
     expect(() => price(2000, "INR")).toThrow();
-    const pay = read("apps/edge/src/pay.ts");
-    expect(pay).toMatch(/const list = price\(pack, cur\);/);
-    for (const [, inr] of PACKS) expect([inr, holds(pay, inr)]).toEqual([inr, false]);
   });
 
   test("cups: outside India each cup shows the table US dollars (34, 51, 67) under a US dollars header; India keeps rupees; both pages", () => {

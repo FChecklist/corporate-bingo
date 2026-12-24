@@ -110,9 +110,9 @@ describe("the console's paid notice", () => {
 
 describe("the old pay and sign-in routes behind flags (off until the owner says go)", () => {
   const req = (path: string, method = "GET") => new Request("https://bingo.test" + path, { method });
-  test("flags off: nothing changes", () => {
+  test("flags off: the old pay addresses still go to the console (the pages are gone); the sign-in is untouched", () => {
     delete (W.env as any).PAY_VIA_CONSOLE; // this file's beforeEach sets "1" (payment through the console needs exactly "1"); "flags off" means the flag is not written
-    expect(legacyPayGate(req("/pay.html"), W.env as any)).toBeNull(); expect(loginGate(req("/signin.html"), W.env as any)).toBeNull();
+    expect(legacyPayGate(req("/pay.html"), W.env as any)!.status).toBe(302); expect(loginGate(req("/signin.html"), W.env as any)).toBeNull();
   });
   test("PAY_VIA_CONSOLE=1: the pay pages go to the console, the pay routes are refused with a plain sentence, Razorpay's own notice is not touched", async () => {
     (W.env as any).PAY_VIA_CONSOLE = "1";

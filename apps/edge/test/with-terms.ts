@@ -2,6 +2,9 @@
 // The server refuses every one of these actions without the ticks (consent.test.ts uses the REAL handle and proves it), so the older tests use this wrapper
 // instead of repeating `consent: {...}` in hundreds of requests. A request that already carries `consent` is passed on untouched.
 // A Co-host key also has to have accepted the role before it can do anything; the wrapper records that tick the first time such a key is used.
+import { LEGACY, legacyPay } from "./legacy-order";
+import { LEGACY_CREDIT, legacyCredit } from "./legacy-credit";
+import { ownPayAllowed } from "../src/pay-flag";
 import { handle as realHandle, type Env } from "../src/worker";
 import { CONSENT_VERSION, boxesOf, recordConsent, type ConsentKind } from "../src/consent";
 
@@ -35,6 +38,8 @@ export async function handle(req: Request, env0: Env, now?: number): Promise<Res
       if (!(await env.DB.prepare("SELECT 1 AS x FROM consent_log WHERE subject=? AND kind='K5' AND version=?").bind(subject, CONSENT_VERSION).first())) await recordConsent(env.DB, { subject, kind: "K5", ref: null, now: now ?? Date.now() });
     }
   }
+  if (LEGACY_CREDIT.test(path) && ownPayAllowed(env)) return legacyCredit(req, env as any, now);
+  if (req.method === "POST" && LEGACY.test(path) && ownPayAllowed(env)) return legacyPay(req, env0, now); // WO-23: the removed checkout, as a fixture (legacy-order.ts)
   if (req.method === "POST") {
     const text = await req.clone().text();
     let b: any = null; try { b = JSON.parse(text); } catch { b = null; }

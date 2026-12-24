@@ -95,34 +95,3 @@ describe("the free demo game", () => {
   });
 });
 
-describe("the Rs 1 payment test is open to everybody (2 Nov 2026: no owner key)", () => {
-  const start = (extra: Record<string, unknown> = {}, ip = "2.2.2.2") => call("POST", "/api/payments/paytest", { country: "IN", ...extra }, undefined, T, ip);
-  test("with no key at all an order of Rs 1 opens; the owner's key, a wrong key and an ordinary organizer's key change nothing", async () => {
-    const k = await organizer();
-    for (const [i, key] of [undefined, "wrong", k, "plat"].entries()) { const r = await call("POST", "/api/payments/paytest", { country: "IN" }, key, T, `3.3.3.${i + 1}`); expect([key, r.status]).toEqual([key, 200]); }
-    expect(orders.length).toBe(4);
-    expect((await call("GET", "/api/payments/paytest/pay_0000000000000000")).status).toBe(404); // an unknown test payment is a plain 404
-  });
-  test("Rs 1 recorded as payment_test with a SITECODE txn id, the gateway order is 100 paise, and the receipt appears", async () => {
-    const r = await start(); const b = await j(r);
-    expect(r.status, JSON.stringify(b)).toBe(200);
-    expect(b.razorpay.amount).toBe(100); expect(orders[0].amount).toBe(100);
-    const row = raw.prepare("SELECT product_type, product, txn_id, amount, is_test, status FROM payment WHERE id=?").get(b.paymentId) as any;
-    expect(row).toMatchObject({ product_type: "payment_test", product: "corporate_bingo", amount: 1, is_test: 1, status: "created" });
-    expect(row.txn_id).toMatch(/^[A-Z0-9]+-/);
-    payments["pay_o1"] = { id: "pay_o1", order_id: b.razorpay.orderId, status: "captured", amount: 100, currency: "INR", method: "upi", vpa: "o@okicici", email: "visitor@acme.in", contact: "+919876501234" };
-    const v = await j(await call("POST", "/api/payments/verify", { paymentId: b.paymentId, razorpay_order_id: b.razorpay.orderId, razorpay_payment_id: "pay_o1", razorpay_signature: sign(b.razorpay.orderId, "pay_o1") }));
-    expect(v.paytest).toBe(true); expect(v.payer).toMatchObject({ email: "visitor@acme.in", phone: "+919876501234", method: "UPI" }); // the e-mail and the mobile are the ones Razorpay holds
-    expect((await j(await call("GET", `/api/payments/paytest/${b.paymentId}`))).paytest).toBe(true);
-    expect(count("SELECT COUNT(*) c FROM entitlement")).toBe(0);
-    expect(count("SELECT COUNT(*) c FROM payment_ledger WHERE product_type='payment_test'")).toBe(1);
-  });
-  test("the page asks for no key, keeps only the Game ID and the country for this tab (never in localStorage), and is not listed for search", () => {
-    const js = readFileSync(new URL("../../web/public/paytest.js", import.meta.url), "utf8");
-    const kit = readFileSync(new URL("../../web/public/paykit.js", import.meta.url), "utf8");
-    expect(js + kit).not.toMatch(/okey|Owner key|Owner only|x-organizer|paytest\/key|paytest\/game/); for (const x of [js, kit]) expect(x).not.toMatch(/localStorage\s*[.\[]\s*(set|get)Item\(\s*["'](cbz-paydraft|cbz-pl)/); expect(js).not.toMatch(/localStorage/);
-    expect(js).toContain("Test the payment"); expect(kit).toContain("sessionStorage");
-    expect(readFileSync(new URL("../../web/public/paytest.html", import.meta.url), "utf8")).toContain('content="noindex"');
-    expect(readFileSync(new URL("../../web/public/robots.txt", import.meta.url), "utf8")).toContain("Disallow: /paytest.html");
-  });
-});

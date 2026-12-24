@@ -9,5 +9,8 @@ export const MONEYPENNY_CREDIT_LINE = "A paid game can be cancelled until its st
 /** a cancelled game paid through the console can never be moved back: its money has already gone back to Moneypenny */
 export const CONSOLE_CREDIT_REOPEN = "This game's payment came back as Moneypenny Credits. Please create a new game and use the credits.";
 
+/** WO-23: said wherever this game mentions credit it holds itself. There is no route that spends it here; no refund is promised. */
+export const HELD_CREDIT_LINE = "This credit cannot be used to pay for another game here. To ask about an unused credit, write to hello@corporatetambola.com.";
+
 /** an old pay route asked while payments go through the console (fail closed, gentle) */
 export const PAY_IN_CONSOLE = "Payment is made in your console now. Please open your console and press Pay.";

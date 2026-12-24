@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { T, W, callRaw, j, organizer, reset, restore } from "./param-harness";
-import { payRoute } from "../src/pay";
 import { payFlag, payViaConsole, ownPayAllowed } from "../src/pay-flag";
 import { consolePayOff } from "../src/console-pay";
 
@@ -36,7 +35,7 @@ describe("fix 4: one shared helper reads the pay-mode flag", () => {
       const outbound: string[] = []; const inner = globalThis.fetch; globalThis.fetch = (async (u: any, i?: any) => { outbound.push(String(u)); return inner(u, i); }) as any;
       try {
         for (const p of ["/api/checkout", "/api/payments/test", "/api/proforma", "/api/paylink/" + "a".repeat(48) + "/checkout"]) {
-          const r = await payRoute(new Request("http://x" + p, { method: "POST", headers: { "content-type": "application/json", ...o.h }, body: JSON.stringify({ pack: 100, country: "IN", consent: {} }) }), W.env as any, T, async () => true);
+          const r = await callRaw("POST", p, { pack: 100, country: "IN", consent: {} }, o.h, T);
           expect([p, r?.status]).toEqual([p, 410]);
         }
       } finally { globalThis.fetch = inner; }

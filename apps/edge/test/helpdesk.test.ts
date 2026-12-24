@@ -157,11 +157,9 @@ describe("the Organizer says Allow", () => {
     const pub = await call("POST", "/api/z/HD-GAME-1/publish", { email: "boss@acme.com", phone: "9876500009" }, org(w.aiKey));
     expect((await j(pub)).published).toBe(false); // the AI only hands over: the game stays unpublished
     expect(raw.query("SELECT COUNT(*) c FROM kv WHERE k='pub/HD-GAME-1'").get()).toEqual({ c: 0 });
-    expect((await call("POST", "/api/checkout", { eid: "HD-GAME-1", org: "Acme", email: "boss@acme.com", country: "IN", taxId: "", currency: "INR" }, org(w.aiKey))).status).toBe(403);
     expect((await call("GET", "/api/org/keys", undefined, org(w.aiKey))).status).toBe(403);
     expect((await call("POST", "/api/org/host", { email: "x@acme.com" }, org(w.aiKey))).status).toBe(403);
     expect((await call("POST", "/api/org/close", { confirm: true }, org(w.aiKey))).status).toBe(403);
-    expect((await call("POST", `/api/z/HD-GAME-1/paylink`, {}, org(w.aiKey))).status).toBe(403);
     // the Organizer's own AI key makes games that are not the helper's
     const ownAi = (await j(await call("GET", "/api/org/ai/link", undefined, org(w.master)))).aiMessage.match(/cba_[0-9a-f]{48}/)[0];
     expect((await makeGame(ownAi, "OWN-GAME-1")).status).toBe(200);

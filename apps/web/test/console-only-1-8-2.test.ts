@@ -71,27 +71,3 @@ describe("new flow (?flow=new): a new day changes the step in place", () => {
   });
 });
 
-describe("the pay page while the console takes payment, and while it is not known", () => {
-  const opn = async (o: O, eid: string, afterLoad?: (win: any, f: string) => void) => {
-    const p = await openPage(o.world, { url: `http://localhost/pay.html?e=${eid}`, html: "pay.html", scripts: [...KIT, "pay.js"], session: { "cbz-org": o.token, "cbz-email": "boss@acme.com" }, afterLoad }); open.push(p); return p;
-  };
-  test("viaConsole true: only the way to the console, no pay button", async () => {
-    const o = await organizer({ PAY_VIA_CONSOLE: "1" }); await draftOnly(o, "PG-VIA1", "Console Night");
-    const p = await opn(o, "PG-VIA1"); await until(() => !!p.$("#payconsole"));
-    expect(p.$("#paygo")).toBeNull();
-    expect(p.$("#payconsolego").getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=PG-VIA1&currency=INR");
-  });
-  test("status hangs: no pay button and no pay link, only the try-again line", async () => {
-    const o = await organizer(); await draftOnly(o, "PG-VIA2", "Console Night");
-    const hang = (win: any) => { if (win.__hang) return; win.__hang = 1; win.CB_STATUS_MS = 50; const real = win.fetch; win.fetch = (u: any, i?: any) => (/\/api\/payments\/status/.test(String(u)) ? new Promise(() => {}) : real(u, i)); };
-    const p = await opn(o, "PG-VIA2", hang); await until(() => !!p.$("#paycheck"));
-    expect(p.$("#paycheck").textContent).toContain(TRY);
-    expect(p.$("#paygo")).toBeNull(); expect(p.$("#payconsolego")).toBeNull();
-  });
-  test("status answers 503: the same calm line", async () => {
-    const o = await organizer(); await draftOnly(o, "PG-VIA3", "Console Night");
-    const bad = (win: any) => { if (win.__bad) return; win.__bad = 1; const real = win.fetch; win.fetch = (u: any, i?: any) => (/\/api\/payments\/status/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ error: "busy" }), { status: 503 })) : real(u, i)); };
-    const p = await opn(o, "PG-VIA3", bad); await until(() => !!p.$("#paycheck"));
-    expect(p.$("#paygo")).toBeNull();
-  });
-});

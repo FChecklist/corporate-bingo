@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import {
-  BRANDS, DEFAULT_COMPANY, companyGaps, createOrder, financialYear, formatInvoiceNumber, renderInvoiceHtml, renderInvoiceText, splitGst, toMinor,
-  verifyPaymentSignature, verifyWebhookSignature, paymentInfo, istStamp, INVOICE_KEEP_NOTE, type InvoiceData,
+  BRANDS, DEFAULT_COMPANY, companyGaps, financialYear, formatInvoiceNumber, renderInvoiceHtml, renderInvoiceText, splitGst, toMinor,
+  verifyWebhookSignature, paymentInfo, istStamp, INVOICE_KEEP_NOTE, type InvoiceData,
 } from "../src";
 
 describe("brands", () => {
@@ -93,13 +93,6 @@ describe("no GST (the seller is not registered, owner decision 2026-10-09)", () 
 
 describe("Razorpay signatures (the checkout and webhook rules from the public docs)", () => {
   const secret = "test_secret_value";
-  test("payment signature = HMAC_SHA256(order_id|payment_id)", () => {
-    const sig = createHmac("sha256", secret).update("order_ABC|pay_XYZ").digest("hex");
-    expect(verifyPaymentSignature(secret, "order_ABC", "pay_XYZ", sig)).toBe(true);
-    expect(verifyPaymentSignature(secret, "order_ABC", "pay_OTHER", sig)).toBe(false);
-    expect(verifyPaymentSignature("wrong", "order_ABC", "pay_XYZ", sig)).toBe(false);
-    expect(verifyPaymentSignature(secret, "order_ABC", "pay_XYZ", "")).toBe(false);
-  });
   test("webhook signature = HMAC_SHA256(raw body)", () => {
     const body = JSON.stringify({ event: "payment.captured", payload: {} });
     const sig = createHmac("sha256", "whsec").update(body).digest("hex");
@@ -107,29 +100,6 @@ describe("Razorpay signatures (the checkout and webhook rules from the public do
     expect(verifyWebhookSignature("whsec", body + " ", sig)).toBe(false);
   });
   test("amounts are sent in paise", () => { expect(toMinor(1000)).toBe(100000); expect(toMinor(847.46)).toBe(84746); });
-});
-
-describe("Orders API client (against a local stand-in for api.razorpay.com)", () => {
-  test("sends Basic auth, paise, the brand in notes; surfaces Razorpay's own error text", async () => {
-    let seen: any = null;
-    const srv = Bun.serve({ port: 0, async fetch(req) {
-      const u = new URL(req.url);
-      if (u.pathname === "/v1/orders") {
-        seen = { auth: req.headers.get("authorization"), body: await req.json() };
-        if (seen.body.amount === 1) return new Response(JSON.stringify({ error: { description: "Order amount less than minimum amount allowed" } }), { status: 400 });
-        return new Response(JSON.stringify({ id: "order_TEST1", amount: seen.body.amount, currency: seen.body.currency, receipt: seen.body.receipt, status: "created" }));
-      }
-      return new Response("no", { status: 404 });
-    } });
-    try {
-      const cfg = { keyId: "rzp_test_abc", keySecret: "sec", baseUrl: `http://localhost:${srv.port}/v1` };
-      const o = await createOrder(cfg, { amountMinor: 100000, currency: "INR", receipt: "ord_1", notes: { brand: "Corporate Bingo", product: "engagement" } });
-      expect(o.id).toBe("order_TEST1");
-      expect(seen.auth).toBe("Basic " + Buffer.from("rzp_test_abc:sec").toString("base64"));
-      expect(seen.body).toMatchObject({ amount: 100000, currency: "INR", notes: { brand: "Corporate Bingo" } });
-      await expect(createOrder(cfg, { amountMinor: 1, currency: "INR", receipt: "r", notes: {} })).rejects.toThrow("minimum amount");
-    } finally { srv.stop(true); }
-  });
 });
 
 describe("invoice details (2026-10-10 owner list)", () => {

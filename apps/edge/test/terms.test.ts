@@ -90,7 +90,7 @@ describe("acceptance is by the tick box only", () => {
     const s = rd("site.js");
     expect(s).not.toMatch(/By continuing you accept/i);
     expect(s).toContain('CBConsent.html("K2")');
-    for (const f of ["site.js", "z.js", "zc.js", "pay.js", "paylink.js", "paytest.js"]) expect([f, /By continuing you accept|by continuing you agree/i.test(rd(f))]).toEqual([f, false]);
+    for (const f of ["site.js", "z.js", "zc.js"]) expect([f, /By continuing you accept|by continuing you agree/i.test(rd(f))]).toEqual([f, false]);
   });
   test("signing up stores the Terms version with the organizer (the continuity row) and the version equals the date on the Terms page", async () => {
     expect(rd("terms.html")).toContain(`Version ${TERMS_VERSION}`);

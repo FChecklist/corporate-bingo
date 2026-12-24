@@ -32,7 +32,6 @@ Where things are set:
 | `PAY_SERVICE_URL` | Address of the central payment ledger service | Optional Pages variable | setting |
 | `ONLY_12S` | New games use one speed, 12 seconds; older games keep theirs | wrangler var | setting |
 | `PAY_SITE` | The name this site goes by in the central ledger | Optional Pages variable | setting |
-| `PAY_HOP_URL` | The payment page on the website registered with Razorpay | wrangler var | setting |
 | `PUBLIC_ORIGIN` | The public web address of this site (links in mails, payment return). **Required before `CONSOLE_PUBKEYS` is set**: the console's signed paid notice names this address; without it the paid route answers 503 "not set up". | wrangler var | setting |
 | `MAIL_FROM` | The sender name and address of every mail | wrangler var | setting |
 | `MAIL_REPLY_TO` | Reply-to address of mails (optional) | Optional Pages variable | setting |
@@ -50,7 +49,7 @@ Where things are set:
 | `GOOGLE_CLIENT_ID` | Google sign-in client id (public, not a secret); without it the Google button is off | Optional Pages variable | setting |
 | `LEGACY_OPEN_GAMES` | "1" lets a game be made open to anyone with the link and makes a game that says nothing open (the old behaviour). For old tests only; never set on the live site. | Local and test runs only | setting |
 | `CONSOLE_PUBKEYS` | The console's public signing keys ("k1:<key>,k2:<key>", not secret). Without it no /api/console/ route exists (the normal 404). With it the console's sign-in, games list, hand-off and its paid and payable routes answer (role invitations by e-mail are not offered). Since 1.7.0 the public key is set in `pages/wrangler.toml` (it is public). | wrangler var | setting |
-| `PAY_VIA_CONSOLE` | Set to 1, the old pay pages go to the console and the old pay, pay-link, credit and proforma routes answer 410 (nothing is deleted; no order is opened with Razorpay or the central service). Unset: the old path, kept for rollback. Written as "0" in `pages/wrangler.toml` since 1.7.0: the console takes no money, nothing is payable there and a paid notice is refused. Off until the owner says go. | wrangler var | setting |
+| `PAY_VIA_CONSOLE` | Set to 1 (as written in `pages/wrangler.toml`): the console takes the payment. This game has no checkout of its own since WO-23, so the old pay pages go to the console and the old pay routes answer 410 whatever this says. Any other value: the console takes no money and nothing can be paid. There is no rollback to an own checkout. | wrangler var | setting |
 | `LOGIN_VIA_CONSOLE` | "1" sends this game's own sign-in page and sign-in routes to home and the console. Off until the owner says go. | Optional Pages variable | setting |
 | `CONSOLE_ORIGIN` | The console's web address (default https://console.corporatetambola.com) | Optional Pages variable | setting |
 | `HOME_ORIGIN` | The home page's web address, the one place to sign in (default https://home.corporatetambola.com) | Optional Pages variable | setting |

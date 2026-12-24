@@ -1,4 +1,5 @@
 /* Shared browser helpers for all Corporate Bingo pages (vanilla JS, no build). Exposes window.TB. */
+try { localStorage.removeItem("cb-payer"); } catch (e) {}
 (function () {
   const TB = (window.TB = {});
   const $ = (id) => document.getElementById(id);
@@ -134,73 +135,6 @@
       } catch { TB.sw.emit({ state: "error" }); }
     },
   };
-
-  // ---- payments: Razorpay Checkout (the brand is the checkout name). The SERVER verifies the payment; the browser only reports it. ----
-  // Option 1: when the server names a "hop" page (the website registered with Razorpay), the Razorpay window runs inside that page, shown in a frame over this one.
-  // Razorpay then only ever sees the registered website. The frame sends back the signed result, and the SERVER still verifies it exactly as before.
-  const maybePaid = (e) => { if (e && (e.status === 0 || e.status >= 500 || /did not match the order/i.test(e.message || ""))) e.maybePaid = true; return e; }; // a failed confirmation call may follow a real payment: ask again, never invite a second one
-  const payViaHop = (rz, paymentId, hop) => new Promise((resolve, reject) => {
-    const origin = new URL(hop).origin; const done = (fn, v) => { window.removeEventListener("message", onMsg); wrap.remove(); fn(v); };
-    const wrap = document.createElement("div"); wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "Secure payment");
-    wrap.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45)";
-    const fr = document.createElement("iframe"); fr.src = hop; fr.title = "Secure payment"; fr.setAttribute("allow", "payment"); fr.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent"; wrap.appendChild(fr);
-    const opts = { key: rz.keyId, order_id: rz.orderId, amount: rz.amount, currency: rz.currency, name: rz.name, description: rz.description, prefill: rz.prefill, notes: rz.notes, theme: rz.theme, ...(rz.config ? { config: rz.config } : {}) };
-    const timer = setTimeout(() => done(reject, new Error("Could not reach the payment service. Check your internet and try again.")), 30000);
-    const onMsg = async (ev) => {
-      if (ev.origin !== origin || ev.source !== fr.contentWindow || !ev.data) return;
-      const d = ev.data;
-      if (d.t === "ready") { clearTimeout(timer); fr.contentWindow.postMessage({ t: "open", opts }, origin); }
-      else if (d.t === "dismissed") done(reject, Object.assign(new Error("Payment was cancelled. Nothing was charged."), { cancelled: true }));
-      else if (d.t === "failed") done(reject, new Error(String(d.message || "The payment failed. Nothing was charged.").slice(0, 300)));
-      else if (d.t === "paid" && d.resp) {
-        try { const v = await TB.api("POST", "/api/payments/verify", { paymentId, razorpay_order_id: d.resp.razorpay_order_id, razorpay_payment_id: d.resp.razorpay_payment_id, razorpay_signature: d.resp.razorpay_signature }); done(resolve, v); }
-        catch (e) { done(reject, maybePaid(e)); }
-      }
-    };
-    window.addEventListener("message", onMsg); document.body.appendChild(wrap);
-  });
-  // The payment screens always show who owns the software and who is paid: big brand, small descriptor, owner line.
-  TB.payBrand = () => `<div class="pbrand"><div class="pb-name">CORPORATE BINGO</div><div class="pb-sub">(closed-group bingo software)</div><div class="pb-pay"><b>&#128274; Safe and secure payment through RAZORPAY</b><span>An RBI-regulated payment gateway trusted by businesses across the world.<br>Your card, UPI or bank details go to Razorpay payment gateway only, and are never seen or stored by Corporate Bingo.<br>All data handled as required by India's DPDP Act, US Privacy Laws, EU GDPR.</span></div><div class="pb-own"><i>Software owned and made by</i><b>IT SERVICES BY RAJAT AGARWAL</b><em>Your payment is made to IT Services by Rajat Agarwal</em></div></div>`;
-  // After a payment: which game, who was paid, and the two reference numbers the organizer can quote.
-  TB.payReceipt = (d, gameId) => { const e = TB.esc, g = gameId || d.eid; return `<div class="prcpt"><b>Payment confirmed</b><p>${g ? `For game ID <b class="mono">${e(g)}</b>, you` : "You"} have made the payment to <b>IT Services by Rajat Agarwal</b> through Razorpay.</p><p>Your Razorpay transaction ID is <b class="mono">${e(d.razorpayPaymentId || "being confirmed, see your e-mail")}</b>.<br>Your Corporate Bingo payment confirmation ID is <b class="mono">${e(d.orderId || "")}</b>.</p></div>`; };
-  // The invoice on the payment-done screen: shown in full (inside a shadow root, so its own styles cannot clash with the page), with PDF download, print, WhatsApp, copy link and e-mail.
-  TB.invoiceBox = (d, email) => { if (!d || !d.invoiceUrl) return ""; const e = TB.esc; return `<div class="pinv" style="margin:14px 0"><h3 style="margin:0 0 8px">Your invoice ${e(d.invoiceNumber || "")}</h3><div id="invbody" style="border:1px solid #D5E3E1;border-radius:10px;max-height:460px;overflow:auto;background:#EEF5F4">Loading your invoice...</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0"><a class="zbtn" id="invpdf" href="${e(d.invoiceUrl)}.pdf" download style="text-decoration:none;display:inline-block">Download PDF</a><a class="zbtn" id="invprint" href="${e(d.invoiceUrl)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Open / print</a><a class="zbtn" id="invwa" href="#" style="text-decoration:none;display:inline-block">Send by WhatsApp</a><button class="zbtn" id="invcopy" type="button">Copy invoice link</button></div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><label for="invto" class="zsmall">E-mail this invoice to</label><input id="invto" type="email" autocomplete="email" value="${e(email || "")}" style="flex:1;min-width:200px"><button class="zbtn" id="invsend" type="button">E-mail it</button></div><p class="zsmall" id="invmsg" role="status" style="margin:6px 0 0"></p></div>`; };
-  TB.invoiceWire = (d) => { if (!d || !d.invoiceUrl) return; const q = (id) => document.getElementById(id), abs = location.origin + d.invoiceUrl, nm = d.invoiceNumber || "";
-    const host = q("invbody"); if (!host) return;
-    fetch(d.invoiceUrl + ".fragment").then((r) => r.ok ? r.text() : Promise.reject(new Error("x"))).then((h) => { const root = host.attachShadow ? (host.shadowRoot || host.attachShadow({ mode: "open" })) : host; host.textContent = ""; root.innerHTML = h; }).catch(() => { host.textContent = "The invoice could not be shown here. Use Open / print."; });
-    const wa = q("invwa"); if (wa) wa.href = "https://wa.me/?text=" + encodeURIComponent(`Corporate Bingo invoice ${nm}: ${abs}.pdf`);
-    const cp = q("invcopy"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(abs); q("invmsg").textContent = "Invoice link copied."; } catch { q("invmsg").textContent = abs; } };
-    const sd = q("invsend"); if (sd) sd.onclick = async () => { const to = (q("invto").value || "").trim(); const m = q("invmsg"); m.textContent = "Sending..."; try { const r = await fetch(d.invoiceUrl + "/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to }) }); const j = await r.json().catch(() => ({})); m.textContent = r.ok ? "Sent to " + to + "." : (j.error || "Could not send."); } catch { m.textContent = "Could not send. Try again."; } };
-  };
-  // The proforma invoice (same template as the invoice, marked NOT PAID) shown before payment, with a Pay now button that does what the page's own pay button does.
-  TB.proformaBox = () => `<div class="zcard pfbox" style="border:2px solid #FFC93C"><h2>Proforma invoice (not paid)</h2><div id="pfbody" style="border:1px solid #D5E3E1;border-radius:10px;max-height:420px;overflow:auto;background:#EEF5F4">Preparing your proforma invoice...</div><button class="zbtn" id="pfpay" type="button" style="margin-top:10px">Pay now</button></div>`;
-  TB.proformaWire = (load) => { const host = document.getElementById("pfbody"); if (!host) return;
-    Promise.resolve().then(load).then((j) => { const root = host.attachShadow ? (host.shadowRoot || host.attachShadow({ mode: "open" })) : host; host.textContent = ""; root.innerHTML = j.html; const b = document.getElementById("pfpay"); if (b) b.textContent = "Pay now " + TB.money(j.total, j.currency); }).catch(() => { host.textContent = "The proforma invoice could not be shown. You can still pay below."; });
-    const b = document.getElementById("pfpay"); if (b) b.onclick = () => { const g = document.getElementById("paygo"); if (g && !g.disabled) { const nm = document.getElementById("nm"); if (nm && !nm.value) { nm.focus(); nm.scrollIntoView({ block: "center" }); } else g.click(); } };
-  };
-  // Payer details are remembered in this browser only (never sent anywhere until they pay). They show in grey and can be edited in place; typing turns the text normal.
-  TB.payer = {
-    load() { try { const v = JSON.parse(localStorage.getItem("cb-payer") || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } },
-    save(o) { try { const keep = {}; for (const k of ["name", "email", "phone", "pcode", "org", "tax"]) if (typeof o[k] === "string" && o[k].trim()) keep[k] = o[k].trim().slice(0, 120); localStorage.setItem("cb-payer", JSON.stringify(keep)); } catch { /* storage blocked: fine */ } },
-    mark(root) { const v = TB.payer.load(); for (const [id, k] of [["nm", "name"], ["em", "email"], ["ph", "phone"], ["org", "org"], ["tax", "tax"]]) { const e = root.querySelector("#" + id); if (!e || !v[k] || e.value !== v[k]) continue; e.classList.add("pfill"); e.addEventListener("input", () => e.classList.remove("pfill"), { once: true }); } },
-  };
-  TB.pay = (rz, paymentId, hop) => hop ? payViaHop(rz, paymentId, hop) : new Promise((resolve, reject) => {    const open = () => {
-      try {
-        const box = new window.Razorpay({
-          key: rz.keyId, order_id: rz.orderId, amount: rz.amount, currency: rz.currency, name: rz.name, description: rz.description, prefill: rz.prefill, notes: rz.notes, theme: rz.theme, ...(rz.config ? { config: rz.config } : {}),
-          handler: async (resp) => {
-            try { resolve(await TB.api("POST", "/api/payments/verify", { paymentId, razorpay_order_id: resp.razorpay_order_id, razorpay_payment_id: resp.razorpay_payment_id, razorpay_signature: resp.razorpay_signature })); }
-            catch (e) { reject(maybePaid(e)); }
-          },
-          modal: { ondismiss: () => reject(Object.assign(new Error("Payment was cancelled. Nothing was charged."), { cancelled: true })) },
-        });
-        box.on && box.on("payment.failed", (r) => reject(new Error((r && r.error && r.error.description) || "The payment failed. Nothing was charged.")));
-        box.open();
-      } catch (e) { reject(new Error("Could not open the payment window. Please try again.")); }
-    };
-    if (window.Razorpay) return open();
-    reject(new Error("Payment is made in your console now. Please open your console and press Pay.")); // 1.8.2 (owner rule, 5 Dec 2026): this site never loads a payment window of its own; every game is paid only through the console
-  });
 
   // Cups on the public pages: India sees rupees, everyone else sees the table's US dollars (amounts come from TB.PACKS above).
   TB.cups = () => {

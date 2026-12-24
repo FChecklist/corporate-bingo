@@ -4,7 +4,8 @@ import { withDevice } from "./device";
 import { type Env } from "../src/worker";
 import { handle } from "./with-terms";
 import { lifecycleTick } from "../src/lifecycle";
-import { applyCreditToGame, creditExpiryMs, creditLastDay, creditTick } from "../src/credit";
+import { creditExpiryMs, creditLastDay, creditTick } from "../src/credit";
+import { applyCreditToGame } from "./legacy-credit";
 import type { PayEnv } from "../src/pay";
 import { makeD1 } from "./d1-sqlite";
 
@@ -278,28 +279,6 @@ describe("using credit: pay-with-credit", () => {
   });
 });
 
-describe("credit that has not been used is never visible to, or used by, an outside pay-link payer", () => {
-  const setup = async () => { const t = await team(); await paidWithMoney(t.master, "GAME-1"); await cancelIt(t.master, "GAME-1"); return t; };
-  const tokenOf = (url: string) => url.split("t=")[1]!;
-  test("the pay link shows and charges the FULL price and never mentions credit, even though the account has credit", async () => {
-    const t = await setup(); await game(t.master, "GAME-2", 100, T + 6 * H);
-    const link = await j(await call("POST", "/api/z/GAME-2/paylink", {}, t.master)); const tok = tokenOf(link.url);
-    const v = await call("GET", `/api/paylink/${tok}`); const body = await v.text();
-    expect(JSON.parse(body).price.total).toBe(paidOf(100)); expect(body).not.toMatch(/credit/i);
-    const c = await j(await call("POST", `/api/paylink/${tok}/checkout`, { name: "Finance", email: "fin@acme.com" }, undefined, T, "7.7.7.7"));
-    expect(c.razorpay.amount).toBe(Math.round(paidOf(100) * 100));
-    expect(raw.prepare("SELECT COUNT(*) AS c FROM credit_use").get()).toEqual({ c: 0 });
-    expect((await credits(t.master)).activeTotalInr).toBe(paidOf(300));
-  });
-  test("if the creator applied credit BEFORE making the link, the link charges only the difference (and still shows no credit)", async () => {
-    const t = await setup(); await game(t.master, "GAME-3", 750, T + 6 * H);
-    await withCredit(t.master, "GAME-3");
-    const link = await j(await call("POST", "/api/z/GAME-3/paylink", {}, t.master)); const tok = tokenOf(link.url);
-    const body = await (await call("GET", `/api/paylink/${tok}`)).text(); expect(JSON.parse(body).price.total).toBe(1200); expect(body).not.toMatch(/credit/i);
-    const c = await j(await call("POST", `/api/paylink/${tok}/checkout`, { name: "Finance", email: "fin@acme.com" }, undefined, T, "7.7.7.8"));
-    expect(c.razorpay.amount).toBe(120000);
-  });
-});
 
 describe("payment after a cancel is credit, not a refund", () => {
   test("the buyer had the payment open, the game was cancelled, the payment arrives: it becomes credit for the account and the Organizer and Host are told once", async () => {

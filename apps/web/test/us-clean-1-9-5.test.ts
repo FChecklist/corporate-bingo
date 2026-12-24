@@ -64,15 +64,6 @@ describe("WO-15 console: US$ and no Diwali outside India; India unchanged (D-21 
   test("the gift card hint has no rupee example outside India", () => {
     expect(pub("zc.js")).toContain('["voucher", "Gift card", "", inIndia() ? "Amount, for example $25 or ₹ 1000" : "Amount, for example $25"]');
   });
-  test("Your account: a credit from a US$ payment reads US$, a rupee credit reads rupees", async () => {
-    const o = await organizer(); const exp = Date.parse("2027-06-14T12:00:00-04:00"), made = Date.parse("2026-06-14T12:00:00-04:00");
-    const p = await consoleIn("America/New_York", o, "/zc", { "/api/org/credit": { activeTotalInr: 0, nextExpiryMs: null, credits: [
-      { id: "c1", amountInr: 51, remainingInr: 17, createdMs: made, expiresMs: exp, status: "active", sourceGame: "OLD-1", uses: [], currency: "USD" },
-      { id: "c2", amountInr: 2399, remainingInr: 2399, createdMs: made, expiresMs: exp, status: "active", sourceGame: "OLD-2", uses: [], currency: "INR" }] } });
-    await p.waitFor((x) => /Your credit/.test(x));
-    const t = p.$("#creditsblock")!.textContent as string;
-    expect(t).toContain("US$ 17 of US$ 51"); expect(t).not.toContain("₹ 17"); expect(t).toContain("₹ 2,399.00");
-  });
 });
 
 describe("WO-15 AI helper: a US time zone gets US$ only and no Diwali; India time keeps both (D-21 A)", () => {

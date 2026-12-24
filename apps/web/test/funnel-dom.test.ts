@@ -48,10 +48,6 @@ describe("funnel.js with v.js on the public pages", () => {
     expect(r.every((x) => x.src === "web" && x.game === "bingo" && x.ref === s.msgs[0].visit)).toBe(true);
     expect(s.p.errors).toEqual([]);
   });
-  test("the payment page tells payment_page_opened", async () => {
-    const s = await site({ url: "/pay", html: "pay.html" }); await s.drain();
-    expect(s.rows().map((r) => r.event).sort()).toEqual(["payment_page_opened", "viewed"]);
-  });
   test("a message holds only the event, the time, the visit and the allowed fields: the visit id is kept nowhere, no page address", async () => {
     const s = await site(); change(s.p, "#pack", "250"); await new Promise((r) => setTimeout(r, 10)); await s.drain();
     expect(s.msgs.length).toBeGreaterThanOrEqual(2);

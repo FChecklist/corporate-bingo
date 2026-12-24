@@ -14,7 +14,7 @@ const hitsIn = (src: string) => textStrings(src).filter((s) => readable(s.text) 
 const htmlText = (f: string) => pub(f).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ");
 
 describe("console voice: you, never I", () => {
-  for (const f of ["zc.js", "ai-link.js", "pay.js", "paylink.js", "signin.js", "guide.js", "helpdesk.js", "idlist.js", "big.js"]) {
+  for (const f of ["zc.js", "ai-link.js", "signin.js", "guide.js", "helpdesk.js", "idlist.js", "big.js"]) {
     test(`${f}: organizer-facing text has no I, my, me or myself`, () => { expect([f, hitsIn(pub(f))]).toEqual([f, []]); });
   }
   for (const f of ["mails.ts", "credit.ts", "pay.ts", "console-pay.ts", "people.ts", "worker.ts"]) {

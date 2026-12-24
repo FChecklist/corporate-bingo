@@ -44,10 +44,7 @@ const organizer = async () => {
 };
 const make = (key: string, id = "FN-1", cap = 300) => call("POST", "/api/z", { id, startRound: START, callSeconds: 9, cap, name: "Zorbaxian Diwali Bingo" }, key);
 const publish = (key: string, id = "FN-1", extra: Record<string, string> = {}) => call("POST", `/api/z/${id}/publish`, { email: EMAIL, phone: MOBILE }, key, T, extra);
-const checkout = async (key: string, id = "FN-1") => {
-  const l = await j(await call("POST", `/api/z/${id}/paylink`, {}, key)); const tok = new URL(l.url).searchParams.get("t")!;
-  return { tok, c: await j(await call("POST", `/api/paylink/${tok}/checkout`, { name: NAME, email: EMAIL }, undefined, T, { "cf-connecting-ip": "3.3.3.3" })) };
-};
+const checkout = async (key: string, id = "FN-1") => ({ c: await j(await call("POST", "/api/checkout", { eid: id, name: NAME, email: EMAIL }, key)) }); // legacy-order.ts: a payment opened before the own checkout was removed
 const verify = (c: any, id = "pay_1") => {
   payments[id] = { id, order_id: c.razorpay.orderId, status: "captured", amount: orders.find((o) => o.id === c.razorpay.orderId)!.amount };
   return call("POST", "/api/payments/verify", { paymentId: c.paymentId, razorpay_order_id: c.razorpay.orderId, razorpay_payment_id: id, razorpay_signature: sign(c.razorpay.orderId, id) });
@@ -66,10 +63,9 @@ describe("each event, fired from the real code", () => {
     expect(events().sort()).toEqual(["game_created", "game_published", "payment_page_reached"]);
     expect(rows().every((r) => r.src === "srv" && r.game === "bingo" && r.size === 300)).toBe(true);
   });
-  test("payment_link_copied, payment_started and payment_succeeded come from the pay link, the checkout and the verified payment", async () => {
+  test("payment_succeeded comes from a finished payment, once", async () => {
     const k = await organizer(); await make(k);
     const { c } = await checkout(k);
-    expect(events()).toEqual(expect.arrayContaining(["game_created", "payment_link_copied", "payment_started"]));
     expect(events()).not.toContain("payment_succeeded");
     expect((await verify(c)).status).toBe(200);
     expect(events()).toContain("payment_succeeded");
@@ -204,7 +200,7 @@ describe("no event carries a name, a mobile number or an e-mail", () => {
     await send({ event: "size_chosen", visit: "abcdefghijkm", size: 250, game: MOBILE, name: NAME, reason: EMAIL, mode: NAME });
     await send({ event: "signup_started", visit: "abcdefghijkn", game: "zorbax@acme", email: EMAIL });
     const t = rows();
-    expect(t.length).toBeGreaterThan(8);
+    expect(t.length).toBeGreaterThan(7);
     expect(Object.keys(t[0]).sort()).toEqual(["at_ms", "day", "event", "game", "mode", "reason", "ref", "size", "src"]);
     const everything = JSON.stringify(t) + JSON.stringify(await j(await call("GET", "/api/owner/funnel?from=2026-10-01&to=2026-10-31", undefined, "plat"))) + await (await call("GET", "/api/owner/funnel?format=csv&from=2026-10-01&to=2026-10-31", undefined, "plat")).text();
     for (const secret of [NAME, "Zorbaxian", "Priya", "zorbax", EMAIL, "acme.com", MOBILE, "98765", "Diwali", "FN-1", "pay_1", "order_1", "2.2.2.2", "3.3.3.3", "cbk_"]) expect([secret, everything.includes(secret)]).toEqual([secret, false]);

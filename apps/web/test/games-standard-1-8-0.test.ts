@@ -69,7 +69,7 @@ describe("G-4 no size boast", () => {
 
 describe("G-8 words: no we/our/us, no erase, no engagement, no Rs, no age line, no 'not allowed'", () => {
   test("no 'we', 'our' or 'us' on a page or in llms.txt", () => {
-    expect(EVERY.length).toBeGreaterThan(38); for (const f of ["fair.html", "pay.html", "signin.html", "pack/gamelog.html", "z.html", "preview.html"]) expect(EVERY).toContain(f);
+    expect(EVERY.length).toBeGreaterThan(35); for (const f of ["fair.html", "signin.html", "pack/gamelog.html", "z.html", "preview.html"]) expect(EVERY).toContain(f);
     expect(hitsEvery(/\b(We|we|Our|our|Us|us|ours|We['’](ll|ve|re))\b/)).toEqual([]);
     expect(llmsTxt().match(/\b(We|we|our|Our|us)\b/g)).toBeNull();
     expect(read("llms.txt").match(/\b(We|we|our|Our|us)\b/g)).toBeNull();

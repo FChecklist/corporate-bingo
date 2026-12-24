@@ -316,21 +316,6 @@ describe("the game's own sign-in, checkout and keys are untouched", () => {
 });
 
 // ---- audit A of PR 17 ----
-describe("audit A 1: a key tied to one game cannot start a payment for another game of the account", () => {
-  test("checkout and proforma: a console Host key and a hand-off master key are refused for the OTHER game, not for their own", async () => {
-    const a = await person("pay-own@acme.com");
-    for (const id of ["XG-A", "XG-B"]) { expect((await create(a.key, id, { cap: 20 })).status).toBe(200); expect((await publish(a.key, id)).status).toBe(200); }
-    const hostKey = await consoleMintKey(W.env as any, T, { kind: "host", org: one("SELECT org FROM engagement WHERE id=?", "XG-A").org, eid: "XG-A", expiresMs: T + 2 * HOUR, createdBy: "r:rolex" });
-    const handKey = (await j(await post("/api/console/handoff/redeem", { t: /t=([0-9a-f]{48})/.exec((await j(await post("/api/console/handoff", { eid: "XG-A", target: "organizer" }, key(a.key)))).url)![1] }))).key as string;
-    for (const [who, k] of [["host", hostKey], ["hand-off", handKey]] as const) for (const path of ["/api/checkout", "/api/proforma"]) {
-      const other = await call("POST", path, { eid: "XG-B", currency: "INR" }, key(k));
-      expect([who, path, other.status]).toEqual([who, path, 403]);
-      const own = await call("POST", path, { eid: "XG-A", currency: "INR" }, key(k));
-      expect([who, path, own.status === 403]).toEqual([who, path, false]); // its own game: the ordinary payment rules decide
-    }
-    expect(one("SELECT COUNT(*) c FROM payment WHERE eid='XG-B'").c).toBe(0);
-  });
-});
 
 describe("audit A 3: payment through the console only when PAY_VIA_CONSOLE is exactly \"1\"", () => {
   test("unset, empty or any other value: nothing payable, a paid notice refused; \"1\" works", async () => {

@@ -19,23 +19,6 @@ afterEach(restore);
 const game = async (cap = 100) => { const o = await organizer(), id = uid("GI"); expect((await create(o.key, id, { cap })).status).toBe(200); expect((await publish(o.key, id)).status).toBe(200); return { ...o, id }; };
 
 describe("game ID with the payment", () => {
-  test("the Razorpay order notes and this game's payment record carry the game ID; a bare pack purchase has none", async () => {
-    const g = await game();
-    const c = await checkout(g.key, { eid: g.id, email: g.email }); expect(c.status).toBe(200);
-    expect(sentOrders.at(-1).notes.game_id).toBe(g.id);
-    expect(JSON.parse(one("SELECT meta FROM payment WHERE id=?", c.body.paymentId).meta).gameId).toBe(g.id);
-    const bare = await checkout(g.key, { pack: 100, email: g.email }); expect(bare.status).toBe(200);
-    expect(sentOrders.at(-1).notes.game_id).toBeUndefined();
-    expect(JSON.parse(one("SELECT meta FROM payment WHERE id=?", bare.body.paymentId).meta).gameId).toBeUndefined();
-  });
-  test("through the central service the order carries game_id (and the notes do not repeat it)", async () => {
-    reset({ PAY_SERVICE_KEY: "site-key", PAY_SERVICE_URL: "https://central.test" }); sentOrders = []; centralOrders = []; hook();
-    const g = await game();
-    const c = await checkout(g.key, { eid: g.id, email: g.email }); expect(c.status).toBe(200);
-    expect(centralOrders.at(-1).game_id).toBe(g.id);
-    const bare = await checkout(g.key, { pack: 100, email: g.email }); expect(bare.status).toBe(200);
-    expect(centralOrders.at(-1).game_id).toBeUndefined();
-  });
   test("the invoice, the organizer's mail and the owner's paid-order mail print the Game ID", async () => {
     const g = await game();
     const c = await checkout(g.key, { eid: g.id, email: g.email }); capture(c.body, "pay_gi1");
