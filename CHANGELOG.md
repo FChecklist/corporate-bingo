@@ -2,7 +2,8 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
-## 1.9.9 (24 Dec 2026) - The report PDF, the report e-mails and the report-link message say that details of winners are kept 365 days.
+## 1.9.9 (24 Dec 2026) - The "what do you hold about me" answer, the list-already-deleted message and the page-generator sources say that details of winners are kept 365 days.
+- The report PDF, the report e-mails and the report-link message say that details of winners are kept 365 days.
 - Every page, help, brochure and AI text that says participant details are deleted within 24 hours now states that winners' details are kept 365 days.
 - After the audit: the join screens and Terms 3.1 to 3.3 also cover e-mail ID games, joining by mobile number, and winners' details kept 365 days. `TERMS_VERSION` is not changed.
 - Terms match what Bingo keeps (deploy condition)

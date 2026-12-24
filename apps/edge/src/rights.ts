@@ -122,7 +122,7 @@ export async function heldAbout(c: RightsCtx, s: Seat): Promise<{ what: string; 
   const pr = (await c.db.prepare("SELECT pii FROM prize WHERE eid=? AND seat=? AND pii IS NOT NULL").bind(c.eid, s.seq).all<{ pii: string }>()).results ?? [];
   if (pr.length) { const w = await openPii(c.env as any, pr[0]!.pii); out.push({ what: "Details you confirmed to collect a prize", value: `${w?.name ?? ""}${w?.phone ? ", mobile ending " + w.phone.slice(-2) : ""}`.trim() || "yes" }); }
   out.push({ what: "Your phone", value: `only a scrambled form of its random id, to keep one ${NOUN} to one phone` });
-  out.push({ what: "Deleted for good", value: istTime(await c.erasureMs()) + " at the latest (within 24 hours after the game ends)" });
+  out.push({ what: "Deleted for good", value: istTime(await c.erasureMs()) + " at the latest (within 24 hours after the game ends). Details of winners are the exception: they are kept 365 days." });
   return out;
 }
 

@@ -16,8 +16,8 @@ const foot = tpl.slice(tpl.indexOf("</main>"));
 // Search-engine and sharing tags, one set per page (unique description, canonical, Open Graph, Twitter card). Written idempotently: old copies are removed first, so the template's own tags never leak into the other pages.
 const SITE = "https://bingo.corporatetambola.com";
 const META = {
-  "legal.html": ["Rules, privacy and disclaimer", "The rules of a Corporate Bingo game, how guest names are auto-deleted within 24 hours, and the disclaimer. Plain English."],
-  "legal-position.html": ["Legal position", "The legal position on which Corporate Bingo is supplied: software only, no stake from players, closed groups, data auto-deleted within 24 hours."],
+  "legal.html": ["Rules, privacy and disclaimer", "The rules of a Corporate Bingo game, how guest names are auto-deleted within 24 hours (winners excepted), and the disclaimer. Plain English."],
+  "legal-position.html": ["Legal position", "The legal position on which Corporate Bingo is supplied: software only, no stake from players, closed groups, data auto-deleted within 24 hours (winners excepted)."],
   "refund-policy.html": ["Refund policy", "Cancellation, rescheduling and refund policy for Corporate Bingo: you pay per game, there is no refund after payment, and a paid game can be moved to any date within 365 days."],
   "privacy.html": ["Privacy Policy and notice", "What Corporate Bingo keeps, why, for how long and who sees it. A stand-alone notice in plain English, with your rights and the Grievance Officer."],
   "terms.html": ["Terms", "The short, plain-English terms for organizers who run a Corporate Bingo game for their company or team."],
@@ -97,7 +97,7 @@ const PAGES = {
     ["roles", "Roles", ["You are in charge of the players&rsquo; details (the controller, or business, or data fiduciary in India). We process them for you (the processor).", "We act only on your instructions: run your game and send you the report."]],
     ["data", "What we process", ["Names of players, mobile numbers only if you choose to ask for them, and, if you switch invitations on, who invited whom and what kind of guest.", "Winners&rsquo; prize hand-over details (name, and a mobile number if the winner gives one), which winners confirm on their own phone."]],
     ["security", "Security", ["Names and numbers are sealed (AES-256) in our database and are also encrypted in transit and at rest.", "Players never see each other&rsquo;s data.", "Access to your game is limited to you, your co-hosts and your AI assistant, as you choose."]],
-    ["delete", "Deletion", ["All player data is deleted within 24 hours after the game ends.", "A game that did not start (nobody paid) is treated the same way: its player data is deleted 23 hours after it was meant to end.", "Its people lists, waiting requests and personal links go too. Its settings stay for 30 days so you can reuse them.", "Winners&rsquo; prize details and the winners record stay 365 days, then are deleted automatically.", "At the end of day 365 everything else about the game is deleted.", "We keep billing data for audit and tax reasons.","You can delete a game&rsquo;s player data any time from your console."]],
+    ["delete", "Deletion", ["All player data is deleted within 24 hours after the game ends. Details of winners are the exception: they are kept 365 days.", "A game that did not start (nobody paid) is treated the same way: its player data is deleted 23 hours after it was meant to end.", "Its people lists, waiting requests and personal links go too. Its settings stay for 30 days so you can reuse them.", "Winners&rsquo; prize details and the winners record stay 365 days, then are deleted automatically.", "At the end of day 365 everything else about the game is deleted.", "We keep billing data for audit and tax reasons.","You can delete a game&rsquo;s player data any time from your console."]],
     ["help", "Helping you", ["We help you answer a player&rsquo;s request to see or delete their data. Use your console, or write to us.", "If we learn of a breach that affects your game, we tell you without undue delay."]],
     ["subs", "Sub-processors", ["We use the <a href=\"/subprocessors.html\">sub-processors</a> on our list. Changes are shown there.", "Data may be processed in other countries by these providers, under their own safeguards."]],
     ["end", "When it ends", ["When your account or the game ends, the deletion rules above apply.", "On request we give you the information that shows we follow these terms."]],
@@ -163,7 +163,7 @@ const PAGES = {
     ]],
     ["data", "Your players&rsquo; data", [
       "Tell your players what you do with their details.",
-      "Names and numbers are deleted within 24 hours after the game. Your report link works for 19 hours, so open it before then.",
+      "Names and numbers are deleted within 24 hours after the game. Details of winners are the exception: they are kept 365 days. Your report link works for 19 hours, so open it before then.",
       "To delete earlier, use your console.",
     ]],
     ["pay", "Payment", ["Build and publish for free. The game does not begin until it is paid for.", "You can pay at any time until the guest data is auto-deleted. A late payment starts the game 2 minutes after it is confirmed.", "To cancel, tap Cancel this game in your console.", "A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.", "Once the start time has passed, a paid game cannot be cancelled.", "Want another game like this one? Tap Create a new game like this one."]],

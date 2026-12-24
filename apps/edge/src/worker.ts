@@ -2182,7 +2182,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!src || !can(a, src)) return json({ error: "Pick an earlier game." }, 400); // someone else's roster is never reachable
     const old = await env.DB.prepare("SELECT phone_hash, pii FROM participant WHERE eid=? ORDER BY joined_ms, pid").bind(b.from).all<any>();
     const rows = old.results ?? [];
-    if (!rows.length) return json({ error: "That game's people list has already been deleted (personal data is auto-deleted within 24 hours of a game ending). Upload your list again.", code: "gone" }, 410);
+    if (!rows.length) return json({ error: "That game's people list has already been deleted (personal data is auto-deleted within 24 hours of a game ending). Details of winners are the exception: they are kept 365 days. Upload your list again.", code: "gone" }, 410);
     if (rows.length > e.cap) return json({ error: "This game is smaller than the earlier roster." }, 409);
     if (!(await spend(env, now, rows.length * 2))) return BUSY();
     let copied = 0; const jr = lateNow();
