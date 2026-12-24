@@ -25,7 +25,3 @@ test("the Google rules allow Google's sign-in script, frame, connection and styl
   for (const line of src.split("\n")) if (/^const (CSP|PAYCSP|GAMECSP|PLAINCSP) /.test(line)) for (const g of GOOGLE_HOSTS) expect(line).not.toContain(g);
 });
 
-test("the pay-link page is served with the Razorpay rules, and paylink.html / paylink.js are in the build's file list", () => {
-  expect(src).toContain('["/paylink", PAYCSP, true]');
-  expect(src).toMatch(/"pay\.html", "pay\.js", "paytest\.html", "paytest\.js", "paylink\.html", "paylink\.js"/);
-});

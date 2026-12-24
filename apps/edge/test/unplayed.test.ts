@@ -197,15 +197,6 @@ describe("no separate payment cut-off: pay any time until the data is auto-delet
     await lifecycleTick(env as any, late + 60_000); // the new schedule moved the clock: nothing is erased now
     expect(personal().participants).toBe(1); expect(row().unplayed_ms).toBeNull(); expect(row().pack).toBe(500);
   });
-  test("after the auto-deletion nobody can pay: the console pay, the pay link and pay-with-credit all say the game is closed", async () => {
-    const t = await team();
-    const link = await j(await call("POST", "/api/z/UNP-1/paylink", {}, t.master)); const tok = String(link.url).split("t=")[1]!;
-    const closeAt = await eraseAt(); await lifecycleTick(env as any, closeAt);
-    const p = await pay(t.master, "UNP-1", closeAt + 1000); expect(p.status).toBe(409); expect((await j(p)).code).toBe("did-not-start");
-    const v = await j(await call("GET", `/api/paylink/${tok}`, undefined, undefined, closeAt + 1000)); expect(v.status).toBe("closed");
-    const c = await call("POST", `/api/paylink/${tok}/checkout`, { name: "F", email: "f@acme.com" }, undefined, closeAt + 1000, "6.6.6.6"); expect(c.status).toBe(409);
-    expect((await call("POST", "/api/z/UNP-1/pay-with-credit", {}, t.master, closeAt + 1000)).status).toBe(409);
-  });
 });
 
 describe("what each person sees while the game is unpaid, and after it closes", () => {

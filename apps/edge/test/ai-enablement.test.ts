@@ -147,7 +147,7 @@ describe("every function in the list does what the list says", () => {
       "guest-list": async () => { const r = await A("POST", `z/${ID}/roster`, { people: [{ name: "Ravi", phone: "9876543210" }] }); expect(r.status).toBe(403); const b = await j(r); expect(b.error).toMatch(/owner/); expect(b.next).toMatch(/console/); expect(JSON.stringify(b)).not.toContain(o.key); },
       "reuse-list": async () => { await A("POST", "z", { id: "FN-TEST-2", startRound: FUT, callSeconds: 9, cap: 100 }); const r = await A("POST", `z/FN-TEST-2/reuse`, { from: ID }); expect(r.status).not.toBe(403); expect(r.status).not.toBe(404); },
       publish: async () => { const r = await j(await A("POST", `z/${ID}/publish`, {})); expect(r.needsOrganizer).toBe(true); expect(r.consoleUrl).toContain(ID); },
-      pay: async () => { expect(existsSync(join(root, "apps/web/public/pay.html"))).toBe(true); expect((await A("POST", `z/${ID}/checkout`, {})).status).not.toBe(200); },
+      pay: async () => { expect((await A("POST", `z/${ID}/checkout`, {})).status).not.toBe(200); },
       links: async () => { const s = await j(await A("GET", `z/${ID}/summary`)); expect(s.links.testBrandMoment).toBe(`${ORIGIN}/preview.html`); },
       helpers: async () => { const r = await A("POST", "org/host", { email: "host@acme.com", mobile: "9876500009" }); expect(r.status).toBe(403); expect((await j(r)).error).toMatch(/console/); expect((await A("POST", "org/cohost", { label: "Ravi", phone: "9876500002", e: ID })).status).toBe(403); },
       people: async () => { for (const [m, p] of [["GET", `z/${ID}/people`], ["POST", `z/${ID}/people`], ["GET", `z/${ID}/people/export`], ["GET", `z/${ID}/waiting`], ["POST", `z/${ID}/waiting/all`]]) expect((await A(m!, p!, m === "POST" ? { people: [{ name: "X", phone: "9876543210" }], decision: "admit" } : undefined)).status).toBe(403); },
@@ -162,7 +162,7 @@ describe("every function in the list does what the list says", () => {
       audit: async () => { expect((await A("GET", "org/ai/audit")).status).toBe(200); },
       ideas: async () => { expect((await A("POST", "z/suggestions", { kind: "feature", title: "A nicer thing", body: "It would help organizers a lot." })).status).toBe(200); },
       cancel: async () => { expect((await A("POST", `z/${ID}/cancel`, { confirmations: 3 })).status).toBe(403); expect((await A("GET", `z/${ID}/cancel-preview`)).status).toBe(403); expect((await j(await A("GET", `z/${ID}/summary`))).cancelled).toBeUndefined(); },
-      credit: async () => { expect((await A("POST", `z/${ID}/pay-with-credit`, {})).status).toBe(403); expect((await A("GET", "org/credit")).status).toBe(403); },
+      credit: async () => { expect((await A("POST", `z/${ID}/pay-with-credit`, {})).status).toBe(404); expect((await A("GET", "org/credit")).status).toBe(404); }, // WO-23: no route of this game spends or lists credit
       clone: async () => { expect((await A("POST", `z/${ID}/clone`, {})).status).toBe(403); },
       "sign-in": async () => { expect(existsSync(join(root, "apps/web/public/zc.html"))).toBe(true); expect((await A("POST", "org/ai/replace", {})).status).toBe(403); /* an AI can never mint or retire keys */ },
     };

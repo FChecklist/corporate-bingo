@@ -108,8 +108,6 @@ describe("what the new game is", () => {
     expect(row(id).start_round).not.toBe(row("OLD-1").start_round);
     const s = await j(await call("GET", `/api/z/${id}/summary`, undefined, t.master)); expect(s.startPending).toBe(true);
     const p = await call("POST", `/api/z/${id}/publish`, PUB, t.master); expect(p.status).toBe(400); expect((await j(p)).code).toBe("start-pending");
-    const c = await pay(t.master, id); expect(c.status).toBe(400); expect((await j(c)).code).toBe("start-pending");
-    expect((await call("POST", `/api/z/${id}/pay-with-credit`, {}, t.master)).status).toBe(400);
     // choosing the time clears it; then publish works
     expect((await call("PATCH", `/api/z/${id}/settings`, { startRound: roundAt(T + 5 * DAY) }, t.master)).status).toBe(200);
     expect((await j(await call("GET", `/api/z/${id}/summary`, undefined, t.master))).startPending).toBeUndefined();

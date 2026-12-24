@@ -86,7 +86,7 @@ const violations = (file: string, source?: string) => {
 describe("customer words in the scripts, the Worker text and the shared packages", () => {
   test("the scan really reads the big files (so an empty result means clean, not blind)", () => {
     expect(SCRIPT_FILES.length).toBeGreaterThan(40); expect(WORKER_FILES.length).toBeGreaterThan(40); expect(PACKAGE_FILES.length).toBeGreaterThan(5);
-    for (const f of ["apps/web/public/zc.js", "apps/web/public/z.js", "apps/web/public/guide.js", "apps/web/public/pay.js", "apps/web/public/paykit.js", "apps/web/public/rights.js", "apps/edge/src/ai-link.ts", "apps/edge/src/admin.ts", "apps/edge/src/worker.ts"])
+    for (const f of ["apps/web/public/zc.js", "apps/web/public/z.js", "apps/web/public/guide.js", "apps/web/public/rights.js", "apps/edge/src/ai-link.ts", "apps/edge/src/admin.ts", "apps/edge/src/worker.ts"])
       expect([f, customerStrings(join(ROOT, f)).length > 20]).toEqual([f, true]);
     expect(EXCLUDED).toEqual(["consent.js"]);
   });

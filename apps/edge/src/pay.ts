@@ -1,43 +1,35 @@
-// Payments on the Worker (Razorpay), mirroring the original server's flow so nothing needs a server per organizer:
-//   checkout  -> our payment row + a Razorpay Order (server side, amount in paise); the browser opens Razorpay Checkout
-//   verify    -> checks Razorpay's signature AND asks Razorpay what really happened, then fulfils
-//   webhook   -> same fulfilment when the buyer closed the tab (signature checked)
-//   fulfil    -> idempotent: organizer (new or existing by e-mail) gets one ENTITLEMENT for the pack, an invoice is issued, mail is sent
-// An entitlement is what lets an organizer create one engagement of up to `pack` participants; without one, creating is refused.
-// Needs the `nodejs_compat` flag (billing uses node:crypto HMAC). Test mode (env.TEST_MODE = "1", never in production) fulfils without Razorpay.
+// What is left of this game's own payments (WO-23): payment is made only in the console (console-pay.ts). This file opens no order and has no checkout.
+//   webhook   -> Razorpay's notice for an order opened BEFORE the checkout was removed (signature checked): money already paid is still recorded
+//   fulfil    -> idempotent: the entitlement for the pack is written, an invoice is issued, mail is sent
+//   invoices  -> receipts, invoices and credit notes already issued stay readable
+// The file also holds the mail helpers the rest of the Worker uses.
 import { recordFunnelForOrg } from "./visits";
-import { payFlag, payViaConsole, ownPayAllowed } from "./pay-flag";
+import { payFlag, payViaConsole } from "./pay-flag";
 import { recordFun } from "./funnel";
 import { accountEmail, refusedMail } from "./emailkey";
 import { plainToHtml, tagSubject, withFooter, withMarkText } from "./brand";
 import {
-  BRANDS, DEFAULT_COMPANY, companyGaps, createOrder, fetchPayment, capturePayment, paymentInfo, financialYear, formatInvoiceNumber, renderInvoiceHtml, renderInvoiceText, splitGst, toMinor,
-  verifyPaymentSignature, verifyWebhookSignature, type Company, type CreatedOrder, type InvoiceData, type RazorpayConfig,
+  BRANDS, DEFAULT_COMPANY, companyGaps, fetchPayment, paymentInfo, financialYear, formatInvoiceNumber, renderInvoiceHtml, renderInvoiceText, splitGst, toMinor,
+  verifyWebhookSignature, type Company, type InvoiceData, type RazorpayConfig,
 } from "../../../packages/billing/src";
-import { PACKS, price } from "../../../packages/shared/src/pricing";
 import { GRACE_ROUNDS } from "../../../packages/beacon/src/config";
 import type { D1, Env } from "./worker";
 import { keepLegalParty } from "./legal";
 import { notifyOwnerOfPaidOrder, ownerAddress } from "./owner-mail";
-import { PRICE_LINE, adjustFor, adjustMeta, adjustNotes } from "./price-adjust";
+import { PRICE_LINE } from "./price-adjust";
 import { PdfDoc, NAVY } from "./pdf";
-import { ledgerFields, logWebhook, siteOf, type HookRecord } from "./ledger";
-import { partnerCode, phoneHashFor, recordCommission, refCode } from "./partners";
-import { helperRefFor } from "./helpdesk";
-import { attemptStatusOf, centralOf, derivedEventKey, eventSeen, markEventSeen, recordAttempt, recordRefund, storePaymentDetails, txnIdOf } from "./ledgerc";
-import { getMode, mailGate, testFlag, type ModeEnv } from "./mode";
+import { logWebhook, type HookRecord } from "./ledger";
+import { recordCommission } from "./partners";
+import { attemptStatusOf, derivedEventKey, eventSeen, markEventSeen, recordAttempt, recordRefund, storePaymentDetails, txnIdOf } from "./ledgerc";
+import { getMode, mailGate, type ModeEnv } from "./mode";
 import { isTestLogin } from "./testlogins";
-import { lookupPayLink, packFor, payLinkPublic } from "./paylink";
-import { PAY_IN_CONSOLE } from "./console-words";
-import { payLinkGame } from "./paysummary";
-import { INVOICE_AFTER_MS, chosenCountry, cleanInvoiceDetails, currencyForCountry, isPayFirst, isPendingEmail, orderCurrency, paytestAllowed, pendingEmail, visitorCountry } from "./payfirst";
+import { INVOICE_AFTER_MS, cleanInvoiceDetails, isPendingEmail } from "./payfirst";
 import { rehearsalMailWrap } from "./rehearsal-mail";
-import { consentMissing, recordConsent } from "./consent";
-import { creditAppliedFor, creditFromPayment, creditUsesFor, mailCreditCreated, restoreCreditUses, rs, teamEmails } from "./credit";
+import { creditFromPayment, creditUsesFor, mailCreditCreated, restoreCreditUses, rs, teamEmails } from "./credit";
 
 export interface PayEnv extends Env, Pick<ModeEnv, "OWNER_EMAIL" | "TEST_MAIL_ALLOW"> {
   RAZORPAY_KEY_ID?: string; RAZORPAY_KEY_SECRET?: string; RAZORPAY_WEBHOOK_SECRET?: string; RAZORPAY_BASE_URL?: string; RAZORPAY_INTERNATIONAL?: string;
-  PAY_VIA_CONSOLE?: string; PARTNER_COMMISSION_RATE?: string; TEST_MODE?: string; COMPANY_JSON?: string; RESEND_API_KEY?: string; FREE_LAUNCH?: string; MAIL_FROM?: string; MAIL_REPLY_TO?: string; PUBLIC_ORIGIN?: string; PAY_HOP_URL?: string; PAY_SERVICE_KEY?: string; PAY_SERVICE_URL?: string; PAY_SITE?: string;
+  PAY_VIA_CONSOLE?: string; PARTNER_COMMISSION_RATE?: string; TEST_MODE?: string; COMPANY_JSON?: string; RESEND_API_KEY?: string; FREE_LAUNCH?: string; MAIL_FROM?: string; MAIL_REPLY_TO?: string; PUBLIC_ORIGIN?: string; PAY_SERVICE_KEY?: string; PAY_SERVICE_URL?: string; PAY_SITE?: string;
 }
 
 export const PAY_SCHEMA = [
@@ -52,39 +44,10 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 const sha = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, "0")).join("");
 const randHex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
 const brand = BRANDS.corporate_bingo;
-/** Payment attempts one network address may start through pay links in a day. */
-const PAYLINK_PER_IP_DAY = 30;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
 export const company = (env: PayEnv): Company => { try { return { ...DEFAULT_COMPANY, ...(env.COMPANY_JSON ? JSON.parse(env.COMPANY_JSON) : {}) }; } catch { return DEFAULT_COMPANY; } };
-/** Indian payers see UPI first (on a phone this opens their UPI app); cards and net banking stay one tap away. USD payers get Razorpay's normal international card screen. */
-const UPI_FIRST = { display: { blocks: { upi: { name: "Pay with UPI", instruments: [{ method: "upi" }] }, other: { name: "Cards, net banking, wallets", instruments: [{ method: "card" }, { method: "netbanking" }, { method: "wallet" }] } }, sequence: ["block.upi", "block.other"], preferences: { show_default_blocks: false } } };
-/** Option 1 (2026-10-11): the Razorpay window runs inside a page of the website that is registered with Razorpay (IT Services by Rajat Agarwal), shown in a frame on our payment screen. Unset = the window opens on our own page as before. */
-const hopOf = (env: PayEnv): { hop?: string } => (env.PAY_HOP_URL && /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_-]*$/.test(env.PAY_HOP_URL) ? { hop: env.PAY_HOP_URL } : {});
 const rzpOf = (env: PayEnv): (RazorpayConfig) | null => (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET ? { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET, webhookSecret: env.RAZORPAY_WEBHOOK_SECRET, baseUrl: env.RAZORPAY_BASE_URL } : null);
-/**
- * Central payments (owner order 2026-10-12): every order is opened through IT Services by Rajat Agarwal, so every rupee sits in its ONE Razorpay ledger as
- * razorpay / IT Services / <website> / <stream> / <plan>. This site is the "sales" stream; the plan is the pack (pack_250) or payment_test.
- * Without PAY_SERVICE_KEY, or if the central service cannot be reached, the order is opened directly with Razorpay exactly as before (the webhook still reaches the ledger).
- */
-async function placeOrder(env: PayEnv, rzp: RazorpayConfig, o: { amountMinor: number; currency: "INR" | "USD"; receipt: string; notes: Record<string, string>; plan: string; user?: string | null; email?: string; gameId?: string | null }): Promise<CreatedOrder> {
-  if (!ownPayAllowed(env)) throw new Error(PAY_IN_CONSOLE); // no central or direct-Razorpay order while the console takes the payment
-  const c = centralOf(env);
-  if (c) {
-    try {
-      const r = await fetch(`${c.url}/api/pay/order`, { method: "POST", headers: { "content-type": "application/json", "x-site-key": c.key }, body: JSON.stringify({ site: c.site, product: "corporate_bingo", plan: o.plan, amount_minor: o.amountMinor, currency: o.currency, payment_ref: o.receipt, extra_notes: o.notes, ...(o.gameId ? { game_id: o.gameId } : {}), ...(o.user ? { user: o.user } : {}), ...(o.email ? { payer_email: o.email } : {}) }), signal: AbortSignal.timeout(6000) });
-      const d: any = await r.json().catch(() => ({}));
-      if (r.ok && d.orderId) return { id: d.orderId, amount: o.amountMinor, currency: o.currency, receipt: o.receipt, status: "created" };
-      console.warn("central order refused", r.status, d?.error);
-    } catch (e) { console.warn("central order unreachable", String(e)); }
-  }
-  return createOrder(rzp, { ...o, notes: { ...o.notes, ...(o.gameId ? { game_id: o.gameId } : {}), txn_id: txnIdOf(o.receipt) } }); // opened straight with Razorpay (central service down or not set): the txn_id still travels in the order notes (A)
-}
-/** After a correctly signed payment: tell the central ledger (best effort, never blocks or fails the buyer; the central webhook records it too). */
-async function reportToCentral(env: PayEnv, b: any): Promise<any | null> {
-  const c = centralOf(env); if (!c) return null;
-  try { const r = await fetch(`${c.url}/api/pay/verify`, { method: "POST", headers: { "content-type": "application/json", "x-site-key": c.key }, body: JSON.stringify({ site: c.site, razorpay_order_id: String(b.razorpay_order_id), razorpay_payment_id: String(b.razorpay_payment_id), razorpay_signature: String(b.razorpay_signature) }), signal: AbortSignal.timeout(4000) }); return r.ok ? await r.json().catch(() => null) : null; } catch { return null; /* the webhook records it */ }
-}
 /** Optional switch (env FREE_LAUNCH="1"): small engagements (up to FREE_CAP participants) may be published without a purchase. Building a draft is always free. */
 export const FREE_CAP = 100, MAX_DRAFTS = 10;
 /** A game held for payment begins this many rounds (3 s each = 2 minutes) after the payment is confirmed. */
@@ -422,112 +385,13 @@ export async function issueDueInvoices(env: PayEnv, now: number): Promise<number
 /** What the payer's browser may be told about a Razorpay-first payment (never the organizer key: that is mailed with the invoice). */
 const publicReceipt = (r: any) => { const { organizerKey, ...rest } = r ?? {}; return { ...rest, newOrganizer: !!organizerKey }; };
 
-/** 1.8.2: the routes that would open an order of this game's own (own checkout, test payment, public pay link, proforma, payment test, verify). With PAY_VIA_CONSOLE=1 they answer 410 with the console line. */
-const OWN_ORDER = /^\/api\/(checkout|proforma|payments\/(test|paytest|verify))$|^\/api\/paylink\/[0-9a-f]{48}\/checkout$/;
-/** Which keys may pay a game of their account, and how the payment is shown. */
-export const PAYER: Record<string, string> = { master: "organizer", host: "host", cohost: "co-host" };
 /** Returns a Response for payment routes, or null when the path is not one of ours. */
 export async function payRoute(req: Request, env: PayEnv, now: number, spend: (n: number) => Promise<boolean>): Promise<Response | null> {
   const url = new URL(req.url); const p = url.pathname; const db = env.DB;
   const rzp = rzpOf(env); const mode = payMode(env);
   const busy = () => json({ error: "It is very busy right now. Please try again in a few minutes." }, 503);
 
-  if (req.method === "GET" && p === "/api/payments/status") { const co = company(env); return json({ mode: (await getMode(env)) === "TEST" ? "test" : mode, siteMode: await getMode(env), freeLaunch: freeLaunch(env), freeCap: FREE_CAP, brand: brand.name, legalEntity: co.legalName, missingCompanyDetails: companyGaps(co), international: env.RAZORPAY_INTERNATIONAL === "1", viaConsole: payFlag(env) === "closed" ? null : payViaConsole(env), consoleOrigin: ((env as { CONSOLE_ORIGIN?: string }).CONSOLE_ORIGIN || "https://console.corporatetambola.com").replace(/\/$/, "") }); } // viaConsole (1.8.2): the screens show no pay link and no own checkout while it is true, and none either until this answer has come
-  if (!ownPayAllowed(env) && req.method === "POST" && OWN_ORDER.test(p)) return json({ error: PAY_IN_CONSOLE, code: "pay-in-console" }, 410); // 1.8.2: no own order and no direct Razorpay order, fail closed (the webhook still records money already paid)
-
-  // The public pay link (paylink.ts): anyone holding the token sees the game's name, start and price, and may pay for THIS game only.
-  const plm = p.match(/^\/api\/paylink\/([0-9a-f]{48})(\/checkout)?$/);
-  if (plm && !plm[2] && req.method === "GET") {
-    const v = await lookupPayLink(db, plm[1]!, now);
-    if (!v) return json({ error: "Not found" }, 404);
-    let name = v.e.id; try { const c = v.e.config ? JSON.parse(v.e.config) : {}; if (typeof c.name === "string" && c.name) name = c.name; } catch { /* the id is the name */ }
-    const pub = payLinkPublic(v, name, (1692803367 + (v.e.start_round - 1) * 3) * 1000, url.searchParams.get("currency") === "USD" ? "USD" : "INR");
-    // the full price, unless the person who made the link had already applied credit to this game: then (and only then) the reduced amount is what gets charged. The credit itself is never shown.
-    const cpn = pub.price && v.status === "open" && pub.game.participants ? await adjustFor(db, v.e.id, pub.game.participants, pub.price.currency) : null; // a price the owner set for THIS game id: the net is simply what is charged, nothing else is said
-    if (pub.price && cpn) pub.price = { ...pub.price, total: cpn.netMinor / 100, base: cpn.netMinor / 100, gst: 0 };
-    const credited = pub.price && v.status === "open" ? await creditAppliedFor(db, v.e.id) : 0;
-    if (pub.price && credited > 0 && pub.price.currency === "INR") { const total = Math.max(0, Math.round((pub.price.total - credited) * 100) / 100); pub.price = { ...pub.price, total, base: Math.round((total / 1.18) * 100) / 100, gst: Math.round((total - total / 1.18) * 100) / 100 }; }
-    return json(await payLinkGame(env, v.e.id, pub));
-  }
-  if (req.method === "POST" && (p === "/api/checkout" || p === "/api/payments/test" || !!plm?.[2])) {
-    // TEST mode (mode.ts): no Razorpay order is ever made; the payment is a labelled test payment that is marked paid at once, flagged is_test, and publishes the draft it was made for. LIVE refuses the labelled path.
-    const siteTest = (await testFlag(env)) === 1;
-    if (p === "/api/payments/test" && !siteTest) return json({ error: "Test payments are only available while the service is in test mode." }, 403);
-    const rzp = siteTest ? null : rzpOf(env), mode = siteTest ? "test" : payMode(env);
-    if (mode === "off") return json({ error: "Payments are not switched on yet. Please try again later." }, 503);
-    const b = await body(req);
-    // a signed-in organizer paying to publish their own draft: the pack is the smallest one that fits the draft, and the payment is bound to them and to it
-    let boundOrg: string | null = null, boundEid: string | null = null, boundPack: number | null = null, paidBy: string | null = null;
-    const presented = (req.headers.get("x-organizer") ?? "").trim();
-    if (plm) { // the pay link binds the payment to its game; the payer needs no account and no key (and a key sent along is ignored)
-      const pv = await lookupPayLink(db, plm[1]!, now);
-      if (!pv) return json({ error: "Not found" }, 404);
-      if (pv.status !== "open") return json({ error: pv.status === "paid" ? "This game has already been paid for." : pv.status === "cancelled" ? "This game was cancelled by the organizer. It cannot be paid for." : pv.status === "closed" ? "This game did not start and is closed. It cannot be paid for." : pv.status === "confirming" ? "A payment for this game is being confirmed. Please wait a few minutes." : "This pay link has run out or was replaced. Ask for the newest link.", status: pv.status }, 409);
-      boundPack = packFor(pv.e.cap);
-      if (!boundPack) return json({ error: "That many participants needs a custom arrangement. Please write from the contact page." }, 400);
-      boundOrg = pv.link.org; boundEid = pv.link.eid; paidBy = "link";
-      try { // the same free-plan guard as other public writes: a few attempts per network address per day, and a daily write budget
-        const ipk = `plim/${new Date(now).toISOString().slice(0, 10)}/pl${(await sha("ip|" + (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16)}`;
-        const used = Number((await db.prepare("SELECT v FROM kv WHERE k=?").bind(ipk).first<{ v: string }>())?.v ?? 0);
-        if (used >= PAYLINK_PER_IP_DAY) return json({ error: "Too many payment attempts from this network today. Please try again tomorrow." }, 429);
-        await db.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=?").bind(ipk, String(used + 1), String(used + 1)).run();
-      } catch { /* never block a payment on the counter */ }
-    } else if (presented && typeof b?.eid === "string") {
-      const k = await db.prepare("SELECT org, kind, eid FROM organizer_key WHERE hash=? AND revoked=0 AND (expires_ms IS NULL OR expires_ms>?)").bind(await sha("key|" + presented), now).first<{ org: string; kind: string; eid: string | null }>();
-      if (!k || !(k.kind in PAYER)) return json({ error: "Please sign in again." }, 403); // the Organizer, a Host or a Co-host of this account may pay; one payment is enough for the game
-      paidBy = PAYER[k.kind]!;
-      const eg = await db.prepare("SELECT org, cap, pack, cancelled_ms, unplayed_ms FROM engagement WHERE id=?").bind(b.eid).first<{ org: string | null; cap: number; pack: number | null; cancelled_ms: number | null; unplayed_ms: number | null }>();
-      if (!eg || eg.org !== k.org) return json({ error: "No such game." }, 404);
-      if (k.eid && k.eid !== b.eid) return json({ error: k.kind === "cohost" ? "Your Co-host link is for a different game." : "This sign-in is for one game only. Open the console to see your other games." }, 403); // a key tied to one game (a Co-host, a console Host, a hand-off key) pays for that game only
-      if (eg.cancelled_ms) return json({ error: "This game was cancelled by the organizer. It cannot be paid for." }, 409);
-      if (eg.unplayed_ms) return json({ error: "This game did not start and is closed. It cannot be paid for.", code: "did-not-start" }, 409);
-      if (eg.pack !== 0) return json({ error: "This game is already published." }, 409);
-      if (await db.prepare("SELECT 1 AS x FROM payment WHERE eid=? AND status<>'paid' AND confirming_ms IS NOT NULL AND confirming_ms>?").bind(b.eid, now - 30 * 60_000).first()) return json({ error: "A payment for this game is being confirmed. Please wait a few minutes.", code: "confirming" }, 409); // a second order while one is being confirmed could charge twice
-      if (await db.prepare("SELECT 1 AS x FROM kv WHERE k=?").bind(`startpending/${b.eid}`).first()) return json({ error: "Pick the date and time of this game first.", code: "start-pending" }, 400);
-      boundPack = PACKS.find((x) => x[0] >= eg.cap)?.[0] ?? null;
-      if (!boundPack) return json({ error: "That many participants needs a custom arrangement. Please write from the contact page." }, 400);
-      boundOrg = k.org; boundEid = b.eid;
-    }
-    const pack = boundPack ?? Number(b?.pack); const cur = orderCurrency(b); const first = isPayFirst(b); // Razorpay-first (payfirst.ts): the country chosen on the page is the currency; no name, e-mail or company is asked before the payment
-    if (!b || !PACKS.some((x) => x[0] === pack)) return json({ error: "Choose a pack." }, 400);
-    { const cm = consentMissing(b, "K3"); if (cm) return cm; } // K3: "I agree to the Terms and the Refund Policy. I understand there is no refund except as the Terms say": checked here on the server, for the payment page and the pay link alike
-    if (!first && (typeof b.email !== "string" || refusedMail(b.email) === null)) return json({ error: "Enter a valid e-mail address." }, 400);
-    // minimum to pay: a name and an e-mail. Organisation, mobile, country and GSTIN are optional (an older caller that sends only `org` still works: it is used as the name).
-    const payerName = (typeof b.name === "string" && b.name.trim() ? b.name : typeof b.org === "string" ? b.org : "").trim();
-    if (!first && payerName.length < 2) return json({ error: "Enter your name." }, 400);
-    const orgName = typeof b.org === "string" ? b.org.trim() : "";
-    const dial = typeof b.phoneCode === "string" && /^\d{1,4}$/.test(b.phoneCode) ? b.phoneCode : "91", phoneDigits = typeof b.phone === "string" ? b.phone.replace(/\D/g, "").replace(/^0+/, "") : "";
-    const contact = phoneDigits.length >= 6 && phoneDigits.length <= 14 ? `+${dial}${phoneDigits}` : "";
-    if ((typeof b.country !== "string" || b.country.slice(0, 2) === "IN") && typeof b.taxId === "string" && b.taxId.trim() && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(b.taxId.trim().toUpperCase())) return json({ error: "That GSTIN does not look right. It has 15 characters, like 27ABCDE1234F1Z5." }, 400);
-    if (cur === "USD" && rzp && env.RAZORPAY_INTERNATIONAL !== "1") return json({ error: "Payments in US dollars are not switched on yet. Please pay in Indian rupees or write from the contact page." }, 400);
-    if (!(await spend(2))) return busy();
-    const list = price(pack, cur);
-    const cpn = await adjustFor(db, boundEid, pack, cur); // the owner's price for THIS game id (never for a bare pack, never once paid); the list price itself is untouched
-    const full = cpn ? { total: cpn.netMinor / 100, base: cpn.netMinor / 100, tax: 0 } : list;
-    // credit already applied to THIS game (by the Organizer, a Host or a Co-host, before this checkout) reduces what is charged; nothing else about credit is ever shown or used here
-    const credited = boundEid ? Math.round((await creditAppliedFor(db, boundEid)) * 100) / 100 : 0;
-    const cash = Math.round((full.total - credited) * 100) / 100;
-    if (boundEid && credited > 0 && cash < 1) return json({ error: "Credit already covers this game. Tap Use your credit to finish.", code: "use-credit" }, 409);
-    const pr = credited > 0 ? { total: cash, base: cur === "INR" ? Math.round((cash / 1.18) * 100) / 100 : cash, tax: cur === "INR" ? Math.round((cash - cash / 1.18) * 100) / 100 : 0 } : full;
-    const id = "pay_" + randHex(8), payEmail = first ? pendingEmail(id) : accountEmail(b.email);
-    await recordConsent(db, { subject: boundOrg ?? id, kind: "K3", ref: id, now });
-    const meta = { org: orgName.slice(0, 120), name: payerName.slice(0, 120), ...(first ? { deferInvoice: true } : {}), ...(contact ? { phone: contact } : {}), country: chosenCountry(b) ?? "IN", taxId: typeof b.taxId === "string" ? b.taxId.trim().slice(0, 20) : "", origin: env.PUBLIC_ORIGIN ?? url.origin, ...(boundOrg ? { orgId: boundOrg, eid: boundEid, gameId: boundEid, paidBy, ...(credited > 0 ? { creditInr: credited } : {}) } : {}), ...adjustMeta(cpn) };
-    let order: any = null;
-    if (rzp) {
-      try { order = await placeOrder(env, rzp, { amountMinor: toMinor(pr.total), currency: cur, receipt: id, plan: `bingo_pack_${pack}`, user: boundOrg ?? null, gameId: boundEid, email: first ? undefined : accountEmail(b.email), notes: { ...adjustNotes(cpn), brand: brand.name, site: env.PAY_SITE ?? "corporate-bingo.pages.dev", stream: "sales", product: "corporate_bingo", plan: `bingo_pack_${pack}`, variation: `bingo_pack_${pack}`, pack: String(pack), currency: cur, organization: (meta.org || meta.name).slice(0, 80), payment_ref: id } }); }
-      catch (e: any) { return json({ error: `The payment service said: ${e.message}` }, 502); }
-    }
-    const ref = (await helperRefFor(db, boundEid)) ?? refCode(b.ref); // a game a Help Desk helper prepared always pays its helper (helpdesk.ts); otherwise from the buyer's own browser (valid for 30 days after the link was opened); checked against real partners when the payment is fulfilled
-    const bph = partnerCode(b.phone); // optional, only used to spot a partner buying through their own link
-    const lf = ledgerFields(siteOf(meta.origin), "game_pack", `pack_${pack}`, boundOrg ?? null);
-    await db.prepare("INSERT INTO payment(id,org,email,pack,currency,amount,tax,rzp_order_id,status,created_ms,meta,ref,buyer_phone_hash,is_test,eid,site,product,product_type,product_ref,payer_user,txn_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id, null, payEmail, pack, cur, pr.total, pr.tax, order?.id ?? null, "created", now, JSON.stringify(meta), ref, bph ? await phoneHashFor(env, bph) : null, siteTest ? 1 : 0, boundEid, lf.site, lf.product, lf.productType, lf.productRef, lf.payerUser, txnIdOf(id)).run();
-    await recordFun({ DB: db, DATA_KEY: (env as any).DATA_KEY }, boundOrg, "payment_started", id, now, { size: pack }); // sales funnel (funnel.ts)
-    if (!rzp) { const f = await fulfil(env, id, now, spend); return "result" in f ? json({ mode: "test", paymentId: id, result: f.result, ...(siteTest ? { testPayment: true, label: "TEST payment: nothing was charged." } : {}) }) : json({ error: f.error }, f.status); }
-    return json({ mode: "razorpay", paymentId: id, ...hopOf(env), razorpay: { keyId: rzp.keyId, orderId: order.id, amount: toMinor(pr.total), currency: cur, name: brand.name, description: "(closed-group bingo software) | owned and made by IT Services by Rajat Agarwal", ...(first ? {} : { prefill: { email: refusedMail(b.email)!, name: payerName.slice(0, 80), ...(contact ? { contact } : {}) } }), notes: { brand: brand.name, participants: String(pack) }, theme: { color: brand.theme }, ...(cur === "INR" ? { config: UPI_FIRST } : {}) } });
-  }
-
-  // Razorpay-first (payfirst.ts, owner order 2 Nov 2026). Where is the visitor? Only the DEFAULT the page starts from; the payer's own choice is what the order uses.
-  if (req.method === "GET" && p === "/api/payments/where") { const c = visitorCountry(req); return json({ country: c, currency: c ? currencyForCountry(c) : null, international: env.RAZORPAY_INTERNATIONAL === "1" }); }
+  if (req.method === "GET" && p === "/api/payments/status") { const co = company(env); return json({ mode: (await getMode(env)) === "TEST" ? "test" : mode, siteMode: await getMode(env), freeLaunch: freeLaunch(env), freeCap: FREE_CAP, brand: brand.name, legalEntity: co.legalName, missingCompanyDetails: companyGaps(co), international: env.RAZORPAY_INTERNATIONAL === "1", viaConsole: payFlag(env) === "closed" ? null : payViaConsole(env), consoleOrigin: ((env as { CONSOLE_ORIGIN?: string }).CONSOLE_ORIGIN || "https://console.corporatetambola.com").replace(/\/$/, "") }); } // viaConsole (1.8.2): true = the console takes the payment; false = not switched on; null = an odd flag value. There is no own checkout any more (WO-23)
   // What Razorpay gave and what is still to do (the optional invoice details), for the payer who holds the payment id; reading it also issues an invoice that is already due.
   const rcm = p.match(/^\/api\/payments\/(pay_[0-9a-f]{16})\/(receipt|invoice)$/);
   if (rcm) {
@@ -548,66 +412,6 @@ export async function payRoute(req: Request, env: PayEnv, now: number, spend: (n
       return x.result ? json({ ...publicReceipt(x.result), ...(x.fresh ? {} : { alreadyIssued: true }) }) : json({ error: x.error }, x.status);
     }
   }
-  const ptm = p.match(/^\/api\/payments\/paytest\/(pay_[0-9a-f]{16})$/); // the test page asks while Razorpay is still confirming
-  if (req.method === "GET" && ptm) {
-    const row = await db.prepare("SELECT status, result, meta FROM payment WHERE id=?").bind(ptm[1]).first<any>();
-    let m: any = {}; try { m = JSON.parse(row?.meta ?? "{}"); } catch { m = {}; }
-    if (!row || !m.paytest) return json({ error: "Not found" }, 404);
-    return row.status === "paid" ? json(JSON.parse(row.result)) : json({ confirming: true }, 202);
-  }
-  if (req.method === "POST" && p === "/api/payments/paytest") { // Payment Testing: ₹1 from India, US$ 1 from abroad; buys nothing; anyone, any number of times
-    if (!rzp || (await getMode(env)) === "TEST") return json({ error: "Online payments are not switched on." }, 503);
-    const b = await body(req); const first = isPayFirst(b); // Razorpay-first: the public test asks for no key, no name and no e-mail; Razorpay asks the payer itself
-    if (!b || (!first && (typeof b.email !== "string" || refusedMail(b.email) === null))) return json({ error: "Enter a valid e-mail address." }, 400);
-    { const cm = consentMissing(b, "K3"); if (cm) return cm; } // K3: also before the ₹1 test payment
-    const nm = typeof b.name === "string" ? b.name.trim() : ""; if (!first && nm.length < 2) return json({ error: "Enter your name." }, 400);
-    const cty = typeof b.country === "string" && /^[A-Z]{2}$/.test(b.country) ? b.country : "IN", cur = cty === "IN" ? "INR" : "USD";
-    if (cur === "USD" && env.RAZORPAY_INTERNATIONAL !== "1") return json({ error: "Payments in US dollars are not switched on yet. Please try again later." }, 400);
-    const dial = typeof b.phoneCode === "string" && /^\d{1,4}$/.test(b.phoneCode) ? b.phoneCode : "91", digits = typeof b.phone === "string" ? b.phone.replace(/\D/g, "").replace(/^0+/, "") : "";
-    const contact = digits.length >= 6 && digits.length <= 14 ? `+${dial}${digits}` : "";
-    if (!(await paytestAllowed(db, req, now))) return json({ error: "Please try again later." }, 429); // the public test: a few orders an hour and a day for each visitor, on top of the shared daily budget below
-    if (!(await spend(2))) return busy();
-    const id = "pay_" + randHex(8);
-    await recordConsent(db, { subject: id, kind: "K3", ref: id, now });
-    let order: any;
-    const testRef = typeof b.gameId === "string" ? b.gameId.trim().replace(/[^A-Za-z0-9 _.-]/g, "").slice(0, 40) : ""; // optional free text, never looked up
-    try { order = await placeOrder(env, rzp, { amountMinor: 100, currency: cur, receipt: id, plan: "payment_test", email: first ? undefined : accountEmail(b.email), notes: { ...(testRef ? { test_ref: testRef } : {}), brand: brand.name, site: env.PAY_SITE ?? "corporate-bingo.pages.dev", stream: "sales", product: "corporate_bingo", plan: "payment_test", variation: "payment_test", payment_ref: id } }); }
-    catch (e: any) { return json({ error: `The payment service said: ${e.message}` }, 502); }
-    const taxId = typeof b.taxId === "string" ? b.taxId.trim().toUpperCase().slice(0, 20) : "";
-    if (cty === "IN" && taxId && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(taxId)) return json({ error: "That GSTIN does not look right. It has 15 characters, like 27ABCDE1234F1Z5." }, 400);
-    const meta = { paytest: true, name: nm.slice(0, 120), ...(typeof b.org === "string" && b.org.trim() ? { org: b.org.trim().slice(0, 120) } : {}), ...(taxId ? { taxId } : {}), ...(testRef ? { testRef } : {}), ...(contact ? { phone: contact } : {}), country: cty, origin: env.PUBLIC_ORIGIN ?? url.origin };
-    const lf = ledgerFields(siteOf(meta.origin), "payment_test", "payment_test", null);
-    await db.prepare("INSERT INTO payment(id,org,email,pack,currency,amount,tax,rzp_order_id,status,created_ms,meta,is_test,site,product,product_type,product_ref,payer_user,txn_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?)").bind(id, null, first ? pendingEmail(id) : accountEmail(b.email), 0, cur, 1, 0, order.id, "created", now, JSON.stringify(meta), lf.site, lf.product, lf.productType, lf.productRef, lf.payerUser, txnIdOf(id)).run();
-    return json({ mode: "razorpay", paymentId: id, ...hopOf(env), razorpay: { keyId: rzp.keyId, orderId: order.id, amount: 100, currency: cur, name: brand.name, description: "(closed-group bingo software) | owned and made by IT Services by Rajat Agarwal", ...(first ? {} : { prefill: { email: refusedMail(b.email)!, name: nm.slice(0, 80), ...(contact ? { contact } : {}) } }), notes: { brand: brand.name }, theme: { color: brand.theme }, ...(cur === "INR" ? { config: UPI_FIRST } : {}) } });
-  }
-
-  if (req.method === "POST" && p === "/api/payments/verify") {
-    if (!rzp) return json({ error: "Online payments are not switched on." }, 400);
-    const b = await body(req);
-    const row = b && typeof b.paymentId === "string" ? await db.prepare("SELECT * FROM payment WHERE id=?").bind(b.paymentId).first<any>() : null;
-    if (!row || row.rzp_order_id !== b.razorpay_order_id) return json({ error: "This payment could not be matched." }, 404);
-    if (row.status === "paid") return json(JSON.parse(row.result));
-    if (!verifyPaymentSignature(rzp.keySecret, String(b.razorpay_order_id), String(b.razorpay_payment_id), String(b.razorpay_signature)))
-      return json({ error: "The payment could not be verified. If money was taken it will be refunded." }, 400);
-    // "Confirming your payment...": from the moment the buyer's browser reports a correctly signed payment until the gateway itself says the money arrived, the game shows that soft state. It is never Paid before the gateway confirms.
-    const marked = row.eid && (await spend(1));
-    if (marked) await db.prepare("UPDATE payment SET confirming_ms=? WHERE id=? AND status<>'paid'").bind(now, row.id).run();
-    const unconfirm = async () => { if (marked) await db.prepare("UPDATE payment SET confirming_ms=NULL WHERE id=? AND status<>'paid'").bind(row.id).run(); };
-    const pay = await fetchPayment(rzp, String(b.razorpay_payment_id)).catch(() => null);
-    if (!pay || pay.order_id !== b.razorpay_order_id || Number(pay.amount) !== toMinor(row.amount)) { await unconfirm(); return json({ error: "The payment details did not match the order." }, 400); }
-    if (pay.status === "failed") { try { await recordAttempt(db, { ...pay, currency: pay.currency ?? row.currency }, "failed", now, now, row.id); } catch { /* the webhook records it too */ } } // ledger C: a failed try is kept with Razorpay's reason; it never marks the payment paid
-    if (pay.status === "created") { await db.prepare("UPDATE payment SET rzp_payment_id=COALESCE(rzp_payment_id,?) WHERE id=?").bind(String(b.razorpay_payment_id), row.id).run(); return json({ confirming: true, paid: false, message: "Confirming your payment..." }, 202); } // the page asks again in a few seconds; the gateway's webhook finishes it too
-    let done: any = pay;
-    if (pay.status === "authorized") { const cap = await capturePayment(rzp, pay.id, toMinor(row.amount), row.currency).catch(() => null); if (cap && cap.status === "captured") done = cap; }
-    else if (pay.status !== "captured") { await unconfirm(); return json({ error: `The payment is ${pay.status}. Nothing was charged to your order.` }, 402); }
-    await db.prepare("UPDATE payment SET rzp_payment_id=? WHERE id=?").bind(String(b.razorpay_payment_id), row.id).run();
-    const central = await reportToCentral(env, b);
-    try { await recordAttempt(db, { ...done, currency: done.currency ?? row.currency }, done.status === "captured" ? "captured" : "authorized", now, now, row.id); } catch { /* the webhook records it too */ }
-    await storePaymentDetails(db, row.id, done, central); // ledger C: fee, tax, method, bank reference and txn_id on the payment
-    const f = await fulfil(env, row.id, now, spend);
-    return "result" in f ? json(f.result) : json({ error: f.error }, f.status);
-  }
-
   if (req.method === "POST" && p === "/api/payments/webhook") {
     const raw = await req.text();
     const eventId = req.headers.get("x-razorpay-event-id");
@@ -659,36 +463,6 @@ export async function payRoute(req: Request, env: PayEnv, now: number, spend: (n
   if (req.method === "GET" && cm) {
     const r = await db.prepare("SELECT data FROM credit_note WHERE token=?").bind(cm[1]).first<{ data: string }>();
     return r ? new Response(renderInvoiceHtml(JSON.parse(r.data)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } }) : json({ error: "Not found" }, 404);
-  }
-  // The PROFORMA invoice (same template as the invoice, "NOT PAID"): shown before payment, with a Pay now button on the page. Nothing is stored and no invoice number is used up.
-  if (req.method === "POST" && p === "/api/proforma") {
-    const b = await body(req); if (!b) return json({ error: "Bad request." }, 400);
-    const presented = (req.headers.get("x-organizer") ?? "").trim();
-    let eid: string | null = null;
-    if (typeof b.link === "string") { const pv = await lookupPayLink(db, b.link, now); if (!pv || pv.status !== "open") return json({ error: "Not found" }, 404); eid = pv.e.id; }
-    else if (presented && typeof b.eid === "string") {
-      const k = await db.prepare("SELECT org, kind, eid FROM organizer_key WHERE hash=? AND revoked=0 AND (expires_ms IS NULL OR expires_ms>?)").bind(await sha("key|" + presented), now).first<{ org: string; kind: string; eid: string | null }>();
-      const eg = k && (k.kind in PAYER) ? await db.prepare("SELECT org FROM engagement WHERE id=?").bind(b.eid).first<{ org: string | null }>() : null;
-      if (!k || !eg || eg.org !== k.org || (k.eid && k.eid !== b.eid)) return json({ error: "Please sign in again." }, 403); // a key tied to one game works for that game only
-      eid = b.eid;
-    }
-    if (!eid) return json({ error: "Not found" }, 404);
-    const g = await db.prepare("SELECT cap, pack, config, start_round FROM engagement WHERE id=?").bind(eid).first<{ cap: number; pack: number | null; config: string | null; start_round: number }>();
-    if (!g || g.pack !== 0) return json({ error: "This game is not waiting for payment." }, 409);
-    const pack = PACKS.find((x) => x[0] >= g.cap)?.[0]; if (!pack) return json({ error: "That many participants needs a custom arrangement. Please write from the contact page." }, 400);
-    const cur = b.currency === "USD" ? "USD" : "INR", co = company(env), fy = financialYear(new Date(now));
-    const credited = Math.round((await creditAppliedFor(db, eid)) * 100) / 100, pcp = credited > 0 ? null : await adjustFor(db, eid, pack, cur), total = Math.max(0, Math.round(((pcp ? pcp.netMinor / 100 : price(pack, cur).total) - credited) * 100) / 100);
-    const tax = splitGst(total, cur, co.stateCode, typeof b.taxId === "string" && b.taxId.trim() ? b.taxId.trim().toUpperCase() : undefined);
-    let gameName: string | undefined; try { const c = g.config ? JSON.parse(g.config) : {}; if (typeof c.name === "string" && c.name) gameName = c.name.slice(0, 120); } catch { /* the id is the name */ }
-    const s = (x: unknown, n: number) => (typeof x === "string" ? x.trim().slice(0, n) : "");
-    const data: InvoiceData = { kind: "proforma", number: `PF-${fy}-${eid}`.slice(0, 60), issuedAt: now, brand, company: co, draft: false, currency: cur,
-      buyer: { name: s(b.org, 120) || s(b.name, 120) || "(your name)", gstin: s(b.taxId, 20) || undefined, email: s(b.email, 120) || undefined, phone: s(b.phone, 20) || undefined, country: s(b.country, 2) || undefined },
-      lines: [{ description: `${brand.name}: up to ${pack} participants (one game)${pcp ? `, ${PRICE_LINE}` : credited > 0 ? ", balance after credit" : ""}`, quantity: 1, amount: tax.taxable }], tax, orderRef: eid,
-      game: { id: eid, name: gameName, startMs: (1692803367 + (g.start_round - 1) * 3) * 1000 }, organizer: { name: s(b.name, 120) || undefined, org: s(b.org, 120) || undefined, email: s(b.email, 120) || undefined },
-      note: "This is a proforma invoice. It is NOT PAID and is not a tax invoice. Pay now to receive your invoice, and the same invoice is e-mailed to you and to the organizer." };
-    const full = renderInvoiceHtml(data), style = full.match(/<style>[\s\S]*?<\/style>/)?.[0] ?? "";
-    const html = style + full.replace(/^[\s\S]*?<\/head>\s*(<body[^>]*>)?/i, "").replace(/<\/body>\s*<\/html>\s*$/i, "").replace(/<div class="mark139[^"]*"[\s\S]*?<\/span><\/div>/, "");
-    return json({ ok: true, number: data.number, total, currency: cur, html });
   }
   // The invoice shown on the payment-done screen: the invoice markup alone (drawn inside a shadow root by the page), a real PDF to download, and "e-mail it to me".
   const ix = p.match(/^\/api\/invoice\/(inv_[0-9a-f]{32})(\.fragment|\.pdf|\/email)$/);

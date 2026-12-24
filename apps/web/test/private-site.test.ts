@@ -31,7 +31,7 @@ describe("the game site is private (not listed by search engines) but still reac
   });
 
   test("hiding changes nothing a person uses: the join, organizer, payment, report and sign-in pages and the version stamp are still shipped", () => {
-    for (const f of ["index.html", "zc.html", "signin.html", "pay.html", "version.json"]) expect(existsSync(join(OUT, f)), f).toBe(true);
+    for (const f of ["index.html", "zc.html", "signin.html", "version.json"]) expect(existsSync(join(OUT, f)), f).toBe(true);
   });
   test("one legal document: the separate legal pages answer a permanent redirect to their section on the home site, both spellings (nothing is deleted without a redirect)", () => {
     const r = readFileSync(join(OUT, "_redirects"), "utf8").split(/\r?\n/).filter(Boolean);

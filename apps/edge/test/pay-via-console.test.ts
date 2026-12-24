@@ -97,10 +97,3 @@ describe("with PAY_VIA_CONSOLE=1 the game takes no payment itself", () => {
   });
 });
 
-describe("rollback: with the flag off the old path is not shut", () => {
-  test("the old routes do not answer 410", async () => {
-    (W.env as any).PAY_VIA_CONSOLE = undefined; const o = await organizer(`off${++n}@acme.com`);
-    for (const p of ["/api/checkout", "/api/proforma"]) expect((await callRaw("POST", p, {}, o.h, T)).status).not.toBe(410);
-    expect((await callRaw("GET", "/api/org/credit", undefined, o.h, T)).status).not.toBe(410);
-  });
-});

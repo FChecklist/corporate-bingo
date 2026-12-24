@@ -59,23 +59,6 @@ describe("the id that ties A, B and C together", () => {
     expect(rz.orders[0].notes.txn_id).toBe(`BNG-${paymentId}`); // the order opened straight with Razorpay (no central service key) carries it in the notes (A)
     expect(rz.orders[0].notes.payment_ref).toBe(paymentId);
   });
-  test("the ₹1 payment test gets its txn_id too, and so does a payment made in TEST mode (no Razorpay)", async () => {
-    const r = await (await call("POST", "/api/payments/paytest", { email: "t@x.com", name: "Tess Tester" }, { "x-organizer": "plat" })).json() as any;
-    expect(payRow(r.paymentId).txn_id).toBe(`BNG-${r.paymentId}`);
-    expect(rz.orders.at(-1).notes.txn_id).toBe(`BNG-${r.paymentId}`);
-    env.RAZORPAY_KEY_ID = undefined; env.RAZORPAY_KEY_SECRET = undefined; env.TEST_MODE = "1";
-    const t = await (await buy({ email: "other@x.com" })).json() as any;
-    expect(payRow(t.paymentId).txn_id).toBe(`BNG-${t.paymentId}`);
-  });
-  test("the central order carries the same id back and the payment keeps its own; the unique index forbids two payments with one txn_id", async () => {
-    central();
-    const { paymentId } = await newBuy();
-    expect(centralCalls("/api/pay/order")[0]!.body.payment_ref).toBe(paymentId);
-    expect(payRow(paymentId).txn_id).toBe(`BNG-${paymentId}`);
-    expect(() => raw.run("UPDATE payment SET txn_id='BNG-dup' WHERE id=?", [paymentId])).not.toThrow();
-    const { paymentId: second } = await (async () => { const r = await (await buy({ email: "b@x.com" })).json() as any; return { paymentId: r.paymentId as string }; })();
-    expect(() => raw.run("UPDATE payment SET txn_id='BNG-dup' WHERE id=?", [second])).toThrow();
-  });
 });
 
 describe("every attempt is kept (webhook), success and failure, once", () => {
@@ -171,23 +154,6 @@ describe("fee, tax, method and the bank reference are kept", () => {
     expect(dump).not.toContain("4111111111111111");
     expect(dump).not.toContain("someone@okbank");
     expect(dump).toContain("so***@okbank");
-  });
-  test("browser path: Razorpay's payment gives the figures; if it lacks them, the central service's answer does", async () => {
-    central();
-    const { paymentId, orderId } = await newBuy();
-    rz.payments.pay_v1 = { id: "pay_v1", order_id: orderId, status: "captured", amount: 469900, currency: "INR", method: "upi", acquirer_data: { rrn: "999" } };
-    const r = await call("POST", "/api/payments/verify", { paymentId, razorpay_order_id: orderId, razorpay_payment_id: "pay_v1", razorpay_signature: hmac("sek", `${orderId}|pay_v1`) });
-    expect(r.status).toBe(200);
-    expect(payRow(paymentId)).toMatchObject({ status: "paid", method: "upi", rrn: "999", fee_minor: 11800, tax_minor: 1800 }); // fee and tax from B's answer (Razorpay's message had none yet)
-    expect(attempts()[0]).toMatchObject({ rzp_payment_id: "pay_v1", status: "captured", payment_id: paymentId, currency: "INR" });
-  });
-  test("browser path: a failed payment is kept as a failed attempt with Razorpay's reason and the payment stays unpaid", async () => {
-    const { paymentId, orderId } = await newBuy();
-    rz.payments.pay_bad = { id: "pay_bad", order_id: orderId, status: "failed", amount: 469900, error_code: "GATEWAY_ERROR", error_reason: "payment_timeout", error_description: "timed out" };
-    const r = await call("POST", "/api/payments/verify", { paymentId, razorpay_order_id: orderId, razorpay_payment_id: "pay_bad", razorpay_signature: hmac("sek", `${orderId}|pay_bad`) });
-    expect(r.status).toBe(402);
-    expect(attempts()[0]).toMatchObject({ rzp_payment_id: "pay_bad", status: "failed", error_code: "GATEWAY_ERROR", error_reason: "payment_timeout", currency: "INR" });
-    expect(payRow(paymentId).status).toBe("created");
   });
 });
 

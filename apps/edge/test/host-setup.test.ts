@@ -78,7 +78,7 @@ describe("adding a Host: at least one of e-mail or mobile", () => {
 describe("the console is closed until the setup is finished", () => {
   test("a new Host gets 403 {code:'host-setup'} on every route except whoami and the setup routes", async () => {
     const { master } = await organizer(); const h = await addHost(master, { email: "p@acme.com", mobile: "9876500001" });
-    for (const [m, p] of [["GET", "/api/org/team"], ["GET", "/api/z/HOST-1/summary"], ["GET", "/api/history"], ["POST", "/api/checkout"], ["POST", "/api/z/HOST-1/paylink"], ["GET", "/api/z/HOST-1/people"], ["POST", "/api/org/cohost"], ["PATCH", "/api/z/HOST-1/settings"]] as const) {
+    for (const [m, p] of [["GET", "/api/org/team"], ["GET", "/api/z/HOST-1/summary"], ["GET", "/api/history"], ["GET", "/api/z/HOST-1/people"], ["POST", "/api/org/cohost"], ["PATCH", "/api/z/HOST-1/settings"]] as const) {
       const r = await call(m, p, m === "GET" ? undefined : {}, h.hostKey);
       expect([m + p, r.status, (await j(r)).code]).toEqual([m + p, 403, "host-setup"]);
     }

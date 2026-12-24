@@ -75,11 +75,11 @@ export async function keyGameEnded(env: Env, eid: string, now: number): Promise<
   return !r || !!r.cancelled_ms || !!r.unplayed_ms || (!!r.end_ms && Number(r.end_ms) <= now); // the same three endings consoleEngagement(...).ended names
 }
 
-/** What a console key that is tied to ONE game may call: that game's own addresses, who-am-I, and the game's existing payment steps (pay.ts itself refuses an order or proforma for any OTHER game of the account when the key is tied to a game). Everything account-wide (history, team, keys, credit list, new games, owner tools) is refused. */
+/** What a console key that is tied to ONE game may call: that game's own addresses, who-am-I, and the receipts and invoices of payments already made. Everything account-wide (history, team, keys, credit list, new games, owner tools) is refused. */
 export function scopedKeyMayCall(eid: string, method: string, path: string): boolean {
   if (path === "/api/whoami") return true;
-  if (path.startsWith("/api/invoice/") || path.startsWith("/api/paylink/")) return true;
-  if (path === "/api/checkout" || path === "/api/proforma" || path.startsWith("/api/payments/")) return true; // the payer is checked again against the game inside pay.ts
+  if (path.startsWith("/api/invoice/")) return true;
+  if (path.startsWith("/api/payments/")) return true; // status, receipts and invoice details of payments already made
   const m = /^\/api\/z\/([^/]+)(\/.*)?$/.exec(path);
   if (m) return decodeURIComponent(m[1] as string) === eid;
   return false;

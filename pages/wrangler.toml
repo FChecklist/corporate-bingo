@@ -20,7 +20,6 @@ JOIN_PER_IP_MINUTE = "600"   # new places one network address may open a minute:
 ONLY_12S = "1"   # new games use one speed, 12 seconds; older games keep theirs (B02; the Worker refuses another speed for a new game)
 JOIN_PER_IP_DAY = "20000"    # and in a day (the game size is the real limit)
 AI_LINK_MAIL_AT_SIGNUP = "0"   # the AI work link is hidden in the console, so its welcome e-mail is not sent
-PAY_HOP_URL = "https://itservices-rajat-agarwal.pages.dev/payframe/"   # Option 1: the Razorpay window runs on the website registered with Razorpay
 # The console path (owner, 1 Dec 2026): the PUBLIC key the console shows at /auth/pubkey.
 CONSOLE_PUBKEYS = "k1:Amt4Bl1g8-Boge_iFT2-hxCVG7q0U5kwR36pubWEi60"
 # 1.8.2 (owner rule, 5 Dec 2026): every game is paid only through console -> Moneypenny -> IT Services by Rajat Agarwal -> Razorpay. "1" = the console takes the payment;

@@ -4,7 +4,7 @@
 // console repo (console-bridge/, contract v1, docs/PAY_STEP.md). This file is the game's side of it: the adapter's `markPaid`, and the old pay screens behind a flag.
 //   * DARK: without CONSOLE_PUBKEYS every /api/console/ route does not exist (the normal 404). With it, the bridge answers (1.7.0): console sign-in, the games list, hand-off, sign-out, capabilities, live, and the paid notice below. Role invitations by e-mail are not offered (the role route is a 404).
 //     The rest of the adapter (keys, games list, billing, results key) is in console-adapter.ts; this file keeps the money part, which 1.7.0 did not change.
-//   * PAY_VIA_CONSOLE = "1": the old pay pages and routes answer with a redirect to the console (pages) or a plain refusal (API, HTTP 410 Gone). Nothing is deleted: the code and the data stay behind the flag.
+//   * The old pay pages and routes are gone (WO-23). Their addresses answer a redirect to the console (pages) or a plain refusal (API, HTTP 410 Gone), whatever PAY_VIA_CONSOLE says. The data stays.
 //     Razorpay's own notice to this game (/api/payments/webhook) is never redirected: money that was already paid must still be recorded.
 import { payViaConsole } from "./pay-flag";
 import { eraseRoles, handleConsole, legacyPayRedirect, type Adapter, type KeyAuth } from "./console-bridge/bridge";
@@ -239,9 +239,9 @@ export async function releaseStaleMarking(req: Request, env: ConsoleEnv, now: nu
 /** The old pay routes of THIS game, besides the ones the bridge already knows (its LEGACY_PAY_ROUTES). Razorpay's webhook is NOT here on purpose. */
 export const BINGO_PAY_ROUTES: RegExp[] = [/^\/(pay|paylink|paytest)$/ /* 1.8.2: the same pages at their short address (Cloudflare serves /pay as pay.html) */, /^\/api\/(checkout|proforma)$/, /^\/api\/payments\/(test|paytest|verify)(\/|$)/, /^\/api\/paylink\//, /^\/api\/z\/[^/]+\/(paylink|credit|apply-credit|pay-with-credit)(\/|$)/, /^\/api\/org\/credit(\/|$)/];
 
-/** With PAY_VIA_CONSOLE=1 a request for an old pay page or route is turned away. A page gets the bridge's redirect to the console; a program gets a short refusal it can show. Null = not a pay route (or the flag is off). */
+/** A request for an old pay page or route is turned away, whatever the flag says: those pages and routes no longer exist (WO-23). A page gets the bridge's redirect to the console; a program gets a short refusal it can show. Null = not a pay route. */
 export function legacyPayGate(req: Request, env: ConsoleEnv): Response | null {
-  const r = legacyPayRedirect(req, { flag: payViaConsole(env) ? "1" : undefined, consoleOrigin: consoleOrigin(env), extra: BINGO_PAY_ROUTES });
+  const r = legacyPayRedirect(req, { flag: "1", consoleOrigin: consoleOrigin(env), extra: BINGO_PAY_ROUTES });
   if (!r) return null;
   const u = new URL(req.url), e = u.searchParams.get("e") || (u.pathname.match(/^\/api\/z\/([^/]+)\//) || [])[1] || "";
   const to = consoleOrigin(env) + "/" + (/^[A-Za-z0-9_-]{1,64}$/.test(e) ? "?game=bingo&eid=" + encodeURIComponent(e) : ""); // a page sends the person to THEIR game's payment in the console, not to the console's front door
