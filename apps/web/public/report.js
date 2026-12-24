@@ -17,7 +17,7 @@
     i.onload = () => { try { const w = i.naturalWidth, h = i.naturalHeight, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, w, h).data, out = []; const hx = (n) => (n < 16 ? "0" : "") + n.toString(16); for (let k = 0; k < d.length; k += 4) out.push(hx(d[k]) + hx(d[k + 1]) + hx(d[k + 2])); res({ w, h, hex: out.join("") }); } catch { res(null); } };
     i.onerror = () => res(null); i.src = url;
   });
-  // 1.9.7 (WO-15, D-21 A): the time is shown in the game's own time zone. An India game, or one with no zone saved, reads as before ("... IST").
+  // 1.9.8 (WO-15, D-21 A): the time is shown in the game's own time zone. An India game, or one with no zone saved, reads as before ("... IST").
   const when = (ms, tz) => {
     const o = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true };
     if (tz && tz !== "Asia/Kolkata") return new Date(ms).toLocaleString("en-US", { ...o, timeZone: tz, timeZoneName: "short" });

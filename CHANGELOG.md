@@ -2,6 +2,17 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.8 (24 Dec 2026) - The console connection is copied again from the master console
+
+Change: work order WO-31 (owner answer A on D-23), branch `fix/decision-bridge-revendor-2026-12-23`. Not deployed. No switch is changed.
+Points: REG-S0920, REG-S0967, REG-S1019, REG-S1158.
+
+- `apps/edge/src/console-bridge/` and the contract kit are copied byte for byte from corporate-console `d3c70adf6ec4` with its `tools/vendor-bridge.mjs` (bridge build 3). No copied file is edited here.
+- Pay gate: `/api/console/payable` and `/api/console/paid` answer only while `PAY_VIA_CONSOLE` is exactly "1"; otherwise 404 (before: payable answered with no item and paid refused with 409).
+- Erase step: Host and Co-host rows are erased by the bridge's `eraseRoles`. A failure no longer waits for the 365-day erasure: it leaves a mark (game id and time) that each tick retries. The participants' data is deleted either way.
+- Role invitations are still not offered for Bingo (the role route does not exist; capabilities say roles=false).
+- New guard: `apps/edge/test/wo31-bridge-revendor.test.ts`. Saved game files move to `cb-game-v50` because the page footers changed.
+
 ## 1.9.7 (24 Dec 2026) - The report page shows the game's own time, not IST
 
 Change: work order WO-15 (owner answer A on D-21), a gap left by 1.9.5, branch `fix/decision-bingo-us-clean-2026-12-23`. Not deployed. Nothing is switched on or off.

@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.9.8",
+    "date": "2026-12-24",
+    "commit": "unverified",
+    "title": "The console connection is copied again from the master console (work order WO-31, D-23)",
+    "changes": [
+      "Bridge build 3; the console's paid routes open only while the pay switch is exactly 1; a Host or Co-host row that could not be erased is tried again at the next tick (REG-S0920, REG-S0967, REG-S1019, REG-S1158)"
+    ]
+  },
+  {
     "version": "1.9.7",
     "date": "2026-12-24",
     "commit": "unverified",

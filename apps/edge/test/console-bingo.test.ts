@@ -139,9 +139,9 @@ describe("lesson 2: no payment through the console while PAY_VIA_CONSOLE is not 
     const a = await person("pay1@acme.com");
     expect((await create(a.key, "PAY-A", { cap: 20 })).status).toBe(200); expect((await publish(a.key, "PAY-A")).status).toBe(200);
     const p = await j(await post("/api/console/payable", { eid: "PAY-A", assertion: await asr(a.email, { act: "payable", eid: "PAY-A" }) }));
-    expect(p).toMatchObject({ owner: true, item: null, paid: false });
+    expect(p.error).toBe("not_found"); // bridge build 3: the route is closed while the pay switch is off
     const r = await post("/api/console/paid", { eid: "PAY-A", item: "100", orderRef: "ORD-BNG-0001", assertion: await asr(a.email, { act: "paid", eid: "PAY-A" }) });
-    expect([r.status, (await j(r)).error]).toEqual([409, "game_refused"]);
+    expect([r.status, (await j(r)).error]).toEqual([404, "not_found"]);
     expect(one("SELECT pack FROM engagement WHERE id=?", "PAY-A").pack).toBe(0);
     (W.env as any).PAY_VIA_CONSOLE = "1";
     const on = await j(await post("/api/console/payable", { eid: "PAY-A", assertion: await asr(a.email, { act: "payable", eid: "PAY-A" }) }));

@@ -7,7 +7,7 @@
 //   * PAY_VIA_CONSOLE = "1": the old pay pages and routes answer with a redirect to the console (pages) or a plain refusal (API, HTTP 410 Gone). Nothing is deleted: the code and the data stay behind the flag.
 //     Razorpay's own notice to this game (/api/payments/webhook) is never redirected: money that was already paid must still be recorded.
 import { payViaConsole } from "./pay-flag";
-import { endRoles, handleConsole, legacyPayRedirect, type Adapter, type KeyAuth } from "./console-bridge/bridge";
+import { eraseRoles, handleConsole, legacyPayRedirect, type Adapter, type KeyAuth } from "./console-bridge/bridge";
 import { parseKeyList, verifyAssertion } from "./console-bridge/assertion";
 import { ensureBridgeSchema } from "./console-bridge/schema";
 import type { D1 as BridgeD1 } from "./console-bridge/d1";
@@ -121,6 +121,8 @@ export function consoleAdapter(now: number): Adapter<ConsoleEnv> {
     sendRoleInvite: async () => { throw new Error("Role invitations are not offered for Corporate Bingo."); }, // unreachable: the role route does not exist here and no mail is built
     seal: async (env, t) => sealText(env as any, t),
     unseal: async (env, sealed) => (await openText(env as any, sealed)) ?? "",
+    // Bridge build 3 opens /api/console/paid and /payable only when this answers "1" (same fail-closed reading as every other pay check).
+    payFlag: (env) => (payViaConsole(env) ? "1" : undefined),
     markPaid: (env, o) => consoleMarkPaid(env, o),
     payInfo: (env, o) => consolePayable(env, o),
   };
@@ -143,12 +145,9 @@ export async function consoleBridgeRoute(req: Request, env: ConsoleEnv, now: num
   return handleConsole(consoleAdapter(now), req, env);
 }
 
-/** The game's Host / Co-host invitations leave with the game's personal data: their keys stop and the rows (which hold a sealed e-mail address) are deleted. */
+/** The game's Host / Co-host invitations leave with the game's personal data: their keys stop, and the rows (which hold a sealed e-mail address), hand-off links and invitation counter are deleted. */
 export async function eraseConsoleRoles(env: Env, eid: string, now: number): Promise<void> {
-  const db = env.DB as unknown as BridgeD1; await ensureBridgeSchema(db);
-  await endRoles(consoleAdapter(now), env as ConsoleEnv, eid);
-  await db.prepare("DELETE FROM game_role WHERE eid=?").bind(eid).run();
-  await db.prepare("DELETE FROM console_handoff WHERE eid=?").bind(eid).run();
+  await eraseRoles(consoleAdapter(now), env as ConsoleEnv, eid);
 }
 
 /**
