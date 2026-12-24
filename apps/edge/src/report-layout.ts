@@ -62,7 +62,7 @@ export function layoutReport(d: ReportData): Uint8Array {
     `Within 24 hours of the game ending, and no later than ${istFull(d.personalDeleteAtMs, d.tz)}, every participant's name, mobile number, join record, card assignment and invite link record is auto-deleted from the system. After that nobody at Corporate Bingo, and nothing in the software or database, holds them.`,
     "For 365 days, only these are kept: (1) the details of the organizer, host and co-hosts (name, e-mail, mobile number); (2) the winners record: which prize, which round, at what time, and the card seat number; and (3) the name (and mobile number, if given) each winner confirmed for the prize hand-over, with the date it was given. The winners record itself holds no names or numbers.",
     `Everything about this game, including those two records, is auto-deleted at 00:00 hours (IST) on ${istDate(d.fullDeleteAtMs)}, which is the end of the 365th day. Billing data is kept for audit and tax reasons.`,
-    "For your next game you can reuse the people list until it is auto-deleted (the reuse button in your console).",
+    "You can reuse the people list in another game until it is auto-deleted (the reuse button in your console).",
   ]);
 
   // ---- 1 summary
