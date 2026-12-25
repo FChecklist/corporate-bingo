@@ -4,7 +4,7 @@ html{scroll-behavior:smooth;scroll-padding-top:12px}
 body{overflow-x:hidden}
 .site{min-height:0}
 @media (min-width:961px){.site{min-height:100vh;min-height:100dvh}}
-.snav .links a{min-height:40px;display:inline-flex;align-items:center}
+.snav .links a{min-height:44px;display:inline-flex;align-items:center}
 .snav .links a.login{display:inline-flex}
 .snav .links a:hover{border-color:var(--acc)}
 .snav .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
@@ -18,7 +18,7 @@ body{overflow-x:hidden}
 @media (max-width:380px){.word{font-size:14.5px}.snav .links a{padding:8px 7px;font-size:12px}}
 .buy .btn{min-height:46px}
 .cur button{min-height:44px;min-width:52px}
-.snav .brand{min-height:40px}
+.snav .brand{min-height:44px}
 .def{margin:8px 2px 0;font-size:12px;color:var(--muted)}
 .strip a{color:inherit}
 
@@ -53,10 +53,10 @@ body{overflow-x:hidden}
 .faq details p{margin:0;padding:0 16px 14px;color:var(--ink2);font-size:14.5px}
 .foot{background:var(--deep);color:#CFEDEA;padding:30px 0 40px;font-size:13.5px}
 .foot .in{max-width:1120px;margin:0 auto;padding:0 16px;display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
-.foot a{color:var(--acc2);display:inline-block;padding:8px 2px;min-height:40px}
+.foot a{color:var(--acc2);display:inline-block;padding:8px 2px;min-height:44px}
 .foot .fl{display:flex;flex-wrap:wrap;gap:4px 18px}
 .foot p{margin:0 0 6px}
-.xbtn{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center}
+.xbtn{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center}
 .sheet{position:relative}
 .sheet .row2{display:grid;gap:0 12px}
 .devcode{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
@@ -74,9 +74,9 @@ body{overflow-x:hidden}
 .legal ul{padding-left:20px}
 .legaltop{background:linear-gradient(135deg,#04302F,#0B5D5B);color:var(--ivory)}
 .legaltop .sin{display:flex;align-items:center;gap:12px;padding-top:14px;padding-bottom:14px}
-.legaltop a.back{margin-left:auto;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:8px 14px;text-decoration:none;font-weight:600;font-size:13px;min-height:40px;display:inline-flex;align-items:center}
+.legaltop a.back{margin-left:auto;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:8px 14px;text-decoration:none;font-weight:600;font-size:13px;min-height:44px;display:inline-flex;align-items:center}
 .legaltop .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
-.legal .toc a{color:var(--pri);border-color:var(--line);min-height:40px;display:inline-flex;align-items:center}
+.legal .toc a{color:var(--pri);border-color:var(--line);min-height:44px;display:inline-flex;align-items:center}
 .legal :target{scroll-margin-top:12px;outline:2px solid var(--acc);outline-offset:4px}
 
 .snav .links a.aipill{background:linear-gradient(135deg,var(--acc2),var(--acc));color:var(--deep);border-color:var(--acc);font-weight:700;gap:6px;box-shadow:0 0 0 3px rgba(255,201,60,.25)}
@@ -197,7 +197,7 @@ select#pack,.pwho select#pack{min-height:48px}
 /* one quiet line under the hero's three words, with the demo game and the video */
 .heronote{margin:10px 0 0;font:400 14px/1.4 var(--sans);opacity:.88;max-width:34em}
 .snav .links a.how.demogame{background:#16a34a;color:#fff;border-color:#16a34a;font-weight:700}
-.heronote.demonote a{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;margin:8px 8px 0 0;border-radius:999px;background:#fff;color:#0B3D91;font-weight:700;text-decoration:none}.heronote.demonote a:hover{background:#ffe9c7}
+.heronote.demonote a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;margin:8px 8px 0 0;border-radius:999px;background:#fff;color:#0B3D91;font-weight:700;text-decoration:none}.heronote.demonote a:hover{background:#ffe9c7}
 
 /* 1.8.5 (UAT): the retention table of the legal pages. document.css is not linked by any page, so the rule lives here. Fixed columns and wrapping words: a 360 px phone never scrolls sideways. */
 .legal-doc table.retention{width:100%;table-layout:fixed;border-collapse:collapse}.legal-doc table.retention th,.legal-doc table.retention td{overflow-wrap:anywhere;word-break:break-word;vertical-align:top}

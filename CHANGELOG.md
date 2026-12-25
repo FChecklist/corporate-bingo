@@ -2,9 +2,17 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.11 (25 Dec 2026) - What's new link in the footer and 44 px buttons.
+
+Not deployed by this change. No switch, price, payment or server rule change. Page footers 1.9.11 and phone cache `cb-game-v53`.
+
+- The footer of each page has a What's new link to the list of changes.
+- Footer, close and page buttons that were 40 px are now 44 px.
+- Notes on what is live are brought up to date.
+
 ## 1.9.10 (25 Dec 2026) - Devanagari mark on page 1 of every PDF, no page says ties share a prize, bigger top menu buttons.
 
-Not deployed. No switch, price, payment or server rule change. Page footers 1.9.10 and phone cache `cb-game-v52`.
+Merged and live. No switch, price, payment or server rule change. Page footers 1.9.10 and phone cache `cb-game-v52`.
 
 - The Devanagari mark is on the first page of every PDF: game report, report parts and invoice (REG-S0397, REG-S0641, REG-S1642).
 - "How it works" and the game notes no longer say that ties share a prize; each prize line has one winner (REG-S0422).
