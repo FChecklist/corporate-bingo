@@ -2,9 +2,9 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
-## Unreleased (Phase 1 worklist, 25 Dec 2026)
+## 1.9.10 (25 Dec 2026) - Devanagari mark on page 1 of every PDF, no page says ties share a prize, bigger top menu buttons.
 
-Not deployed. No switch, price, payment or server rule change. The release session sets the version number and the phone cache name (`reportgen.js` changed).
+Not deployed. No switch, price, payment or server rule change. Page footers 1.9.10 and phone cache `cb-game-v52`.
 
 - The Devanagari mark is on the first page of every PDF: game report, report parts and invoice (REG-S0397, REG-S0641, REG-S1642).
 - "How it works" and the game notes no longer say that ties share a prize; each prize line has one winner (REG-S0422).

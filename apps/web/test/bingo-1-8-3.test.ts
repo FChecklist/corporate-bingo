@@ -27,14 +27,14 @@ describe("fix 1: the Bingo Terms version is shown where consent is shown", () =>
 });
 
 describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept", () => {
-  test("zsw.js is on the current cache (cb-game-v51 since 1.9.9) and autoupdate.js keeps exactly that name", () => {
-    // Expected name is v49: 1.9.7 moved zsw.js and autoupdate.js to cb-game-v51 together (report.js and every page footer changed; 1.9.6 had moved them to v48).
-    expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v51");
-    expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v51");
+  test("zsw.js is on the current cache (cb-game-v52 since 1.9.10) and autoupdate.js keeps exactly that name", () => {
+    // Expected name is v49: 1.9.7 moved zsw.js and autoupdate.js to cb-game-v52 together (report.js and every page footer changed; 1.9.6 had moved them to v48).
+    expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v52");
+    expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v52");
   });
-  test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps the current cb-game-v51 and other caches (v35 cleared since 1.8.4)", async () => {
+  test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps the current cb-game-v52 and other caches (v35 cleared since 1.8.4)", async () => {
     // Seeded with v38 (the current cache); v37 was the previous current cache, so the seed now holds the live name and the test can see it kept.
-    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v40", "cb-game-v41", "cb-game-v42", "cb-game-v43", "cb-game-v44", "cb-game-v45", "cb-game-v46", "cb-game-v47", "cb-game-v48", "cb-game-v50", "cb-game-v51", "ct-game-v1", "tb-app-v2", "other-cache"]);
+    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v40", "cb-game-v41", "cb-game-v42", "cb-game-v43", "cb-game-v44", "cb-game-v45", "cb-game-v46", "cb-game-v47", "cb-game-v48", "cb-game-v50", "cb-game-v52", "ct-game-v1", "tb-app-v2", "other-cache"]);
     let reloaded = 0, calls = 0;
     const caches = { keys: async () => [...store], delete: async (k: string) => store.delete(k) };
     const fetch = async () => ({ ok: true, json: async () => ({ commit: "c" + ++calls, builtAt: "b", rev: "r" }) });
@@ -46,18 +46,18 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
     new Function("window", "document", "location", "caches", "fetch", "sessionStorage", "setInterval", src)(win, doc, loc, caches, fetch, ss, () => 0);
     const t0 = Date.now(); while (!reloaded && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20));
     expect(reloaded).toBe(1);
-    // Expected name is v49: 1.9.7 moved zsw.js and autoupdate.js to cb-game-v51 together; older copies (v48 included) are cleared.
-    expect([...store].sort()).toEqual(["cb-game-v51", "other-cache"]);
+    // Expected name is v49: 1.9.7 moved zsw.js and autoupdate.js to cb-game-v52 together; older copies (v48 included) are cleared.
+    expect([...store].sort()).toEqual(["cb-game-v52", "other-cache"]);
   });
 });
 
-describe("1.9.9 version pin (strict)", () => {
-  test("version.json ships exactly 1.9.9, dated 2026-12-24, released 23:55 IST on that day", () => {
+describe("1.9.10 version pin (strict)", () => {
+  test("version.json ships exactly 1.9.10, dated 2026-12-25, released 11:30 IST on that day", () => {
     // Plain words: these are exact matches on the version number, the release date and the release time, not a check that two files agree with each other.
     // If someone changes the release number, date or time, these lines must be changed on purpose, so a silent drift cannot pass.
     const vj = JSON.parse(readFileSync(ROOT_VERSION_JSON, "utf8"));
-    expect(vj.version).toBe("1.9.9");
-    expect(vj.date).toBe("2026-12-24");
-    expect(vj.releasedAtIST).toBe("2026-12-24T23:55:00+05:30");
+    expect(vj.version).toBe("1.9.10");
+    expect(vj.date).toBe("2026-12-25");
+    expect(vj.releasedAtIST).toBe("2026-12-25T11:30:00+05:30");
   });
 });
