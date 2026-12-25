@@ -1,6 +1,6 @@
 # State of Corporate Bingo, version 1.5.4 (owner rules v1.1, 20 to 27 Nov 2026; 1.5.4 = payment only through the console)
 
-**Live now (read from /version.json on 25 Dec 2026):** 1.9.10, commit `26bd35d55dd9`; `PAY_VIA_CONSOLE` is "1" in `pages/wrangler.toml`. The text below is the history of 1.5.4 and earlier.
+**Live now (read from /version.json on 25 Dec 2026):** 1.9.11, commit `f84b09fe440d`; `PAY_VIA_CONSOLE` is "1" in `pages/wrangler.toml`. The text below is the history of 1.5.4 and earlier.
 
 Branch `p1/owner-rules-v1-1`, draft PR https://github.com/FChecklist/corporate-bingo/pull/9. **Nothing is deployed.** No live service, DNS, payment or secret was touched. The money flags are OFF. The exact commit is the head of the branch; the "ready for audits" comment on the PR names it. (Older history of this file is in git.)
 
