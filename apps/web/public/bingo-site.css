@@ -78,3 +78,6 @@
 
 /* 25 Dec 2026: tap targets of at least 44 px in the top menu on wide screens (components.css, a byte copy of the brand kit, has 40 px) */
 @media (min-width:1024px){.ck .ck-nav>a{min-height:var(--tap)}}
+
+/* The What's new link under the version number: a 44 px touch target. */
+.ck-changes a{display:inline-flex;align-items:center;min-height:44px}

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.9.11",
+    "date": "2026-12-25",
+    "commit": "unverified",
+    "title": "What's new link and bigger buttons",
+    "changes": [
+      "The footer of each page has a What's new link to the list of changes.",
+      "Footer, close and page buttons that were 40 px are now 44 px."
+    ]
+  },
+  {
     "version": "1.9.10",
     "date": "2026-12-25",
     "commit": "unverified",
