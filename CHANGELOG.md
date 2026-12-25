@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## Unreleased (Phase 1 worklist, 25 Dec 2026)
+
+Not deployed. No switch, price, payment or server rule change. The release session sets the version number and the phone cache name (`reportgen.js` changed).
+
+- The Devanagari mark is on the first page of every PDF: game report, report parts and invoice (REG-S0397, REG-S0641, REG-S1642).
+- "How it works" and the game notes no longer say that ties share a prize; each prize line has one winner (REG-S0422).
+- Top menu buttons on wide screens are at least 44 px high (part of REG-S0554, REG-S0556, REG-S0908).
+- `docs/STATE.md` and `KNOWLEDGE.md` state the payment switch as written in `pages/wrangler.toml` (AUD-BNG-02).
+
 ## 1.9.9 (24 Dec 2026) - The "what do you hold about me" answer, the list-already-deleted message and the page-generator sources say that details of winners are kept 365 days.
 - The report PDF, the report e-mails and the report-link message say that details of winners are kept 365 days.
 - Every page, help, brochure and AI text that says participant details are deleted within 24 hours now states that winners' details are kept 365 days.

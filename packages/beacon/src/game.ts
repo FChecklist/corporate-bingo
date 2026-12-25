@@ -89,8 +89,8 @@ function settleViaCore(engagementId: string, pids: readonly string[], log: reado
 /**
  * The organizer console's settlement: from the public log, the participant list and the engagement's own settings alone, who completed each house first.
  * Claims are not needed to decide this (a phone with no network still gets its reward), they only cross-check it.
- * Ties share the reward. The 1st reward of a house goes to whoever completes it at the earliest call; the 2nd to whoever completes it at the next
- * distinct call; and so on.
+ * Each reward line has one winner: an earlier call beats a later one; cards that finish on the same call are ordered by the fixed public rule
+ * (assignOrdinals / fateOf) and take the next open lines one by one.
  */
 export function settleAll(engagementId: string, pids: readonly string[], log: readonly number[], cfg: EngagementCfg = defaultCfg(), round = 1, late?: { countFrom: ReadonlyMap<string, number>; callRounds: readonly number[] }): Settled[] {
   if (CORE_SETTLE) return settleViaCore(engagementId, pids, log, cfg, round, late);

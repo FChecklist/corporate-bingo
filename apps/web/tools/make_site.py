@@ -104,7 +104,7 @@ def how():
             + '<section class="ck-sec ck-wash-teal" aria-labelledby="fp"><div class="ck-wrap"><div class="ck-sec-head"><span class="ck-kicker">Fair play</span><h2 id="fp">Nobody can pick the winners.</h2></div>'
               '<ul class="ck-plain"><li>The numbers come from a public random source. Nobody can choose or predict them.</li>'
               '<li>Every card is different. A participant sees only their own card.</li>'
-              '<li>The software decides every winner. Ties share the prize.</li>'
+              '<li>The software decides every winner. If two cards finish on the same number, a fixed public rule puts them in order and each prize line goes to one card.</li>'
               '<li>Prizes come from you, the organizer. Corporate Bingo never holds or pays prize money.</li></ul></div></section>'
             + cta_band())
     return page("How Corporate Bingo works | Corporate Bingo", "Corporate Bingo in five steps: create the game, share one link, participants join with a name, numbers are called, the software finds every winner.",

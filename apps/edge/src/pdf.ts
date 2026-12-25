@@ -1,6 +1,7 @@
 // A small, dependency-free PDF writer: A4 pages of text, simple tables and coloured bands, in the PDF standard fonts (no embedding, so a 10,000-row
 // report stays a few hundred KB and builds in a few milliseconds). Text is Latin-1: letters outside it (for example Devanagari names) print as "?",
-// which the report says in its notes. Pure functions only, so it runs in a Worker, in Bun and in a browser.
+// which the report says in its notes. The one Devanagari mark on page 1 is drawn as outlines (pdf-mark.ts). Pure functions only, so it runs in a Worker, in Bun and in a browser.
+import { pdfMark } from "./pdf-mark";
 export type Rgb = [number, number, number];
 export const NAVY: Rgb = [0.043, 0.239, 0.569], GOLD: Rgb = [0.788, 0.635, 0.29], INK: Rgb = [0.11, 0.14, 0.2], GREY: Rgb = [0.4, 0.43, 0.48], LIGHT: Rgb = [0.955, 0.945, 0.92], WHITE: Rgb = [1, 1, 1], RED: Rgb = [0.62, 0.12, 0.12];
 type Font = "F1" | "F2" | "F3" | "F4"; // Helvetica, Helvetica-Bold, Courier, Courier-Bold
@@ -115,7 +116,7 @@ endstream`) : 0;
     const pageIds: number[] = [];
     pages.forEach((content, i) => {
       const foot = `BT /F1 7.5 Tf ${col(GREY)} rg ${num(this.M)} 26 Td (${esc(this.footer)}) Tj ET BT /F1 7.5 Tf ${col(GREY)} rg ${num(this.W - this.M - 60)} 26 Td (${esc(`page ${i + 1} of ${pages.length}`)}) Tj ET`;
-      const stream = content.join("\n") + "\n" + foot;
+      const stream = content.join("\n") + "\n" + foot + (i === 0 ? "\n" + pdfMark(this.W, this.H) : "");
       const cid = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
       pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${num(this.W)} ${num(this.H)}] /Resources << /Font << ${fonts.map((id, k) => `/F${k + 1} ${id} 0 R`).join(" ")} >>${imgId ? ` /XObject << /Im1 ${imgId} 0 R >>` : ""} >> /Contents ${cid} 0 R >>`));
     });
