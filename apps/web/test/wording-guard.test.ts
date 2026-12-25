@@ -74,7 +74,7 @@ describe("B16: a person plays a game, not an 'engagement' (player screens, big s
 
 describe("B04: one plain tie rule", () => {
   test("no 'decided by fate', no 'ties share the prize' on the phone, the big screen, the report or the site", () => {
-    expect(hits([pub("z.js"), pub("big.js"), edge("report-layout.ts"), pub("index.html"), pub("guide.js"), pub("organizer-guide.html"), pub("pricing.html")], FATE)).toEqual([]);
+    expect(hits([pub("z.js"), pub("big.js"), edge("report-layout.ts"), pub("index.html"), pub("guide.js"), pub("organizer-guide.html"), pub("pricing.html"), pub("how-it-works.html")], FATE)).toEqual([]);
   });
   test("the home page says what happens when two cards finish together", () => { expect(read(pub("index.html"))).toMatch(/same number[^<]*fixed public rule[^<]*one card/); });
 });

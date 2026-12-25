@@ -129,7 +129,7 @@ export class PrizeEngine {
     this.byKey = this.keys.map(() => new Map());
   }
 
-  /** One reward line per ordinal: the 1st goes to whoever completed the house at the earliest call (ties share), the 2nd to the next distinct call, and so on. */
+  /** One reward line per ordinal: the 1st goes to whoever completed the house at the earliest call (same call: the fixed public rule orders them), the 2nd to the next card in that order, and so on. */
   results(): Settled[] {
     const out: Settled[] = [];
     this.keys.forEach((k, h) => {

@@ -30,7 +30,7 @@ One table: `PRIZE_HOUSES` in `packages/beacon/src/config.ts`, built on `PATTERN_
 | letterL / letterT | the letter shape | 2 each |
 | blackout | every square | 2 |
 
-Default set for a new game: Line, Four Corners, X, Blackout. Ties share the prize; the 2nd winner of a house is whoever completes it at the next distinct call. The game ends when every prize line is awarded or 75 numbers are called.
+Default set for a new game: Line, Four Corners, X, Blackout. Each prize line has exactly one winner; cards that finish on the same number are put in order by the fixed public rule below ("No ties"). The game ends when every prize line is awarded or 75 numbers are called.
 
 ## Who decides a winner
 Software only. Each phone runs the same engine (`prize-engine.ts`, proven equal to the whole-log `settleAll` in `game.ts` by `houses.test.ts` for every pattern) and reports what it worked out; the store accepts a result when enough different phones agree (`quorumFor`). No person can add, change or remove a winner.
