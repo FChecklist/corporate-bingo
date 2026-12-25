@@ -13,7 +13,7 @@ Earlier: Version **1.9.8** (24 Dec 2026, not deployed; WO-31, D-23: console brid
 - Paid only through the console's signed notice (`POST /api/console/paid`), once per order id. The game decides from its own tables (owner, size, not cancelled, not already paid). The same order id can be retried; a stuck order is released after 30 seconds (`MARKING_STUCK_MS`).
 - Pay on the console page goes to the console (`https://console.corporatetambola.com/?game=bingo&eid=<game>`). No payment link, no "anyone can pay".
 - Rupee sign, one privacy line, the fairness sentence (proved by `packages/beacon/test/fairness.test.ts`), no forbidden claims (`apps/web/test/owner-text.test.ts`, `apps/edge/test/owner-fixes-1-4-0.test.ts`).
-- Money flags `PAY_VIA_CONSOLE` and `LOGIN_VIA_CONSOLE` stay OFF until the owner says go. The flag that closes this game's old pay routes is `PAY_VIA_CONSOLE`; `PAY_VIA_MONEYPENNY` is the console repository's own flag and does nothing here. Never put secrets in the repo.
+- `PAY_VIA_CONSOLE` is `"1"` in `pages/wrangler.toml` (the console takes payment; the own checkout was removed in WO-23, so the old pay routes answer 410 whatever the flag says). `LOGIN_VIA_CONSOLE` stays OFF until the owner says go. `PAY_VIA_MONEYPENNY` is the console repository's own flag and does nothing here. Never put secrets in the repo.
 
 ## Things to know before you change anything
 - `apps/edge/src/console-bridge/` is a byte-for-byte copy of the console repo's bridge (hashes in `MANIFEST.json`, checked by `bridge-copy.test.ts`). Do not edit it. A fix that belongs there goes to the console repo first.
