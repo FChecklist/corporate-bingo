@@ -204,7 +204,7 @@ Change: audit fails of 23 Dec 2026 (branch `fix/audit-fails-2026-12-23-bingo`). 
 - Charge by rows: a POST is charged by the number of claims it stores (up to 7 per POST), in one atomic statement.
 - A claim refused by the shared daily write budget (503) counts only the rows stored before the refusal: those rows are charged, and the refused rows are not.
 - The cap is soft: the read happens before the store and the charge after it, so concurrent posts from one network can each pass the read before a charge lands; the overshoot is bounded by the concurrent posts. The charge itself is atomic, so no charge is lost.
-- A fabricated claim from one joined card (a new pid, pattern, round and idx row) is counted: the server cannot know whether the card won. Accepted; documented.
+- Since 1.8.7 a claim is checked against the public call log before it is kept (see 1.8.7 below).
 - Sizing of the claims floor: pack x 45 (pack seats x 9 patterns x 5 rounds). Basis: one ticket per seat (the default tickets = 1); a multi-ticket seat would need pack x 45 x tickets (follow-up, not in this release). Not measured against real volume.
 - Follow-up (not in this release): Lucky Draw is live at a claims floor of pack x 30; not changed here.
 - Sizing of the vote floor: pack x 60 for a paid pack (flat: covers up to 30 lines over 5 rounds; the default prize set is 10 lines, about ceil(lines/3) POSTs per phone per round). Free games keep the base 300 a day. Not measured against real volume; the shared budget is the backstop.
