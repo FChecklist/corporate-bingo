@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.9.10",
+    "date": "2026-12-25",
+    "commit": "unverified",
+    "title": "PDF mark, prize wording and menu buttons",
+    "changes": [
+      "The Devanagari mark is on the first page of every PDF: game report, report parts and invoice.",
+      "How it works and the game notes no longer say that ties share a prize; each prize line has one winner.",
+      "Top menu buttons on wide screens are at least 44 px high."
+    ]
+  },
+  {
     "version": "1.9.9",
     "date": "2026-12-24",
     "commit": "unverified",
