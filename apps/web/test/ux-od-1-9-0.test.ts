@@ -11,13 +11,12 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Window } from "happy-dom";
-import { PRIZE_HOUSES, validateCfg } from "../../../packages/beacon/src/config";
+import { BRAND_COLORS, PRIZE_HOUSES, validateCfg } from "../../../packages/beacon/src/config";
 import { newWorld, openPage, type Page } from "./harness";
 
 setDefaultTimeout(120_000);
 const PUB = join(import.meta.dir, "../public");
 const rd = (f: string) => readFileSync(join(PUB, f), "utf8");
-const PACKS = [{ upTo: 100, inr: 2399, usd: 34 }, { upTo: 250, inr: 3499, usd: 51 }, { upTo: 500, inr: 4699, usd: 67 }];
 type Call = { method: string; path: string; body: any };
 
 /** The new organizer screens as /zc.html?flow=new loads them: the game's descriptor, the shared pack and (unless told not to) this release's file. */
@@ -30,7 +29,9 @@ function flow(o: { url?: string; whoami?: any; quick?: boolean; session?: Record
   const fetch = async (url: string, init?: any) => {
     const path = String(url), method = (init && init.method) || "GET", body = init && init.body ? JSON.parse(init.body) : undefined;
     calls.push({ method, path, body });
-    const out = path.endsWith("/api/z/ai-manifest") ? { packs: PACKS } : path === "/api/whoami" ? o.whoami ?? { kind: "master" } : {};
+    // the manifest is the real Worker's own answer, so a field the server does not send cannot be faked here
+    if (path.endsWith("/api/z/ai-manifest")) return newWorld().api(method, path);
+    const out = path === "/api/whoami" ? o.whoami ?? { kind: "master" } : {};
     return { ok: true, status: 200, json: async () => out };
   };
   const run = (f: string) => new Function("window", "document", "location", "fetch", "localStorage", "sessionStorage", rd(f))(win, win.document, win.location, fetch, win.localStorage, win.sessionStorage);
@@ -225,5 +226,16 @@ describe("wiring", () => {
   test("the shared pack file is not edited by this release: everything new lives in zc-flow-quick.js", () => {
     const pack = rd("pack/zc-flow.js");
     for (const s of ["ZBQUICK", "zb-", "Quick start", "zc-flow-quick"]) expect(pack.includes(s)).toBe(false);
+  });
+});
+
+describe("Step 4: the colour swatches are the server's list", () => {
+  test("every swatch shown is a colour the server accepts", async () => {
+    const { win, F } = flow(), box = win.document.createElement("div");
+    win.document.body.appendChild(box);
+    F.registry[4](box, {});
+    await settle();
+    const shown = Array.from(box.querySelectorAll('[aria-label="Colour"] [data-color]')).map((x: any) => x.getAttribute("data-color"));
+    expect(shown).toEqual([...BRAND_COLORS]);
   });
 });
