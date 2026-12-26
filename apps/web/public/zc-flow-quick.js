@@ -224,5 +224,31 @@
   Z.registry[5] = function (box, ctx) { ORIG5(box, ctx); fillEmail(box); };
   Z.call("GET", "/api/whoami").then(function (w) { if (w && typeof w.email === "string" && w.email.indexOf("@") > 0) { Q.email = w.email; fillEmail(document); } }).catch(function () { /* the box stays as it is */ });
 
+  /* ---- Step 4: the colour swatches come from the server's one list (project corporate-bingo, after 1.9.11, 27 Dec 2026, REG-S0309) ----
+     The shared pack offers its own six colours and the server refuses four of them ("Pick one of the brand colours from the list.").
+     So the list is read from the public /api/z/ai-manifest (choices.brand_colors). The pack file is not edited.
+     Until the list arrives, or if it cannot be read, only the two colours the pack and the server share are offered. Same rule as Corporate Tambola. */
+  var SAFE_COLOURS = ["#0B3D91", "#B3261E"], colours = null, asked = null, ORIG4 = Z.registry[4];
+  function askColours() {
+    return asked || (asked = Z.call("GET", "/api/z/ai-manifest").then(function (m) {
+      var c = m && m.choices && m.choices.brand_colors;
+      if (Array.isArray(c) && c.length && c.every(function (x) { return /^#[0-9A-Fa-f]{6}$/.test(x); })) colours = c;
+    }).catch(function () { /* keep the two shared colours */ }));
+  }
+  function swatches(group) {
+    var b = Z.brandForm.brand;
+    group.textContent = "";
+    (colours || SAFE_COLOURS).forEach(function (c) {
+      group.append(Z.el("button", { type: "button", role: "radio", class: "zf-swatch" + (b.color === c ? " on" : ""), "aria-checked": String(b.color === c), "aria-label": "Colour " + c, style: "background:" + c, "data-color": c, onclick: function () { b.color = c; Z.draw(); } }));
+    });
+  }
+  Z.registry[4] = function (box, ctx) {
+    ORIG4(box, ctx);
+    var group = box.querySelector('[role="radiogroup"][aria-label="Colour"]');
+    if (!group) return;
+    swatches(group);
+    if (!colours) askColours().then(function () { if (colours && group.isConnected) swatches(group); });
+  };
+
   Z.draw(); // the pack drew once before this file ran: draw again with the Quick start, the day and time, and the planner
 })();
