@@ -525,7 +525,7 @@
   function mineCard(v) {
     if (DEMO || !ME.canInvite) return "";
     const left = Math.max(0, MI.limit - MI.used);
-    const IO = !!INFO.idOnly, counter = !MI.loaded ? "Getting your list…" : IO ? "You and up to 4 family members." : MI.limit ? `You can invite up to <b>${MI.limit}</b> people. You have invited <b>${MI.used}</b>${left ? `, so <b>${left}</b> ${left === 1 ? "place is" : "places are"} left` : ". You have used all your places"}.` : "";
+    const IO = !!INFO.idOnly, counter = !MI.loaded ? "Getting your list…" : IO ? "You and up to 4 family members." : MI.limit ? `You can invite up to <b>${MI.limit}</b> people. You have invited <b>${MI.used}</b>${left ? `, so <b>${left}</b> ${left === 1 ? "more participant" : "more participants"} can be invited` : ". You have invited all you can"}.` : "";
     const started = v.log.length > 0 || !!v.late || v.phase === "ended"; // a guest can take a name off their list only before the game starts
     const rows = MI.people.map((p) => {
       const wa = waOk(p.waLink), gone = p.status === "removed";

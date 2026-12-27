@@ -2,10 +2,13 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
-## 1.9.12 (27 Dec 2026) - Phase 1 batch 1.
+## 1.9.12 (28 Dec 2026) - Phase 1 batch 1.
 
 Not deployed by this change. No switch, price, key or payment setting change.
 
+- After audit: the Trust and partner terms pages stay on this site; every public page shows the version and the What's new link; /changes carries the mark.
+- Buttons on the game screens are at least 44 px high.
+- Approval wait rules start 29 Dec 2026 00:00 IST.
 - The footer links to the ₹1 test payment on the IT Services page. A link only: no price, key or payment setting changed.
 - Each guest can invite up to 4 people.
 - Approval wait limits apply to new requests.

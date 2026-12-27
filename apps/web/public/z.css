@@ -295,3 +295,5 @@ body:has(#go) #cb-notify{display:none}
  .zapp:has(.zticket) .zticket{max-width:520px}
  .zapp:has(.zticket) .zticket div,.zapp:has(.zticket) .zticket button{font-size:clamp(26px,2.4vw,34px)}
 }
+/* 44 px tap targets on every button of these screens (owner rule U3) */
+.zsnd,.zmia .zbtn{min-height:44px}

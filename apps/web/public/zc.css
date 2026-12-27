@@ -188,3 +188,5 @@ a.zc-chip::before,.zc-chips .zc-chip[data-mode]::before{display:none}
 .zc-qbad{display:block;margin:0 0 6px;font-size:13px;color:#7A1F2B}
 .zc-qbad + .zc-chips,.zc-qbad + .zc-in,.zc-qbad + select,.zc-qbad + .zc-box{outline:2px solid #7A1F2B;outline-offset:2px;border-radius:8px}
 .zc-qmw,.zc-qhw{display:contents}
+/* 44 px tap targets on every button of these screens (owner rule U3) */
+.zc-dot{width:44px;height:44px}.zc-pillbtn,.zc-chip,.zc-in,.zc-btn-s,.zc-mini,.zc-qh,a.zf-go{min-height:44px}a.zf-go{height:auto}

@@ -77,7 +77,7 @@ describe("showing it: pop-up, in place, take me there, back to where you were", 
     p.win.CTG.dialog({ status: 409, message: "This engagement is full." }, {});
     const card = d.querySelector("#ctg-dialog [role=alertdialog]");
     expect(card).toBeTruthy();
-    expect(card.textContent).toContain("All the places in this game are taken");
+    expect(card.textContent).toContain("This game has no room left");
     expect(d.querySelectorAll("#ctg-dialog li").length).toBeGreaterThan(0);
     expect(d.querySelector('#ctg-dialog [data-ctg="go"]')).toBeTruthy();
     expect(d.querySelector('#ctg-dialog [data-ctg="close"]')).toBeTruthy();
