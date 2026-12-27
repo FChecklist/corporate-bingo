@@ -81,3 +81,6 @@
 
 /* The What's new link under the version number: a 44 px touch target. */
 .ck-changes a{display:inline-flex;align-items:center;min-height:44px}
+
+/* 44 px tap targets for the shared header (the brand kit file itself is not edited) */
+.ck .ck-nav>a{min-height:44px}.ck .ck-dots button{width:44px;height:44px}

@@ -1,15 +1,15 @@
 {
- "note": "Copied from the console repo (packages/game-pack). Do not edit here: change it there, then run tools/vendor-pack.mjs --game <this game>.",
+ "note": "Copied from the console repo (packages/game-pack). Do not edit here: change it there, then run tools/vendor-pack.mjs --game <this game>. Phase 1 batch 1 (27 Dec 2026): employee-id.js, gamelog.js, runbar.js, zc-flow.js changed here for participant / game link / ID wording; bring the same change into the console pack before the next vendor-pack run.",
  "localChanges": "These hashes are the files in this folder (Bingo 1.8.4), not the console source. zc-flow.js and zc-flow.css carry the step-1 question marks (Completed / Please recheck); the step-1 code is byte-identical to the console repo, branch game-pack-question-marks (packages/game-pack). The rest of this pack was already older than the console source and was edited here in 1.8.0 (against the console source, origin HEAD 0328e97, 8 of 9 files differ; only confirm.js is equal). Risk of copying the whole console pack over this folder: the console source says \"Published, free game\", \"It is a free game\" and \"Free game\" (Bingo allows only \"Free up to 10 people\"), adds a Pay step, and would drop the other Bingo 1.8.0 edits here (zone labels, fallback prices); until game-pack-question-marks is merged in the console repo it would also drop these question marks. Fixed here in 1.8.2 (not yet in the console source): in the new flow, a new day no longer redraws step 1; the time list, the other-zones box and the day-and-time mark change in place and the date box keeps its node and cursor (before, on a desktop keyboard the next key could go to the wrong part of the date). The console source still has the old redraw: copy this change there before any vendor-pack run. Bingo 1.8.4: the size list shows the host's currency (cb-cur, else the IP pick cb-ipcur, else INR) with US$ figures; copy this there too.",
  "files": {
   "confirm.js": "67057b6682771d49fb70dd5ad9c33b911a401a30c15db6a026054923d23f4e55",
-  "employee-id.js": "95a1da2a49dc5ae98a8b068392a3b01d69125be61f3e01eede4f5c2ba17b3895",
+  "employee-id.js": "e8b7e4f2ec9b684e104027e86868f8436e96db7f2bbc7fac38fe5b13c90384c7",
   "gamelog.html": "0441e6600e8c0f58183093b0c80093bb2e96ff17756f5da27f3886ed0958665b",
-  "gamelog.js": "37446991606c49657d834a41ded7dd4c464741e8bd20ab56ef64b2d48b0c97a9",
+  "gamelog.js": "93d8eabbc31153ecce84728565b4a1d8de06786cbf0b57a63c7e9e1ff43db521",
   "pack.css": "b14ac831b8a133ee67e3e10e93aba009e70d1bd2c8c12a59de4c114b61908fc0",
   "polish.js": "6d321900b30befe111c1d8b8a7f7a0198bf1e342886382d36de80deb5b67322f",
-  "runbar.js": "7006a3be9aa0492c04bc3e640aeef81dba2a9622f6badcbb10e82d4c0e2a64c5",
+  "runbar.js": "29f1554a71c9fc1c0322df7e6d64baa1d6756fc81ee8bae0a4dd2ef971cc19f8",
   "zc-flow.css": "356f8a0256a3896372e80487b1418a18fab25a8dc34b8923ab6acda25e3af94f",
-  "zc-flow.js": "effab69d842bfc2593dc1d2fbdbb9aa1b365639dfac0529174480f69e13fcbcc"
+  "zc-flow.js": "6f53ff30b0adeafd4a2e5f04a036d6a5377dce120fd05d479b37e7b9bd6d6122"
  }
 }

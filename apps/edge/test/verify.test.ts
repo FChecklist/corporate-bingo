@@ -104,7 +104,7 @@ describe("mobile number OR employee ID", () => {
   test("a listed person gets in with either one and is the same card both ways; unlisted people wait; an outsider in an open game gives a mobile number", async () => {
     const t = await setup({ verify: "either", employeesOnly: true });
     const r = await j(await add(t.master, [{ name: "Both", phone: mob(1), empId: "E101" }, { name: "IdOnly", empId: "E102" }, { name: "PhoneOnly", phone: mob(3) }, { name: "Nobody" }]));
-    expect(r.added).toBe(3); expect(r.invalid.length).toBe(1); expect(r.invalid[0].why).toMatch(/mobile number or an employee ID/);
+    expect(r.added).toBe(3); expect(r.invalid.length).toBe(1); expect(r.invalid[0].why).toMatch(/mobile number or an Employee, Associate, Vendor or Member ID/);
     const byId = await j(await joinAs("PPL-1", 21, { phone: undefined, empId: "e101", device: dev(50) })); expect(byId.pid).toBeTruthy();
     const byPhone = await j(await joinAs("PPL-1", 1, { device: dev(50) })); expect(byPhone.pid).toBe(byId.pid); // the same person, the same card, whichever they give
     expect((await joinAs("PPL-1", 22, { phone: undefined, empId: "E102" })).status).toBe(200); // known by ID alone
@@ -176,10 +176,10 @@ describe("mobile only (the default) is unchanged", () => {
 });
 
 describe("the list download carries the ID", () => {
-  test("the Employee ID column is there", async () => {
+  test("the Employee, Associate, Vendor or Member ID column is there", async () => {
     const t = await setup({ verify: "id" }); await add(t.master, [{ name: "Asha", empId: "E101" }]);
     const txt = await (await call("GET", "/api/z/PPL-1/people/export", undefined, t.master)).text();
-    expect(txt).toContain("Employee ID"); expect(txt).toContain("E101");
+    expect(txt).toContain("Employee, Associate, Vendor or Member ID"); expect(txt).toContain("E101");
   });
 });
 

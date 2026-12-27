@@ -43,7 +43,7 @@ const ALLOW: Allowed[] = [
     why: "The payment consent (K3). It is shown at the pay step and its hash is the proof the server keeps (apps/edge/src/consent.ts, apps/edge/src/pay.ts). Owner order: do not touch." },
   { file: "consent.js", words: 'A: "I have read and agree to the Terms & Conditions, the Privacy Policy and the Refund Policy."', kind: "consent-record-owner-decision",
     why: "K1 record wording. Not shown on screen (the screen shows the Terms link line); it must equal apps/edge/src/consent-text.json (apps/edge/test/consent.test.ts). OWNER-DECISION OD-TB-1." },
-  { file: "consent.js", words: 'B: "I confirm: players pay nothing to play.', kind: "consent-record-owner-decision",
+  { file: "consent.js", words: 'B: "I confirm: participants pay nothing to play.', kind: "consent-record-owner-decision",
     why: "K1 record wording, as above. OWNER-DECISION OD-TB-1." },
   { file: "consent.js", words: 'K2: { A: "I have read and agree to the Terms & Conditions and the Privacy Policy."', kind: "consent-record-owner-decision",
     why: "K2 record wording, as above. OWNER-DECISION OD-TB-1." },

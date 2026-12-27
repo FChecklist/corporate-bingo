@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.9.12",
+    "date": "2026-12-28",
+    "commit": "unverified",
+    "title": "Guest limit of 4, approval wait rules, What's new page",
+    "changes": [
+      "Each guest can invite up to 4 people.",
+      "Approval wait limits apply to new requests.",
+      "The footer of each page opens the What's new page of this game.",
+      "Screens, mails and reports say participant and game link.",
+      "For the team: Phase 1 batch 1 (REG-S0430, S1455, S0466, S0482, S0513, S0639, S0636, S0450, S0426, S0486)."
+    ]
+  },
+  {
     "version": "1.9.11",
     "date": "2026-12-25",
     "commit": "unverified",

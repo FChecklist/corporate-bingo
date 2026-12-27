@@ -480,8 +480,8 @@ describe("export, privacy and cleanup", () => {
     expect(lines[0]).toBe("[Organizer]"); expect(lines.join(" ")).toContain("[Host Priya]"); expect(lines.join(" ")).toContain("[Co-host Ravi]");
     // WO-14b (REG-S0396): a participant is shown by card seat only, even when the data still carries a name
     expect(lines.join(" ")).not.toMatch(/Boss|Asha|Kid|Zed/);
-    expect(lines.find((l) => l.includes("seat 2"))).toContain("(admitted by Organizer)"); expect(lines.find((l) => l.includes("seat 4"))).toContain("(removed)");
+    expect(lines.find((l) => l.includes("card 2"))).toContain("(admitted by Organizer)"); expect(lines.find((l) => l.includes("card 4"))).toContain("(removed)");
     // a guest's guest sits under the guest
-    expect(lines.find((l) => l.includes("seat 3"))!.indexOf("seat 3")).toBeGreaterThan(lines.find((l) => l.includes("seat 2"))!.indexOf("seat 2"));
+    expect(lines.find((l) => l.includes("card 3"))!.indexOf("card 3")).toBeGreaterThan(lines.find((l) => l.includes("card 2"))!.indexOf("card 2"));
   });
 });

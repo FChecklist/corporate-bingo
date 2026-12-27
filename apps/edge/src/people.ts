@@ -61,11 +61,11 @@ export const tokenHash = async (token: string) => (await sha("pj|" + token.toLow
 /** Same formula as the Worker's join (worker.ts `phoneHash`): +91 98765 43210, 098765 43210 and 9876543210 are one person; one hash in every game. */
 export const phoneHashOf = (env: { PHONE_SALT?: string; ORGANIZER_SECRET?: string }, digits: string) => sha(`${env.PHONE_SALT ?? env.ORGANIZER_SECRET ?? "unset"}|${digits.slice(-10)}`);
 
-/** An employee ID as typed: spaces dropped, upper case. "" = nothing typed, null = not a usable ID. */
+/** An Employee, Associate, Vendor or Member ID as typed: spaces dropped, upper case. "" = nothing typed, null = not a usable ID. */
 export const EMP_CLEAN_FROM_MS = 0; // OWNER RULE v1.1 (20 Nov 2026): EVERY game uses the one ID rule (every character that is not a letter or a number is dropped, then capitals; A-1101, A 1101 and A/1101 are one ID). A game that may still hold IDs stored the old way ALSO matches in the old form (legacyEmpFor in empid.ts), so nobody who is already on a list is locked out. 0 = no game is exempt; a test passes EMP_CLEAN_FROM_MS - 1 to get the old rule.
-/** THE one cleaning rule for an employee ID (owner rule 2026-10-30): NFKC, upper case, then keep only A-Z and 0-9. 1B-678, 1b-678, 1B/678 and 1B 678 all become 1B678. */
+/** THE one cleaning rule for an Employee, Associate, Vendor or Member ID (owner rule 2026-10-30): NFKC, upper case, then keep only A-Z and 0-9. 1B-678, 1b-678, 1B/678 and 1B 678 all become 1B678. */
 export const empClean = (raw: unknown): string => String(raw ?? "").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, "");
-/** An employee ID as typed. "" = nothing typed, null = not a usable ID (only symbols, or over 30 characters after cleaning). `createdMs` is when the game was made; an older game keeps the old rule. */
+/** An Employee, Associate, Vendor or Member ID as typed. "" = nothing typed, null = not a usable ID (only symbols, or over 30 characters after cleaning). `createdMs` is when the game was made; an older game keeps the old rule. */
 export const normEmp = (raw: unknown, createdMs?: number | null): string | null => {
   if (createdMs != null && createdMs < EMP_CLEAN_FROM_MS) { const s = String(raw ?? "").replace(/\s+/g, "").toUpperCase(); if (!s) return ""; return /^[A-Z0-9][A-Z0-9._\-/]{0,29}$/.test(s) ? s : null; }
   if (!String(raw ?? "").replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, "")) return "";
@@ -76,16 +76,16 @@ export const normEmp = (raw: unknown, createdMs?: number | null): string | null 
 const EMAIL_ID_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 /** Does the text look like an e-mail address (an "@" after NFKC)? An employee-ID box never turns one into letters and digits. */
 export const looksLikeEmail = (raw: unknown): boolean => String(raw ?? "").normalize("NFKC").includes("@");
-export const EMP_LOOKS_LIKE_EMAIL = "This looks like an Email ID. This game asks for an employee ID: letters and numbers only.";
-/** The ID a person gives, by what this game asks for: an employee ID (cleaned to A-Z 0-9) or an Email ID (cleaned with emailKey). "" = nothing typed, null = not usable. */
+export const EMP_LOOKS_LIKE_EMAIL = "This looks like an Email ID. This game asks for an Employee, Associate, Vendor or Member ID: letters and numbers only.";
+/** The ID a person gives, by what this game asks for: an Employee, Associate, Vendor or Member ID (cleaned to A-Z 0-9) or an Email ID (cleaned with emailKey). "" = nothing typed, null = not usable. */
 export const normId = (raw: unknown, kind: "emp" | "email", createdMs?: number | null): string | null => {
   if (kind === "email") { const t = String(raw ?? ""); if (!emailKey(t)) return ""; const k = emailKey(t); return EMAIL_ID_RE.test(k) && k.length <= 254 && !k.includes("..") && !k.split("@")[1]!.startsWith(".") && !k.endsWith(".") ? k : null; }
-  if ((createdMs == null || createdMs >= EMP_CLEAN_FROM_MS) && looksLikeEmail(raw)) return null; // an Email ID typed where an employee ID is asked is refused, never mangled
+  if ((createdMs == null || createdMs >= EMP_CLEAN_FROM_MS) && looksLikeEmail(raw)) return null; // an Email ID typed where an Employee, Associate, Vendor or Member ID is asked is refused, never mangled
   return normEmp(raw, createdMs);
 };
-export const EMP_TOO_LONG = "This Employee ID is too long. An employee ID may be up to 30 characters once cleaned.";
-export const badIdMessage = (raw: unknown, kind: "emp" | "email", createdMs?: number | null): string => kind === "email" ? "Please check your Email ID. It looks incomplete." : (createdMs == null || createdMs >= EMP_CLEAN_FROM_MS) && looksLikeEmail(raw) ? EMP_LOOKS_LIKE_EMAIL : (createdMs == null || createdMs >= EMP_CLEAN_FROM_MS) && empClean(raw).length > 30 ? EMP_TOO_LONG : "An employee ID has letters and numbers only (up to 30).";
-/** Does anybody in this game hold an identity made from an ID (an employee ID or an Email ID)? A listed person or a joined person with an ID, in pages of 100. A name-only or mobile-only guest does not count:
+export const EMP_TOO_LONG = "This Employee, Associate, Vendor or Member ID is too long. An Employee, Associate, Vendor or Member ID may be up to 30 characters once cleaned.";
+export const badIdMessage = (raw: unknown, kind: "emp" | "email", createdMs?: number | null): string => kind === "email" ? "Please check your Email ID. It looks incomplete." : (createdMs == null || createdMs >= EMP_CLEAN_FROM_MS) && looksLikeEmail(raw) ? EMP_LOOKS_LIKE_EMAIL : (createdMs == null || createdMs >= EMP_CLEAN_FROM_MS) && empClean(raw).length > 30 ? EMP_TOO_LONG : "An Employee, Associate, Vendor or Member ID has letters and numbers only (up to 30).";
+/** Does anybody in this game hold an identity made from an ID (an Employee, Associate, Vendor or Member ID or an Email ID)? A listed person or a joined person with an ID, in pages of 100. A name-only or mobile-only guest does not count:
  *  only a stored ID hash is orphaned when "what a person must give" changes, so only that locks the setting. */
 export async function anyoneHoldsIdHash(env: Env, eid: string): Promise<boolean> {
   for (const q of ["SELECT pii FROM person WHERE eid=? AND status<>'removed' AND pii IS NOT NULL LIMIT 100 OFFSET ?", "SELECT pii FROM participant WHERE eid=? AND pii IS NOT NULL LIMIT 100 OFFSET ?"]) {
@@ -179,7 +179,7 @@ async function callerOf(c: Ctx, bodyMe?: unknown, bodyDevice?: unknown): Promise
   // the card id is public (the seat list shows it): acting for a card also needs the phone's own device id, like check-in, prizes and leaving do
   if (!(await deviceMatches(c.env, c.eid, pid, c.req.headers.get("x-cb-dev") || c.url.searchParams.get("device") || (typeof bodyDevice === "string" ? bodyDevice : "")))) return { res: c.json({ error: "Open this card on the phone you joined with to invite people.", code: "device" }, 403) };
   if (seat.blocked) return { res: c.json({ error: "You were removed from this game.", code: "removed" }, 403) };
-  if (seat.role) return { res: c.json({ error: "Your team seat invites through the console, not through the card." }, 403) };
+  if (seat.role) return { res: c.json({ error: "Your team card invites through the console, not through the card." }, 403) };
   if (seat.inv !== null) return { res: c.json({ error: "Guests invited by a guest can play but cannot invite more people." }, 403) };
   if (!c.invites.on) return { res: c.json({ error: "The organizer has not switched on guest invitations for this game." }, 403) };
   return { who: { id: "s:" + seat.seq, kind: "guest", all: false, limit: c.invites.per, label: "Guest", seat: seat.seq } };
@@ -326,8 +326,8 @@ async function addPeople(c: Ctx, who: Caller, b: any): Promise<Response> {
     if (emp === null && vf.mode !== "mobile") { invalid.push({ raw, name: cleanName(x?.name), id: String(x?.empId ?? x?.employeeId ?? "").slice(0, 120), why: badIdMessage(empRaw, vf.idKind, c.e?.created_ms) }); continue; }
     if (vf.mode === "id" && !emp) { invalid.push({ raw, why: "The ID is missing." }); continue; } // an ID game is listed by ID alone (owner rule 20 Nov 2026): no name, no mobile number
     const phoneTyped = String(x?.phone ?? "").trim() !== "";
-    if (vf.mode === "either" && !emp && !phoneTyped) { invalid.push({ raw, name: cleanName(x?.name), id: String(x?.empId ?? x?.employeeId ?? "").slice(0, 120), why: "Give a mobile number or an employee ID." }); continue; }
-    if (vf.employeesOnly && vf.mode !== "mobile" && vf.mode !== "either" && !emp) { invalid.push({ raw, name: cleanName(x?.name), id: String(x?.empId ?? x?.employeeId ?? "").slice(0, 120), why: "This game is for employees: the employee ID is missing." }); continue; }
+    if (vf.mode === "either" && !emp && !phoneTyped) { invalid.push({ raw, name: cleanName(x?.name), id: String(x?.empId ?? x?.employeeId ?? "").slice(0, 120), why: "Give a mobile number or an Employee, Associate, Vendor or Member ID." }); continue; }
+    if (vf.employeesOnly && vf.mode !== "mobile" && vf.mode !== "either" && !emp) { invalid.push({ raw, name: cleanName(x?.name), id: String(x?.empId ?? x?.employeeId ?? "").slice(0, 120), why: "This game is for employees: the Employee, Associate, Vendor or Member ID is missing." }); continue; }
     if ((vf.mode === "id" || (vf.mode === "either" && !phoneTyped)) && emp) { // known by ID alone: a mobile number is welcome but not needed
       let digits = "";
       if (phoneTyped) { const cl = cleanPhone(x?.phone); if (!cl.ok) { invalid.push({ raw, name: cleanName(x?.name), id: String(x?.empId ?? x?.employeeId ?? "").slice(0, 120), why: cl.why }); continue; } digits = keptFromClean(cl.digits); }
@@ -410,8 +410,8 @@ async function exportPeople(c: Ctx, who: Caller): Promise<Response> {
     ? c.env.DB.prepare(`SELECT ${PERSON_COLS} FROM person WHERE eid=? ORDER BY added_ms, id`).bind(c.eid)
     : c.env.DB.prepare(`SELECT ${PERSON_COLS} FROM person WHERE eid=? AND inviter=? ORDER BY added_ms, id`).bind(c.eid, who.id)).all<PersonRow>();
   const label = await labelsOf(c);
-  const withId = verifyOf(c.e).mode !== "mobile"; // the Employee ID column only when the organizer asked for IDs
-  const lines = [["Name", "Mobile", ...(withId ? ["Employee ID"] : []), "Personal link", "WhatsApp link", "Status", ...(whole ? ["Invited by"] : [])].join(",")];
+  const withId = verifyOf(c.e).mode !== "mobile"; // the Employee, Associate, Vendor or Member ID column only when the organizer asked for IDs
+  const lines = [["Name", "Mobile", ...(withId ? ['"Employee, Associate, Vendor or Member ID"'] : []), "Personal link", "WhatsApp link", "Status", ...(whole ? ["Invited by"] : [])].join(",")];
   for (const r of rows.results ?? []) {
     const v = await viewOf(c, r, label, true), pii = await openPii(c.env, r.pii);
     lines.push([v.name, pii?.phone ?? "", ...(withId ? [pii?.empId ?? ""] : []), v.link ?? "", v.waLink ?? "", r.status === "invited" ? "Invited" : r.status === "joined" ? "Joined" : "Removed", ...(whole ? [v.inviter ?? ""] : [])].map(csvCell).join(","));
@@ -431,7 +431,7 @@ async function removePerson(c: Ctx, who: Caller, id: string, b: any): Promise<Re
   if ("res" in got) return got.res;
   const row = got.row, db = c.env.DB;
   if (c.started && !who.all) return c.json({ error: "Once the game has started only the Organizer or a Host can remove people." }, 403);
-  if (row.role) return c.json({ error: "That is a team member's own seat. Retire the team member instead." }, 409);
+  if (row.role) return c.json({ error: "That is a team member's own card. Retire the team member instead." }, 409);
   if (row.status === "removed") return c.json({ ok: true, removed: 0 });
   // this person, and (when asked) everyone they invited, and everyone those people invited
   const targets: PersonRow[] = [row];
@@ -490,7 +490,7 @@ async function resendPerson(c: Ctx, who: Caller, id: string, b: any): Promise<Re
     db.prepare("UPDATE seat SET dev=NULL WHERE eid=? AND ph=?").bind(c.eid, row.ph), // the first phone to open the new link keeps the card
   ]);
   if ((res[0]?.meta?.changes ?? 0) === 0) return c.json({ error: "That number is already invited.", code: "duplicate" }, 409);
-  if (newPii && pii?.empId && verifyOf(c.e).mode === "either") await db.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(`idx/${c.eid}/${await empHashOf(c.env, pii.empId)}`, ph).run(); // the employee ID keeps pointing at this person's current number
+  if (newPii && pii?.empId && verifyOf(c.e).mode === "either") await db.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(`idx/${c.eid}/${await empHashOf(c.env, pii.empId)}`, ph).run(); // the Employee, Associate, Vendor or Member ID keeps pointing at this person's current number
   const link = `${c.origin}/j/${token}`;
   return c.json({ ok: true, link, waLink: pii?.phone ? waLinkOf(pii.phone, waMessage(pii.name || null, c.gameName, link, c.block)) : null, unlocked: hasSeat });
 }
@@ -593,7 +593,7 @@ async function decideWaiting(c: Ctx, who: Caller, wid: string, b: any): Promise<
   let inviter: string = w.overlimit ? who.id : w.inviter;
   const lim = await limitOfInviter({ env: c.env, eid: c.eid, e: c.e, invites: c.invites }, inviter);
   if (lim !== null && (await listCount(db, c.eid, inviter)) >= lim) { if (!who.all) return c.json({ error: `Your list is full (${lim} people). Remove someone first.`, code: "over-limit" }, 409); inviter = who.id; }
-  if ((await totalCount(db, c.eid)) >= c.e.cap && !(await db.prepare("SELECT 1 AS x FROM person WHERE eid=? AND ph=? AND status<>'removed'").bind(c.eid, w.ph).first())) return c.json({ error: `This game is for ${c.e.cap} people and all places are taken.`, code: "over-cap" }, 409);
+  if ((await totalCount(db, c.eid)) >= c.e.cap && !(await db.prepare("SELECT 1 AS x FROM person WHERE eid=? AND ph=? AND status<>'removed'").bind(c.eid, w.ph).first())) return c.json({ error: `This game is for ${c.e.cap} people and is already full.`, code: "over-cap" }, 409);
   const token = newToken();
   const existing = await db.prepare("SELECT id, status FROM person WHERE eid=? AND ph=?").bind(c.eid, w.ph).first<{ id: string; status: string }>();
   // The person goes in only while this request is still "waiting" (checked inside the same batch, before the request is marked admitted), so a decline that lands at the same instant can never leave a declined request with the person inside.
@@ -648,7 +648,7 @@ async function decideAll(c: Ctx, who: Caller, b: any): Promise<Response> {
     admitted++;
   }
   await batched(db, stmts);
-  return c.json({ admitted, declined: 0, stillWaiting: notAdmitted, ...(familySkipped ? { code: "family-closed", message: FAMILY_CLOSED_MESSAGE } : skippedFull ? { message: `The game is full (${c.e.cap} places). The rest are still waiting.` } : notAdmitted ? { message: "Some lists are full, so those requests are still waiting." } : {}) });
+  return c.json({ admitted, declined: 0, stillWaiting: notAdmitted, ...(familySkipped ? { code: "family-closed", message: FAMILY_CLOSED_MESSAGE } : skippedFull ? { message: `The game is full (${c.e.cap} participants). The rest are still waiting.` } : notAdmitted ? { message: "Some lists are full, so those requests are still waiting." } : {}) });
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------- the phone's own status (public)

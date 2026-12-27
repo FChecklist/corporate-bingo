@@ -1,4 +1,4 @@
-// E-mail address is case-insensitive (owner rule 2026-10-30): NFKC, no spaces, lower case; never the employee ID cleaner.
+// E-mail address is case-insensitive (owner rule 2026-10-30): NFKC, no spaces, lower case; never the Employee, Associate, Vendor or Member ID cleaner.
 import { describe, expect, test } from "bun:test";
 import { emailKey } from "../src/emailkey";
 import { normMail } from "../src/mode";
@@ -19,5 +19,5 @@ describe("e-mail key", () => {
     const hs = await Promise.all(["RAJAT1＠DEMO.COM", "Rajat1＠DEMO.COM", "rajat1＠DEMO.COM", "Rajat1＠Demo.com"].map(emailHashOf));
     expect(new Set(hs).size).toBe(1); expect(normMail("Rajat1+x＠Demo.com")).toBe("rajat1@demo.com");
   });
-  test("the employee ID cleaner is not the e-mail cleaner", () => { expect(empClean("rajat1@demo.com")).toBe("RAJAT1DEMOCOM"); expect(emailKey("rajat1@demo.com")).toContain("@"); });
+  test("the Employee, Associate, Vendor or Member ID cleaner is not the e-mail cleaner", () => { expect(empClean("rajat1@demo.com")).toBe("RAJAT1DEMOCOM"); expect(emailKey("rajat1@demo.com")).toContain("@"); });
 });

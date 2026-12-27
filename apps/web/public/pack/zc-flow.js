@@ -102,7 +102,7 @@
   /* ---- Which ID? (owner rule): the game setting idKind is "emp" (Employee ID, the default) or "email" (Email ID). Shown only when the game declares idKind in its descriptor. ---- */
   const idKindOf = (v) => (v === "email" ? "email" : "emp");
   const ID_WORDS = {
-    emp: { choice: "Employee ID", label: "Employee ID", column: "Employee ID", add: "Employee ID of the person", join: "Your Employee ID", hint: "The system will read this as capital letters and numbers only, for example 1b-678 becomes 1B678." },
+    emp: { choice: "Employee ID", label: "Employee ID", column: "Employee ID", add: "Employee ID of the person", join: "Your Employee, Associate, Vendor or Member ID", hint: "The system will read this as capital letters and numbers only, for example 1b-678 becomes 1B678." },
     email: { choice: "Email ID", label: "Email ID", column: "Email ID", add: "Email ID of the person", join: "Your Email ID", hint: "The system will read this in small letters with no spaces, for example Raj@Demo.com becomes raj@demo.com." },
   };
   const idWords = (kind) => ID_WORDS[idKindOf(kind)];
@@ -219,7 +219,7 @@
   const boardLink = (origin, eid) => origin + "/board.html?e=" + eid;
   const shareMessage = (name, link, eid) => "You are welcome to join the " + name + " game." + (eid ? " Game ID: " + eid + "." : "") + " Open this game link on your phone: " + link;
   const PAY_PRINT = "The payment is small, so many organizers pay it themselves and claim it back (recommended). Pay now opens the console, where the Organizer, a Host or a Co-host pays.";
-  /* employee ID: the same function as employee-id.js (a test keeps the two identical). An employee ID is always shown in this one cleaned form. */
+  /* employee ID: the same function as employee-id.js (a test keeps the two identical). An Employee, Associate, Vendor or Member ID is always shown in this one cleaned form. */
   function cleanEmployeeId(raw) { return String(raw == null ? "" : raw).normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
   /** The waiting table: Ticket number always; Name, Employee ID, Email ID, Mobile and Referred by only when somebody gave them. */
   function waitColumns(rows) {

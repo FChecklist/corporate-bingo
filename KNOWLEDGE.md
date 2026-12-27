@@ -1,6 +1,6 @@
 # Knowledge file: Corporate Bingo (read this first)
 
-Version **1.9.11** (25 Dec 2026, not deployed by this change; What's new link, 44 px buttons).
+Version **1.9.12** (28 Dec 2026, not deployed by this change; Phase 1 batch 1: guest limit 4, approval wait rules, /changes page). Before it: **1.9.11** (25 Dec 2026, not deployed by this change; What's new link, 44 px buttons).
 
 **Live now (read from /version.json on 25 Dec 2026):** 1.9.10, commit `26bd35d55dd9`.
 

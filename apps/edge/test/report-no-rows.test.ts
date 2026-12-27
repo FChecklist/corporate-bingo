@@ -42,8 +42,8 @@ describe("REG-S0396: the report has no row for any individual participant", () =
   test("the invite tree keeps its shape by card seat only", () => {
     const lines = treeLines(people as any);
     expect(lines[0]).toBe("[Organizer]");
-    expect(lines.some((l) => /^ {4}\+- seat 1 {2}\[organizer\]/.test(l))).toBe(true);
-    expect(lines.some((l) => /^ {8}\+- seat 3/.test(l))).toBe(true);
+    expect(lines.some((l) => /^ {4}\+- card 1 {2}\[organizer\]/.test(l))).toBe(true);
+    expect(lines.some((l) => /^ {8}\+- card 3/.test(l))).toBe(true);
     noPersonalDetails(lines.join("\n"));
   });
   test("where the report states a timer it says auto-deleted, never permanently deleted", () => {

@@ -55,12 +55,12 @@ export function layoutReport(d: ReportData): Uint8Array {
   pdf.box("Sent to you", [
     `E-mail address: ${d.organizerEmail}`,
     `Sent on: ${istFull(d.sentAtMs, d.tz)}  (${utcFull(d.sentAtMs)})`,
-    "This PDF holds the statistics, the prizes, the winners by card seat and the invite tree by card seat. It has no participant's name or mobile number. Please keep it safe: it cannot be made again after the link closes.",
+    "This PDF holds the statistics, the prizes, the winners by card number and the invite tree by card number. It has no participant's name or mobile number. Please keep it safe: it cannot be made again after the link closes.",
   ], [0.93, 0.96, 1], NAVY);
 
   pdf.box("What is kept, and what is deleted", [
-    `Within 24 hours of the game ending, and no later than ${istFull(d.personalDeleteAtMs, d.tz)}, every participant's name, mobile number, join record, card assignment and invite link record is auto-deleted from the system. After that nobody at Corporate Bingo, and nothing in the software or database, holds them. Details of winners are the exception: they are kept 365 days.`,
-    "For 365 days, only these are kept: (1) the details of the organizer, host and co-hosts (name, e-mail, mobile number); (2) the winners record: which prize, which round, at what time, and the card seat number; and (3) the name (and mobile number, if given) each winner confirmed for the prize hand-over, with the date it was given. The winners record itself holds no names or numbers.",
+    `Within 24 hours of the game ending, and no later than ${istFull(d.personalDeleteAtMs, d.tz)}, every participant's name, mobile number, join record, card assignment and game link record is auto-deleted from the system. After that nobody at Corporate Bingo, and nothing in the software or database, holds them. Details of winners are the exception: they are kept 365 days.`,
+    "For 365 days, only these are kept: (1) the details of the organizer, host and co-hosts (name, e-mail, mobile number); (2) the winners record: which prize, which round, at what time, and the card number; and (3) the name (and mobile number, if given) each winner confirmed for the prize hand-over, with the date it was given. The winners record itself holds no names or numbers.",
     `Everything about this game, including those two records, is auto-deleted at 00:00 hours (IST) on ${istDate(d.fullDeleteAtMs)}, which is the end of the 365th day. Billing data is kept for audit and tax reasons.`,
     "You can reuse the people list in another game until it is auto-deleted (the reuse button in your console).",
   ]);
@@ -95,7 +95,7 @@ export function layoutReport(d: ReportData): Uint8Array {
     pdf.h2(`${d.rounds > 1 ? `Round ${pr.round}  |  ` : ""}${pr.label}${pr.text ? `   -   ${pr.text}` : ""}`);
     if (!pr.winners.length) { pdf.para("Not won.", { size: 9, color: [0.4, 0.43, 0.48] }); continue; }
     // a winner is shown by card seat only (no name, no mobile number): the winners record holds the seat, not the person
-    pdf.table([{ head: "Seat", width: 6, align: "r" }, { head: "At call", width: 9, align: "r" }, { head: "Time", width: 10 }, { head: "Role", width: 14 }, { head: "Agreed by", width: 11 }, { head: "Prize given", width: 18 }],
+    pdf.table([{ head: "Card", width: 6, align: "r" }, { head: "At call", width: 9, align: "r" }, { head: "Time", width: 10 }, { head: "Role", width: 14 }, { head: "Agreed by", width: 11 }, { head: "Prize given", width: 18 }],
       pr.winners.map((w) => [w.seat === null ? "-" : String(w.seat), w.callNo === null ? "-" : String(w.callNo), w.atMs ? hm(w.atMs, d.tz) : "-", w.role || "participant", w.verified ? "phones" : "-", w.given ? w.given : "not yet"]));
   }
   { // the ranking: 1st, 2nd, 3rd ... and the top 10 (prize order, then call number); every prize line has exactly one winner
@@ -104,12 +104,12 @@ export function layoutReport(d: ReportData): Uint8Array {
     if (flat.length) {
       pdf.h2("Ranking: top winners");
       const rows = flat.slice(0, 10).map((x, i) => { const tied = flat.some((y) => y !== x && base(y.p.label) === base(x.p.label) && y.w.callNo !== null && y.w.callNo === x.w.callNo); return [String(i + 1), x.p.label, x.w.seat === null ? "-" : String(x.w.seat), x.w.callNo === null ? "-" : String(x.w.callNo), tied ? "same number as another card; order set by a fixed public rule" : ""]; });
-      pdf.table([{ head: "Rank", width: 5, align: "r" }, { head: "Prize", width: 17 }, { head: "Seat", width: 5, align: "r" }, { head: "At call", width: 7, align: "r" }, { head: "How decided", width: 64 }], rows);
+      pdf.table([{ head: "Rank", width: 5, align: "r" }, { head: "Prize", width: 17 }, { head: "Card", width: 5, align: "r" }, { head: "At call", width: 7, align: "r" }, { head: "How decided", width: 64 }], rows);
     }
   }
   for (const l of d.lucky) {
     pdf.h2(`Lucky draw  -  ${l.title}`);
-    pdf.table([{ head: "Seat", width: 5, align: "r" }], l.winners.map((w) => [w.seat === null ? "-" : String(w.seat)]));
+    pdf.table([{ head: "Card", width: 5, align: "r" }], l.winners.map((w) => [w.seat === null ? "-" : String(w.seat)]));
   }
   pdf.para("Every winner here was worked out by the software from the public numbers, and was accepted only when several different phones reported exactly the same result ('Agreed by: phones'). Neither you nor anyone at Corporate Bingo can choose, change or remove a winner or a number.", { size: 8.5 });
 
@@ -123,9 +123,9 @@ export function layoutReport(d: ReportData): Uint8Array {
     ["On your invitation list", String(g.onRoster)],
     ["Invited but never joined", String(g.notJoined)],
     ["Joined after the first number (late)", String(g.late)],
-    ["Joined through someone's invite link", String(g.viaInvite)],
+    ["Joined through someone's game link", String(g.viaInvite)],
     ["People who invited at least one person", String(g.inviters)],
-    ["Most invites by one person", g.topInviter ? `${g.topInviter[1]} (seat ${g.topInviter[0]})` : "0"],
+    ["Most invites by one person", g.topInviter ? `${g.topInviter[1]} (card ${g.topInviter[0]})` : "0"],
     ["Organizer / host / co-host with a card", String(g.roles)],
     ["Prize lines won / not won", `${won} / ${total - won}`],
     ["Total prize wins (no prize is shared)", String(d.prizes.reduce((n, p) => n + p.winners.length, 0))],
@@ -139,15 +139,15 @@ export function layoutReport(d: ReportData): Uint8Array {
 
   pdf.h1("6. When your data is auto-deleted");
   pdf.table([{ head: "Data", width: 62 }, { head: "Auto-deleted by", width: 48 }], [
-    ["Participants' names and mobile numbers, seats, invite links", istFull(d.personalDeleteAtMs, d.tz)],
+    ["Participants' names and mobile numbers, cards, game links", istFull(d.personalDeleteAtMs, d.tz)],
     ["Organizer / host / co-host details and the winners record", `00:00 hours IST, ${istDate(d.fullDeleteAtMs)}`],
   ]);
   pdf.para("You can ask for everything to be deleted sooner: press 'Delete' in your console, ask your AI assistant to request it (you confirm in your console), or e-mail from your registered address.", { size: 9 });
 
   pdf.h1("7. The commitment to your data");
   pdf.box("All of it is auto-deleted. Here is exactly what, and when.", [
-    `1. Everything about the people in this game (every name, mobile number, seat, join record and invite record) is auto-deleted from the system within 24 hours of the game ending, and no later than ${istFull(d.personalDeleteAtMs, d.tz)}. Details of winners are the exception: they are kept 365 days. After that none of it is held.`,
-    "2. Only these are kept, for 365 days: the details of the organizer, host and co-hosts (name, e-mail address and mobile number), the winners record (which prize, which round, at what time, which seat number), and the name (and mobile number, if given) each winner confirmed for the prize hand-over. The winners record itself has no names and no mobile numbers.",
+    `1. Everything about the people in this game (every name, mobile number, card, join record and invite record) is auto-deleted from the system within 24 hours of the game ending, and no later than ${istFull(d.personalDeleteAtMs, d.tz)}. Details of winners are the exception: they are kept 365 days. After that none of it is held.`,
+    "2. Only these are kept, for 365 days: the details of the organizer, host and co-hosts (name, e-mail address and mobile number), the winners record (which prize, which round, at what time, which card number), and the name (and mobile number, if given) each winner confirmed for the prize hand-over. The winners record itself has no names and no mobile numbers.",
     `3. At 00:00 hours IST on ${istDate(d.fullDeleteAtMs)}, the end of the 365th day, everything else is auto-deleted too. Billing data is kept for audit and tax reasons.`,
     "4. Names and mobile numbers are stored encrypted while they are held.",
   ]);
@@ -180,7 +180,7 @@ export function treeLines(people: ReportPerson[]): string[] {
   const kids = new Map<number | null, ReportPerson[]>();
   for (const p of people) { const k = p.invitedBy && bySeat.has(p.invitedBy) ? p.invitedBy : null; (kids.get(k) ?? kids.set(k, []).get(k)!).push(p); }
   const lines: string[] = []; const seen = new Set<number>();
-  const walk = (k: number | null, depth: number) => { for (const c of kids.get(k) ?? []) { if (lines.length >= 4000) return; if (c.seat !== null) { if (seen.has(c.seat)) continue; seen.add(c.seat); } lines.push(`${"    ".repeat(Math.min(depth, 12))}${depth ? "+- " : ""}seat ${c.seat ?? "-"}${c.role ? "  [" + c.role + "]" : ""}${c.admittedBy ? "  (admitted by " + c.admittedBy + ")" : ""}${c.removed ? "  (removed)" : ""}${c.invitedBy && !bySeat.has(c.invitedBy) ? `  (invited by seat ${c.invitedBy}, listed in another part)` : ""}`); if (c.seat !== null) walk(c.seat, depth + 1); } };
+  const walk = (k: number | null, depth: number) => { for (const c of kids.get(k) ?? []) { if (lines.length >= 4000) return; if (c.seat !== null) { if (seen.has(c.seat)) continue; seen.add(c.seat); } lines.push(`${"    ".repeat(Math.min(depth, 12))}${depth ? "+- " : ""}card ${c.seat ?? "-"}${c.role ? "  [" + c.role + "]" : ""}${c.admittedBy ? "  (admitted by " + c.admittedBy + ")" : ""}${c.removed ? "  (removed)" : ""}${c.invitedBy && !bySeat.has(c.invitedBy) ? `  (invited by seat ${c.invitedBy}, listed in another part)` : ""}`); if (c.seat !== null) walk(c.seat, depth + 1); } };
   // roots are grouped under the list they came from, so the tree reads Organizer -> Host -> Co-host -> guest -> guest's guest
   const order = ["Organizer", ...[...new Set(people.map((p) => p.via).filter((v): v is string => !!v && v !== "Organizer" && v.startsWith("Host")))].sort(), ...[...new Set(people.map((p) => p.via).filter((v): v is string => !!v && v.startsWith("Co-host")))].sort()];
   const roots = kids.get(null) ?? [];
@@ -194,7 +194,7 @@ function treeSection(pdf: PdfDoc, people: ReportPerson[]) {
   pdf.h1("5. Who invited whom");
   pdf.para("Each person's share link records who sent it. People at the left edge came through the organizer's own link or list.", { size: 9, gap: 4 });
   const lines = treeLines(people);
-  if (!lines.length) pdf.para("Nobody shared an invite link in this game.", { size: 9 });
+  if (!lines.length) pdf.para("Nobody shared a game link in this game.", { size: 9 });
   else { for (const l of lines) pdf.pre(l); if (lines.length >= 4000) pdf.para("(The list is cut at 4,000 lines.)", { size: 8.5 }); }
 }
 /** One of the extra PDFs of a big game: the invite tree for up to 1,500 people (no list of participants: owner rule, no per-participant rows). */

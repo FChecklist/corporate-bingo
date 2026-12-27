@@ -44,7 +44,7 @@ describe("owner price: setting it", () => {
     expect(find.form).toMatchObject({ method: "GET", path: "/api/owner/panel", submit: "Find game" });
     await adj({ eid: g.id, currency: "INR", direction: "down", amount: 400, reason: "agreed on phone 2 Nov" });
     const v = await j(await call("GET", `/api/owner/panel?q=${g.id}`, undefined, PLAT));
-    expect(v.facts).toContainEqual(["List price", "Rs 2,399 / US$ 34"]); expect(v.facts).toContainEqual(["Status", "published, not paid"]); expect(v.facts).toContainEqual(["Organizer pays", "Rs 1,999"]);
+    expect(v.facts).toContainEqual(["List price", "₹2,399 / US$ 34"]); expect(v.facts).toContainEqual(["Status", "published, not paid"]); expect(v.facts).toContainEqual(["Organizer pays", "₹1,999"]);
     expect(v.form.fields.map((f: any) => f.id)).toEqual(["currency", "direction", "amount", "reason"]);
     expect(v.form.fills.map((f: any) => f.set.amount)).toEqual(["2398", "33"]); // "Make it 1" for rupees and for dollars
     expect(v.buttons[0]).toMatchObject({ label: "Remove", body: { eid: g.id, remove: true } });

@@ -276,7 +276,7 @@ describe("Co-host: name + mobile (no e-mail), bound to one game", () => {
     expect((await call("GET", "/api/z/CAN-2/cohost", undefined, t.cohost)).status).toBe(403);
     expect((await pay(t.cohost, "CAN-1")).status).toBe(200);
   });
-  test("a Co-host's invite link only brings people into its own game", async () => {
+  test("a Co-host's game link only brings people into its own game", async () => {
     const t = await team();
     await call("POST", "/api/z/CAN-1/publish", { email: "boss@acme.com", phone: "9876543210" }, t.master);
     const h = await j(await call("GET", "/api/z/CAN-1/cohost", undefined, t.cohost));

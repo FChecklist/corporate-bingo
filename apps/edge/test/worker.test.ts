@@ -823,7 +823,7 @@ describe("seats and one device per ticket", () => {
     const keys = new Set(pids.flatMap((p) => ticketsFor("ENG1", p, 2).map((t) => JSON.stringify(t))));
     expect(keys.size).toBe(60);
   });
-  test("one ticket per phone per engagement: a second number on the same phone is refused; other phones join; an invitation link does not change that", async () => {
+  test("one ticket per phone per engagement: a second number on the same phone is refused; other phones join; an game link does not change that", async () => {
     await create({ cap: 100 });
     expect((await joinAs("9800000001", "d".repeat(32))).status).toBe(200);
     const again = await joinAs("9800000002", "d".repeat(32));

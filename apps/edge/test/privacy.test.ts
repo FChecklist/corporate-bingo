@@ -225,7 +225,7 @@ describe("the report and the deletion", () => {
     expect(pdf).not.toMatch(/personal data(?! protection)/i);
     expect(pdf).not.toMatch(/the law requires|required by law/i);
     expect(pdf).not.toMatch(/(rs|inr|usd|price)[^\n(]{0,12}per (person|participant|head|user)/i);
-    expect(pdf).toMatch(/Who invited whom/); expect(pdf).toMatch(/\+- seat 3/);
+    expect(pdf).toMatch(/Who invited whom/); expect(pdf).toMatch(/\+- card 3/);
     expect(raw.query("SELECT report_ms FROM life").get()).not.toEqual({ report_ms: null });
     expect((raw.query("SELECT COUNT(*) c FROM kv WHERE k LIKE 'rpt%'").get() as any).c).toBeGreaterThanOrEqual(2); // working copies exist until the deletion
     // the link is the credential: a wrong key, and a link for another engagement, open nothing
@@ -245,7 +245,7 @@ describe("the report and the deletion", () => {
     for (const needle of ["Gita Menon", "90000 00003", "details changed after the game", "joined as", "Guest 3"]) expect([needle, r.text.includes(needle)]).toEqual([needle, false]);
     expect(r.text).toContain("Prize given");
     const wins = (raw.query("SELECT COUNT(*) c FROM winner").get() as any).c;
-    // the blackout prize at seat 3 was handed over: one fewer "not yet" in the winners tables
+    // the blackout prize at card 3 was handed over: one fewer "not yet" in the winners tables
     expect((r.text.match(/not yet/g) ?? []).length).toBe(wins - 1);
   });
   test("WO-14b: a working copy stored before 1.9.6 with names and numbers is served without them", async () => {
@@ -304,8 +304,8 @@ describe("the report and the deletion", () => {
     const r = await buildReport(linkOf(sentReports[0]!));
     expect(r.pdfs.length).toBe(3); // a summary and two people parts
     expect(r.people.length).toBe(N);
-    expect(r.text).not.toMatch(/Person \d/); expect(r.text).toMatch(/seat 1620\b/); expect(r.text).toMatch(/1620 people/);
-    expect((r.text.match(/\+- seat 777\)/g) ?? []).length).toBe(1);
+    expect(r.text).not.toMatch(/Person \d/); expect(r.text).toMatch(/card 1620\b/); expect(r.text).toMatch(/1620 people/);
+    expect((r.text.match(/\+- card 777\)/g) ?? []).length).toBe(1);
     expect(calls).toBeLessThan(25);
   }, 120_000);
 });

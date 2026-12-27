@@ -104,7 +104,7 @@ a.zbtn#addcal{margin-left:6px}
 .zmia{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .gwrap{margin:12px 0 4px;display:flex;justify-content:center;min-height:44px}.gwrap[hidden],.gor[hidden]{display:none}
 .gor{margin:6px 0;text-align:center;font-size:13px;color:var(--muted,#6b7385)}.ggnote{margin:0;text-align:center}
-.zmia .zbtn{width:auto;flex:1 1 auto;min-height:40px;margin-top:0;padding:8px 12px;font-size:14px}
+.zmia .zbtn{width:auto;flex:1 1 auto;min-height:44px;margin-top:0;padding:8px 12px;font-size:14px}
 #mine .zform .zbtn{margin-top:10px}
 /* a phone held sideways: the number on the left, the ticket and the rest on the right, so the ticket is visible without scrolling */
 @media (orientation:landscape) and (max-height:520px){
@@ -295,3 +295,5 @@ body:has(#go) #cb-notify{display:none}
  .zapp:has(.zticket) .zticket{max-width:520px}
  .zapp:has(.zticket) .zticket div,.zapp:has(.zticket) .zticket button{font-size:clamp(26px,2.4vw,34px)}
 }
+/* 44 px tap targets on every button of these screens (owner rule U3) */
+.zsnd,.zmia .zbtn{min-height:44px}
