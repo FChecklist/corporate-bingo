@@ -78,13 +78,13 @@ describe("the people screen of an ID game", () => {
 });
 
 describe("Who is this game for? has no Anyone-with-the-link choice", () => {
-  test("step 2 carries the owner's text; the family switch is visible; with it on there are 1 to 10 with 4 as the default", async () => {
+  test("step 2 carries the owner's text; the family switch is visible; with it on there are 1 to 4 with 4 as the default (D-26)", async () => {
     const o = await idGame("IDP-4"); const p = await consolePage(o, "IDP-4");
     await openStep(p, 2, /Invite people with just an ID/);
     expect(/Anyone with the link/i.test(p.text())).toBe(false); expect(!!p.$("#familyswitch")).toBe(true);
     p.click("#familyswitch [data-bool]"); await wait(80);
     const per = Array.from(p.win.document.querySelectorAll('[data-ck="per"]')).map((e: any) => e.textContent.trim());
-    expect(per).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+    expect(per).toEqual(["1", "2", "3", "4"]);
     const on = Array.from(p.win.document.querySelectorAll('[data-ck="per"][aria-pressed="true"]')).map((e: any) => e.textContent.trim()); expect(on).toEqual(["4"]);
     expect(p.errors).toEqual([]);
   });

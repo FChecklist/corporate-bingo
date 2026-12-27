@@ -179,7 +179,7 @@ describe("the list download carries the ID", () => {
   test("the Employee, Associate, Vendor or Member ID column is there", async () => {
     const t = await setup({ verify: "id" }); await add(t.master, [{ name: "Asha", empId: "E101" }]);
     const txt = await (await call("GET", "/api/z/PPL-1/people/export", undefined, t.master)).text();
-    expect(txt).toContain("Employee ID"); expect(txt).toContain("E101");
+    expect(txt).toContain("Employee, Associate, Vendor or Member ID"); expect(txt).toContain("E101");
   });
 });
 
