@@ -226,5 +226,3 @@ html:not(.js) .ck-mode{display:none}
 @media (min-width:1500px){:root{--maxw:1220px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}.ck-card:hover,.ck-btn.main:hover{transform:none}}
 @media print{.ck-top,.ck-skip{display:none}}
-/* 44 px tap targets on every button of these screens (owner rule U3) */
-.ck-nav>a{min-height:44px}.ck-dots button{width:44px;height:44px}
