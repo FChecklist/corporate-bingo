@@ -58,6 +58,6 @@ describe("1.9.12 version pin (strict)", () => {
     const vj = JSON.parse(readFileSync(ROOT_VERSION_JSON, "utf8"));
     expect(vj.version).toBe("1.9.12");
     expect(vj.date).toBe("2026-12-28");
-    expect(vj.releasedAtIST).toBe("2026-12-28T18:00:00+05:30");
+    expect(vj.releasedAtIST).toBe("2026-12-28T01:36:00+05:30");
   });
 });
