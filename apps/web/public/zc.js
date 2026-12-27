@@ -512,7 +512,7 @@
   }
   /** A short number is a card number (a guest who joined with a name has no mobile number); a long one is a mobile number. */
   /* REG-S1320: "#12" is a card number, a long run of digits is a mobile number, anything else is the person's ID */
-  const moveBody = (v) => { const t = String(v || "").trim(), n = /^#\s*(\d{1,5})$/.exec(t); if (n) return { seat: Number(n[1]) }; if (/^\+?[\d\s()-]+$/.test(t) && (!idOnlyMode() || t.replace(/\D/g, "").length >= 10)) return { phone: t }; return { empId: t }; };
+  const moveBody = (v) => { const t = String(v || "").trim(), n = /^#\s*(\d{1,5})$/.exec(t); if (n) return { seat: Number(n[1]) }; const d = t.replace(/\D/g, "").length; if (/^\+?[\d\s()-]+$/.test(t) && d >= 10) return { phone: t }; if (/^\d+$/.test(t)) return { phone: t, empId: t }; if (/^\+?[\d\s()-]+$/.test(t) && !idOnlyMode()) return { phone: t }; return { empId: t }; };
   const whoBody = (v) => { const d = String(v || "").replace(/\D/g, ""); return d.length > 0 && d.length <= 6 && !/^\+/.test(String(v).trim()) ? { seat: Number(d) } : { phone: v }; };
   const idOnlyMode = () => !!((S.sum && S.sum.idOnly) || (S.cfg && S.cfg.idOnly)); // ID-only joining: no mobile number is asked for anywhere
   const vmode = () => (S.sum && S.sum.verify) || (S.cfg && S.cfg.verify) || "mobile";
@@ -621,7 +621,7 @@
   }
   function removeBox(p) {
     const nm = esc(p.name || "this person");
-    return `<div class="zc-box zc-gap" role="group" aria-label="Remove ${nm}"><p class="zc-small zc-nomargin">${startedNow() ? `Take your time. Their phone will stop. If ${nm} already won, the win stands and the prize is marked not given.` : `${nm} loses their seat and their link stops. You can add them again later.`}</p><div class="zc-chips zc-gap"><button type="button" class="zc-btn zc-btn-s zc-btn-bad" data-rm="${esc(p.id)}" data-with="0">Only this person</button><button type="button" class="zc-btn zc-btn-s zc-btn-bad" data-rm="${esc(p.id)}" data-with="1">This person and everyone they invited</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" data-rmno="1">Keep them</button></div></div>`;
+    return `<div class="zc-box zc-gap" role="group" aria-label="Remove ${nm}"><p class="zc-small zc-nomargin">${startedNow() ? `Take your time. Their phone will stop. If ${nm} already won, the win stands and the prize is marked not given.` : `${nm} loses their card and their link stops. You can add them again later.`}</p><div class="zc-chips zc-gap"><button type="button" class="zc-btn zc-btn-s zc-btn-bad" data-rm="${esc(p.id)}" data-with="0">Only this person</button><button type="button" class="zc-btn zc-btn-s zc-btn-bad" data-rm="${esc(p.id)}" data-with="1">This person and everyone they invited</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" data-rmno="1">Keep them</button></div></div>`;
   }
   function personRow(p) {
     const id = esc(p.id), st = stLabel(p.status), gone = st === "Removed", sent = !!S.pp.sent[p.id], href = waHref(p);
@@ -805,7 +805,7 @@
   const cohostLinksBox = () => (!S.newLinks || S.newLinks.eid !== eid ? "" : `<div class="zc-alert" id="cohostlinks" role="status"><h3>Your Co-hosts have new links</h3>${small("Send each person their own link now. It is shown only this once.")}${S.newLinks.list.map((l, i) => `<label class="zc-lbl" for="cohostlink${i}">${esc(l.label)}</label><input id="cohostlink${i}" class="zc-in" readonly value="${esc(l.link)}">`).join("")}</div>`);
   function clonePanel() {
     const K = S.clone; if (!K) return cohostLinksBox();
-    return `<div class="zc-alert" id="clonepanel" role="group" aria-label="Create a new game like this one"><h3>Create a new game like this one</h3>${small("The settings, prizes, brand, how the game starts and your Hosts and Co-hosts are copied, with new links. The date, the payment, the results and the people list are not. Add your people in the new game.")}${K.err ? `<p class="zc-small zc-warnt" role="status">${esc(K.err)}</p>` : ""}<div class="zc-chips zc-gap"><button type="button" class="zc-btn zc-btn-s" id="clonego"${K.busy ? " disabled" : ""}>Create the new game</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="cloneno">Not now</button></div></div>`;
+    return `<div class="zc-alert" id="clonepanel" role="group" aria-label="Create a new game like this one"><h3>Create a new game like this one</h3>${small("The settings, prizes, brand and how the game starts are copied. Co-hosts the old game still holds get new links; they are deleted about 20 hours after a game. The date, the payment, the results and the people list are not copied. Add your people in the new game.")}${K.err ? `<p class="zc-small zc-warnt" role="status">${esc(K.err)}</p>` : ""}<div class="zc-chips zc-gap"><button type="button" class="zc-btn zc-btn-s" id="clonego"${K.busy ? " disabled" : ""}>Create the new game</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="cloneno">Not now</button></div></div>`;
   }
   const hasOldPeople = () => !(S.life && S.life.purged) && (((S.people || []).length > 0) || ((S.pp.list || []).length > 0));
   /** Step 8: the only place a price is shown (and the Co-host's own Payment step, and the pay pages). */
@@ -1782,7 +1782,7 @@
         const r = await call("POST", `/api/z/${K.from}/clone`, {});
         eid = r.id; S.newLinks = r.cohostLinks && r.cohostLinks.length ? { eid: r.id, list: r.cohostLinks } : null; history.replaceState(null, "", "?e=" + encodeURIComponent(r.id) + (BASE ? "&api=" + encodeURIComponent(BASE) : ""));
         S.store = null; S.f = null; S.fFor = ""; S.openInit = ""; S.cfg = null; S.info = null; S.sum = null; S.life = null; S.people = []; S.pp.list = null; S.pp.sentFor = ""; S.cancel = null; S.cancelDone = false; S.screen = "eng";
-        S.clone = null; S.cloneNew = r.id; S.cloneDated = ""; S.note = "Your new game is ready to check. Pick the date and time, then publish.";
+        S.clone = null; S.cloneNew = r.id; S.cloneDated = ""; S.note = "Your new game is ready to check. Pick the date and time, then publish." + (r.teamNote ? " " + r.teamNote : "");
         refreshTeam(); refreshEng();
       } catch (e) { K.busy = false; K.err = e.status === 404 ? "This is not switched on yet. Please try again a little later." : friendly(e); redraw(); }
     };

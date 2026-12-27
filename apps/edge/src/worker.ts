@@ -1923,15 +1923,16 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const seatNo = Number.isInteger(b?.seat) && b.seat > 0 ? (b.seat as number) : 0;
     if (a.kind === "ai" && !seatNo) return CONSOLE_ONLY(); // an AI names the card by its number, never by a mobile number
     // REG-S1320: in an ID-only game there is no mobile number, so the Organizer names the person by their ID (same cleaning as joining).
-    let idPh = "";
+    let idPh = "", idHit = "";
     if (!seatNo && typeof b?.empId === "string" && b.empId.trim()) {
       const vf = verifyOf(e), idNorm = normId(b.empId, vf.idKind, (e as any)?.created_ms);
-      if (idNorm) idPh = (await personByEmpId(env, eid!, idNorm, legacyEmpFor(b.empId, e)))?.ph ?? (await empHashOf(env, idNorm));
+      if (idNorm) { idHit = (await personByEmpId(env, eid!, idNorm, legacyEmpFor(b.empId, e)))?.ph ?? ""; idPh = idHit || (await empHashOf(env, idNorm)); }
     }
-    const ph = seatNo ? "" : idPh || (await phoneHash(b?.phone));
+    // a short number can be an ID or a mobile number: the box sends it as both, and a person listed under that ID wins
+    const ph = seatNo ? "" : idHit || (await phoneHash(b?.phone)) || idPh;
     if (!seatNo && !ph) return json({ error: "Enter their ID, their mobile number, or # and their card number." }, 400);
     if (!(await spend(env, now))) return BUSY();
-    const r = seatNo ? await env.DB.prepare("UPDATE seat SET dev=NULL WHERE eid=? AND seq=?").bind(eid, seatNo).run() : await env.DB.prepare("UPDATE seat SET dev=NULL WHERE eid=? AND ph=?").bind(eid, ph).run();
+    const r = seatNo ? await env.DB.prepare("UPDATE seat SET dev=NULL WHERE eid=? AND seq=?").bind(eid, seatNo).run() : await env.DB.prepare("UPDATE seat SET dev=NULL WHERE eid=? AND ph IN (?,?)").bind(eid, ph, idPh || ph).run();
     return (r.meta?.changes ?? 0) > 0 ? json({ ok: true }) : json({ error: "That number has not joined this game." }, 404);
   }
   if (action === "claims" && req.method === "POST") {

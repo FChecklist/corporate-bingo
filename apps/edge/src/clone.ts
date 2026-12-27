@@ -44,16 +44,18 @@ export async function copyPeople(env: Env, fromEid: string, toEid: string, cap: 
  * Why separate from copyPeople: a role row belongs to a Host or Co-host seat, not to the people who were invited to play.
  * `cohostKeys` also makes a new Co-host key for each live Co-host of the old game; the links are returned once, to the person who asked.
  */
-export async function copyRoles(env: Env, e: any, toEid: string, now: number, origin: string, cohostKeys: boolean): Promise<{ label: string; link: string }[]> {
+export async function copyRoles(env: Env, e: any, toEid: string, now: number, origin: string, cohostKeys: boolean): Promise<{ seats: number; links: { label: string; link: string }[] }> {
   const db = env.DB;
   const rows = (await db.prepare("SELECT ph, pii, inviter, role FROM person WHERE eid=? AND status<>'removed' AND role IS NOT NULL ORDER BY added_ms, id").bind(e.id).all<{ ph: string; pii: string; inviter: string; role: string }>()).results ?? [];
+  let seats = 0;
   for (const x of rows) {
     const token = newToken();
-    await db.prepare("INSERT OR IGNORE INTO person(eid,id,ph,pii,inviter,role,status,tok_hash,tok_sealed,approved_by,approved_ms,added_ms) VALUES(?,?,?,?,?,?,'invited',?,?,NULL,NULL,?)")
+    const put = await db.prepare("INSERT OR IGNORE INTO person(eid,id,ph,pii,inviter,role,status,tok_hash,tok_sealed,approved_by,approved_ms,added_ms) VALUES(?,?,?,?,?,?,'invited',?,?,NULL,NULL,?)")
       .bind(toEid, randHex(6), x.ph, x.pii, /^(o|h:[0-9a-f]+)$/.test(x.inviter) ? x.inviter : "o", x.role, await tokenHash(token), await sealText(env as any, token), now).run();
+    seats += put.meta?.changes ?? 0;
   }
   const links: { label: string; link: string }[] = [];
-  if (!cohostKeys || !e.org) return links;
+  if (!cohostKeys || !e.org) return { seats, links };
   const keys = (await db.prepare("SELECT label, pii, is_test, created_by FROM organizer_key WHERE org=? AND eid=? AND kind='cohost' AND revoked=0 AND expires_ms IS NULL ORDER BY created_ms").bind(e.org, e.id).all<{ label: string | null; pii: string | null; is_test: number; created_by: string | null }>()).results ?? [];
   for (const k of keys) {
     const key = "ctc_" + randHex(24);
@@ -61,9 +63,11 @@ export async function copyRoles(env: Env, e: any, toEid: string, now: number, or
     await db.prepare("INSERT INTO organizer_key(hash,org,kind,revoked,created_ms,is_test,label,eid,pii,created_by) VALUES(?,?,'cohost',0,?,?,?,?,?,?)").bind(hash, e.org, now, k.is_test ?? 0, k.label, toEid, k.pii, k.created_by).run();
     links.push({ label: k.label ?? "Co-host", link: `${origin}/zc.html?e=${encodeURIComponent(toEid)}#cohost=${key}` });
   }
-  return links;
+  return { seats, links };
 }
 
+/** Why it can happen: Co-host entries are deleted about 20 hours after a game, so an old game often has none left to copy. */
+export const NO_COHOSTS_NOTE = "No Co-host was copied: the old game holds none. Add your Co-hosts in the new game.";
 /** The clone itself. The caller (worker.ts) has already checked who is asking (Organizer, Host or the platform owner; never an AI key or a Co-host) and that the game exists. */
 export async function cloneGame(env: Env, e: any, b: any, now: number, origin: string, spend: (n: number) => Promise<boolean>, json: (o: unknown, s?: number) => Response, opts: { cohostLinks?: boolean } = {}): Promise<Response> {
   const db: D1 = env.DB;
@@ -95,13 +99,13 @@ export async function cloneGame(env: Env, e: any, b: any, now: number, origin: s
   if (pending) await db.prepare("INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)").bind(`startpending/${id}`, String(now)).run();
   // REG-S1303: the people list is never copied (an old client may still send withPeople: it is ignored). Roles are, with new links.
   const peopleCopied = 0;
-  const cohostLinks = await copyRoles(env, e, id, now, origin, opts.cohostLinks === true);
+  const team = await copyRoles(env, e, id, now, origin, opts.cohostLinks === true), cohostLinks = team.links;
   let cfg: any = {}; try { cfg = e.config ? JSON.parse(e.config) : {}; } catch { cfg = {}; }
   const copied = [
-    "Occasion and name", "Number of participants", "Cards for each person", "Gap between numbers", "Who can join", "Co-host limit", "How the game starts", "Hosts and Co-hosts (with new links)",
+    "Occasion and name", "Number of participants", "Cards for each person", "Gap between numbers", "Who can join", "Co-host limit", "How the game starts", ...(team.seats ? ["Team members' own entries in the game (with new links)"] : []), ...(cohostLinks.length ? ["Co-hosts (with new links)"] : []),
     ...(cfg.rounds ? ["Rounds"] : []), ...(cfg.invites ? ["Guest invites"] : []), ...(Array.isArray(cfg.rewards) && cfg.rewards.length ? ["Prizes (all houses and their texts)"] : []),
     ...(cfg.brand ? ["Brand strip"] : []), ...((cfg.breaks?.length || cfg.opening || cfg.closing) ? ["Brand moments and lucky draw"] : []),
   ];
-  return json({ ok: true, id, openUrl: `${origin}/zc.html?e=${id}`, copied, peopleCopied, ...(cohostLinks.length ? { cohostLinks } : {}), needsStart: pending, startRound: sr, from: e.id, message: "Your new game is ready to check. Pick the date and time, then publish. This is a new game. Nothing is paid or published yet." });
+  return json({ ok: true, id, openUrl: `${origin}/zc.html?e=${id}`, copied, peopleCopied, ...(cohostLinks.length ? { cohostLinks } : {}), ...(opts.cohostLinks === true && !cohostLinks.length ? { teamNote: NO_COHOSTS_NOTE } : {}), needsStart: pending, startRound: sr, from: e.id, message: "Your new game is ready to check. Pick the date and time, then publish. This is a new game. Nothing is paid or published yet." });
 }
 

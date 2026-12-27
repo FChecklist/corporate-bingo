@@ -34,6 +34,7 @@ describe("REG-S1320: the same ticket on a second phone", () => {
     await make("MV-3");
     const none = await call("POST", "/api/z/MV-3/unbind", {}, P); expect(none.status).toBe(400); expect((await j(none)).error).toMatch(/their ID, their mobile number/);
     expect((await call("POST", "/api/z/MV-3/unbind", { empId: "E-404" }, P)).status).toBe(404);
+    expect((await call("POST", "/api/z/MV-3/unbind", { empId: "404", phone: "404" }, P)).status).toBe(404); // a short number is read as an ID, not refused as a bad mobile number
   });
 });
 

@@ -104,7 +104,7 @@ export async function leaveRoute(c: RightsCtx): Promise<Response> {
   if (s instanceof Response) return s;
   if (!(await c.spend(4))) return c.json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 503);
   await takeOut(c, s);
-  return c.json({ ok: true, left: true, message: "You have left the game. Your name and your seat were deleted from the system just now. You can close this page." });
+  return c.json({ ok: true, left: true, message: "You have left the game. Your name and your entry were deleted from the system just now. You can close this page." });
 }
 
 /** What we hold about this player right now, in plain words (the answer to "what do you hold about me"). */
@@ -171,6 +171,6 @@ export async function requestRoute(c: RightsCtx): Promise<Response> {
   await mailBoth(c, id, kind, s, name, note, due, erased);
   return c.json({
     ok: true, id, kind, status: erased ? "done" : "open", promiseDays: PROMISE_DAYS, promise: PROMISE_TEXT, receivedMs: c.now, answerByMs: due, ...(held ? { held } : {}), ...(erased ? { erased: true } : {}),
-    message: erased ? "Done. Your name and your seat were deleted just now. The organizer was told." : kind === "nomination" ? `Your request has been received. To name the person, please write to ${BRAND.support} with their name and how to reach them. You will have your answer ${PROMISE_TEXT}, by ${istDay(due)}.` : `Your request has been received. You will have your answer ${PROMISE_TEXT}, by ${istDay(due)}.`,
+    message: erased ? "Done. Your name and your entry were deleted just now. The organizer was told." : kind === "nomination" ? `Your request has been received. To name the person, please write to ${BRAND.support} with their name and how to reach them. You will have your answer ${PROMISE_TEXT}, by ${istDay(due)}.` : `Your request has been received. You will have your answer ${PROMISE_TEXT}, by ${istDay(due)}.`,
   });
 }
