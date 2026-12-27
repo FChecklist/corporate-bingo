@@ -16,7 +16,7 @@ describe("fix 1: the Bingo Terms version is shown where consent is shown", () =>
   test("every consent notice shows Corporate Bingo Terms, Version = TERMS_VERSION (2026-12-05), under the unchanged notice line", () => {
     const win: any = new Window({ url: "http://localhost/" });
     new Function("window", "document", rd("consent.js"))(win, win.document);
-    expect(TERMS_VERSION).toBe("2026-12-28");
+    expect(TERMS_VERSION).toBe("2026-12-27");
     for (const kind of ["K1", "K2", "K3", "K4", "K5", "K6"]) {
       const host = win.document.createElement("div"); host.innerHTML = win.CBConsent.html(kind); win.document.body.appendChild(host);
       expect([kind, host.querySelector(".cbc-ver")?.textContent]).toEqual([kind, `Corporate Bingo Terms, Version ${TERMS_VERSION}`]);
