@@ -33,7 +33,7 @@ describe("the events of a finished game (pure)", () => {
   test("pauses and restarts are written, and an organizer's end says who ended it", () => {
     const iv = { start: 1000 + GRACE_ROUNDS + 4 * 10 + 1, end: 1000 + GRACE_ROUNDS + 4 * 10 + 41 };
     const ev = gameLogEvents({ ...base, endMs: callAt(60), st: { intervals: [iv], stopRound: 1000 + GRACE_ROUNDS + 4 * 60 } });
-    expect(ev.find((e) => e.kind === "pause")!.text).toMatch(/^Paused by the organizer at /);
+    expect(ev.find((e) => e.kind === "pause")!.text).toMatch(/^Paused by the Organizer at /);
     expect(ev.find((e) => e.kind === "restart")!.text).toMatch(/^Play restarted at /);
     expect(ev.find((e) => e.kind === "stop")!.text).toMatch(/^The organizer ended the game/);
     expect(ev[ev.length - 1]!.text).toMatch(/ended by the organizer after \d+ numbers/);

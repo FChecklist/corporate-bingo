@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.9.13",
+    "date": "28 Dec 2026",
+    "changes": [
+      "A new game made from an old one copies the settings and the Hosts and Co-hosts, with new links. It no longer copies the people list.",
+      "On a second phone the message asks you to check with the Organizer, who has a Move to this phone button.",
+      "The game log says whether the Host or the Organizer paused and resumed.",
+      "The long form of the ID name is used on the game screens."
+    ]
+  },
+  {
     "version": "1.9.12",
     "date": "28 Dec 2026",
     "changes": [

@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.9.13",
+    "date": "2026-12-28",
+    "commit": "unverified",
+    "title": "Move to this phone, pause log by role, copy without the people list",
+    "changes": [
+      "A new game made from an old one copies the settings and the Hosts and Co-hosts, with new links. It no longer copies the people list.",
+      "On a second phone the message asks you to check with the Organizer, who has a Move to this phone button.",
+      "The game log says whether the Host or the Organizer paused and resumed.",
+      "The long form of the ID name is used on the game screens.",
+      "For the team: Phase 1 batch 2 (REG-S0449, S0639, S1292, S1303, S1316, S1320)."
+    ]
+  },
+  {
     "version": "1.9.12",
     "date": "2026-12-28",
     "commit": "unverified",

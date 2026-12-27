@@ -66,7 +66,7 @@ export async function schedule(env: Env, e: any) {
   const f = await readPublished(d1kv(env), e.id);
   const st = f ? resolveControl(controlCfg(f), f.messages, await storedHolds(env, e.id)) : null;
   const own = f ? resolveControl(controlCfg(f), f.messages).intervals : []; // the organizer's pauses alone (the game log must not call a claim check a pause by the organizer)
-  return { cfg: cfgOfRow(e), st, own, start: e.start_round + GRACE_ROUNDS, stride: e.call_seconds / 3 };
+  return { cfg: cfgOfRow(e), st, own, signed: f?.messages ?? [], start: e.start_round + GRACE_ROUNDS, stride: e.call_seconds / 3 };
 }
 /** 1.8.7: the claim check's schedule: beacon round of call k of round R (pauses and holds included), the same clock the phones use. */
 export async function claimSchedule(env: Env, e: any): Promise<(round: number, k: number) => number | null> {
@@ -112,7 +112,7 @@ async function keepGameLog(env: Env, e: any, life: any, now: number): Promise<vo
     const sch = await schedule(env, e);
     const w = (await env.DB.prepare("SELECT round, pattern, ordinal, seat, idx FROM winner WHERE eid=? AND pattern<>'lucky' ORDER BY round, idx, ordinal, seat").bind(e.id).all<any>()).results ?? [];
     const lines: Record<string, number> = {}; for (const r of sch.cfg.rewards) lines[r.pattern] = (lines[r.pattern] ?? 0) + 1;
-    await writeGameLog(env, { id: e.id, tz: sch.cfg.tz, startRound: e.start_round, callSeconds: e.call_seconds, rounds: sch.cfg.rounds, st: sch.st, pauses: sch.own, breaks: sch.cfg.breaks, endMs: life.end_ms, endSrc: life.end_src, winners: w, lines }, now);
+    await writeGameLog(env, { id: e.id, tz: sch.cfg.tz, startRound: e.start_round, callSeconds: e.call_seconds, rounds: sch.cfg.rounds, st: sch.st, pauses: sch.own, signed: sch.signed, breaks: sch.cfg.breaks, endMs: life.end_ms, endSrc: life.end_src, winners: w, lines }, now);
   } catch { /* the log is a help, never a reason to stop the lifecycle */ }
 }
 /** When the game will have ended if nobody ends it sooner: the last call of the last round, or the organizer's stop. */

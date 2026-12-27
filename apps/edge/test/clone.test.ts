@@ -8,8 +8,8 @@ const MAX_AHEAD_MS = 30 * 86_400_000; // written out on purpose: the test must n
 import type { PayEnv } from "../src/pay";
 import { makeD1 } from "./d1-sqlite";
 
-// Spec 5 B (docs/ROLES_AND_CONSOLE_SPEC_5.md): POST /api/z/{id}/clone = "Create a new game like this one". A new DRAFT with the settings; never the payment, status, guests, Co-hosts or personal links;
-// the date and time are chosen again; the people list can come along (new personal links) while it still exists.
+// Spec 5 B (docs/ROLES_AND_CONSOLE_SPEC_5.md): POST /api/z/{id}/clone = "Create a new game like this one". A new DRAFT with the settings; never the payment, status, guests or personal links (Host and Co-host roles come with new links);
+// the date and time are chosen again; the people list never comes along.
 const T = Date.UTC(2026, 9, 1, 10, 0, 0);
 const H = 3_600_000, DAY = 24 * H;
 const roundAt = (ms: number) => Math.floor((ms / 1000 - 1692803367) / 3) + 1;
@@ -87,7 +87,7 @@ describe("what the new game is", () => {
     const s = await j(await call("GET", `/api/z/${newId}/summary`, undefined, t.master));
     expect(s.status).toBe("draft"); expect(s.paid).toBe(false); expect(s.participants).toBe(0); expect(s.name).toBe("Diwali Party");
   });
-  test("it does NOT copy payment, status, guests, waiting requests, Co-hosts or personal links", async () => {
+  test("it does NOT copy payment, status, guests, waiting requests or personal links", async () => {
     const t = await world();
     const c = await j(await pay(t.master, "OLD-1")); expect((await j(await complete(c))).published).toBe(true); // OLD-1 is paid
     await call("PATCH", "/api/z/OLD-1/settings", { whoCanJoin: "list" }, t.master, T);
@@ -98,7 +98,7 @@ describe("what the new game is", () => {
     expect(row(id).pack).toBe(0);
     expect(count("SELECT COUNT(*) AS c FROM payment WHERE eid=?", id)).toBe(0); expect(count("SELECT COUNT(*) AS c FROM entitlement WHERE eid=?", id)).toBe(0);
     for (const tbl of ["participant", "seat", "person", "waiting", "claim"]) expect([tbl, count(`SELECT COUNT(*) AS c FROM ${tbl} WHERE eid=?`, id)]).toEqual([tbl, 0]);
-    expect(count("SELECT COUNT(*) AS c FROM organizer_key WHERE kind='cohost' AND eid=?", id)).toBe(0);
+    expect(count("SELECT COUNT(*) AS c FROM organizer_key WHERE kind='cohost' AND eid=?", id)).toBe(1); // REG-S1303: the Co-host role travels, with a new key
     expect(count("SELECT COUNT(*) AS c FROM kv WHERE k=? OR k=?", `pub/${id}`, `paidby/${id}`)).toBe(0);
     expect(count("SELECT COUNT(*) AS c FROM person WHERE eid='OLD-1'")).toBeGreaterThan(0); // the old game keeps its own
   });
@@ -143,42 +143,22 @@ describe("what the new game is", () => {
   });
 });
 
-describe("bring my people list", () => {
-  test("the listed and the joined people come along as new un-joined invitations with NEW personal links; the old links stay with the old game", async () => {
-    const t = await world();
-    await people(t.master, [{ name: "Ben", phone: "9876543211" }, { name: "Chitra", phone: "9876543212" }, { name: "Asha", phone: "9876543210" }]);
-    expect((await call("POST", "/api/z/OLD-1/join", { phone: "9876543210", name: "Asha" })).status).toBe(200); // joined: on the list as 'joined'
-    expect((await call("POST", "/api/z/OLD-1/roster", { people: [{ name: "Dev", phone: "9876543213" }] }, t.master)).status).toBe(200); // an older-style loaded list: a seat with no list entry
-    const old = raw.prepare("SELECT tok_hash FROM person WHERE eid='OLD-1'").all().map((x: any) => x.tok_hash);
-    const b = await j(await clone(t.master, { withPeople: true, startRound: roundAt(T + 4 * DAY) }));
-    expect(b.peopleCopied).toBe(4);
-    const rows = raw.prepare("SELECT status, tok_hash, inviter, pii FROM person WHERE eid=?").all(b.id) as any[];
-    expect(rows).toHaveLength(4); expect(rows.every((x) => x.status === "invited" && x.inviter === "o")).toBe(true);
-    expect(rows.every((x) => !old.includes(x.tok_hash))).toBe(true); // different links
-    expect(new Set(rows.map((x) => x.tok_hash)).size).toBe(4);
-    expect(JSON.stringify(rows)).not.toMatch(/Ben|Chitra|Asha|Dev|987654/); // still sealed
-    const list = await j(await call("GET", `/api/z/${b.id}/people`, undefined, t.master));
-    expect(list.people.map((x: any) => x.name).sort()).toEqual(["Asha", "Ben", "Chitra", "Dev"]); expect(list.people.every((x: any) => x.link.startsWith("https://bingo.test/j/") && x.status === "invited")).toBe(true);
-    expect(count("SELECT COUNT(*) AS c FROM person WHERE eid='OLD-1'")).toBeGreaterThanOrEqual(3); // the old game keeps its own
-  });
-  test("without the tick box nobody comes along; once the old list is auto-deleted the answer says so calmly", async () => {
-    const t = await world(); await people(t.master, [{ name: "Ben", phone: "9876543211" }]);
-    expect((await j(await clone(t.master, {}))).peopleCopied).toBe(0);
-    await call("POST", "/api/z/OLD-1/erase", {}, t.master);
-    const b = await j(await clone(t.master, { withPeople: true }));
-    expect(b.peopleCopied).toBe(0); expect(b.peopleNote).toBe("The old guest list has been auto-deleted, so add your people again.");
-    expect(count("SELECT COUNT(*) AS c FROM person WHERE eid=?", b.id)).toBe(0);
-  });
-  test("the copy belongs to the new game and follows ITS clock: the old game's copy is auto-deleted on the old clock, the new list survives", async () => {
+describe("REG-S1303: the people list never comes along; Host and Co-host roles do, with new links", () => {
+  test("withPeople (an old client) is ignored: nobody is copied", async () => {
     const t = await world();
     await people(t.master, [{ name: "Ben", phone: "9876543211" }]);
-    const b = await j(await clone(t.master, { withPeople: true, startRound: roundAt(T + 10 * DAY) }));
-    await lifecycleTick(env as any, T + 3 * H + 45 * H); // the OLD game's erasure time has long passed
-    expect(count("SELECT COUNT(*) AS c FROM person WHERE eid='OLD-1'")).toBe(0);
-    expect(count("SELECT COUNT(*) AS c FROM person WHERE eid=?", b.id)).toBe(1);
-    expect((await j(await call("GET", `/api/z/${b.id}/people`, undefined, t.master, T + 3 * H + 45 * H))).people).toHaveLength(1);
-    await lifecycleTick(env as any, T + 10 * DAY + 40 * H); // and the new game's own erasure time
-    expect(count("SELECT COUNT(*) AS c FROM person WHERE eid=?", b.id)).toBe(0);
-    void purgeOld;
+    const b = await j(await clone(t.master, { withPeople: true, startRound: roundAt(T + 4 * DAY) }));
+    expect(b.ok).toBe(true); expect(b.peopleCopied).toBe(0); expect(b.peopleNote).toBeUndefined();
+    expect(count("SELECT COUNT(*) AS c FROM person WHERE eid=? AND role IS NULL", b.id)).toBe(0);
+  });
+  test("each Co-host gets a NEW link for the new game; the old key stays with the old game", async () => {
+    const t = await world();
+    const b = await j(await clone(t.master));
+    expect(b.cohostLinks).toHaveLength(1); expect(b.cohostLinks[0].label).toBe("Ravi");
+    expect(b.cohostLinks[0].link).toContain(`zc.html?e=${b.id}#cohost=ctc_`);
+    const key = b.cohostLinks[0].link.split("#cohost=")[1];
+    expect(key).not.toBe(t.cohost);
+    expect(count("SELECT COUNT(*) AS c FROM organizer_key WHERE kind='cohost' AND eid=? AND revoked=0", b.id)).toBe(1);
+    expect(count("SELECT COUNT(*) AS c FROM organizer_key WHERE kind='cohost' AND eid='OLD-1' AND revoked=0")).toBe(1);
   });
 });
