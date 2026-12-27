@@ -113,7 +113,7 @@ describe("what each role may do", () => {
     const r = await handle(new Request("http://x/api/z/ROLE-1/settings", { method: "PATCH", headers: { "content-type": "application/json", "x-organizer": t.host, "x-cb-link": "1" }, body: JSON.stringify({ name: "x" }) }), env as Env, T);
     expect(r.status).toBe(403);
   });
-  test("a Co-host reads only the small game header, with an own invite link", async () => {
+  test("a Co-host reads only the small game header, with an own game link", async () => {
     const t = await team();
     const h = await j(await call("GET", "/api/z/ROLE-1/cohost", undefined, t.cohost));
     expect(Object.keys(h).sort()).toEqual(["brought", "cap", "credit", "creditApplied", "creditExpiresMs", "didNotStart", "erasureMs", "inviteLink", "joined", "name", "payable", "payment", "price", "roleAccepted", "startMs", "waitingFor"]);
@@ -140,7 +140,7 @@ describe("paying", () => {
   }
 });
 
-describe("a Co-host's own invite link", () => {
+describe("a Co-host's own game link", () => {
   test("people who join through it are counted as brought by that Co-host, even with guest invites off", async () => {
     const t = await team();
     await complete(await j(await pay(t.master)));

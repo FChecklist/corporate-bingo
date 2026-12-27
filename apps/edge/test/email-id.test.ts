@@ -1,4 +1,4 @@
-// Email ID criterion (owner decision 2026-10-30): the organizer picks Employee ID or Email ID for the whole game; the list decides. Email IDs are case-insensitive (emailKey); an Email ID typed where an employee ID is asked is refused.
+// Email ID criterion (owner decision 2026-10-30): the organizer picks Employee, Associate, Vendor or Member ID or Email ID for the whole game; the list decides. Email IDs are case-insensitive (emailKey); an Email ID typed where an Employee, Associate, Vendor or Member ID is asked is refused.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type Env } from "../src/worker";
 import { handle } from "./with-terms";

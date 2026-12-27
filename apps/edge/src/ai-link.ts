@@ -131,7 +131,7 @@ export function manualText(origin: string, key: string, role: LinkRole, now: num
       "",
       "3. ADDRESSES (replace {id} with the game id; you choose it when you create the game)",
       ...eps.map((e) => line(base, e)),
-      "Notes: a draft cannot send announcements (nobody can see a draft): the welcome message waits until the owner has published. Pause status (GET z/{id}/control) answers 404 {registered:false} until a game is published and running: normal. The summary shows shareUrl and payUrl only after publishing. Who opened the guest link is not recorded anywhere; the audit trail shows only calls made with AI links.",
+      "Notes: a draft cannot send announcements (nobody can see a draft): the welcome message waits until the owner has published. Pause status (GET z/{id}/control) answers 404 {registered:false} until a game is published and running: normal. The summary shows shareUrl and payUrl only after publishing. Who opened the game link is not recorded anywhere; the audit trail shows only calls made with AI links.",
       "",
       "4. EXAMPLES (GET-only mode)",
       ...examples(base, startRound),
@@ -147,7 +147,7 @@ export function manualText(origin: string, key: string, role: LinkRole, now: num
       "- A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full. Once the start time has passed a paid game cannot be cancelled. Only the Organizer or a Host can cancel (never an AI). Unused places are not credited. A game that is not paid for yet can be set at most 30 days ahead; a paid game can be moved to any day within 365 days of the payment. The settings of a game that did not start stay for 30 days.",
       "",
       "7. HOW TO TALK",
-      "Plain, warm, short sentences, like a friendly event planner: 'your game', 'your guests', 'the list'. Offer next steps. Remind them of the payment and the exact local start time. When everything is ready, say what is done, what is left for them (publish, pay, share the guest link) and offer to help with each.",
+      "Plain, warm, short sentences, like a friendly event planner: 'your game', 'your guests', 'the list'. Offer next steps. Remind them of the payment and the exact local start time. When everything is ready, say what is done, what is left for them (publish, pay, share the game link) and offer to help with each.",
     );
   } else {
     push(

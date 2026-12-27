@@ -1,4 +1,4 @@
-// POST /api/z/:id/who ("Is this you?"): once an employee ID is typed and the K4 boxes are ticked the page learns only whether the ID is on the list. Since 1.5.3 no name comes back (security audit Medium 2).
+// POST /api/z/:id/who ("Is this you?"): once an Employee, Associate, Vendor or Member ID is typed and the K4 boxes are ticked the page learns only whether the ID is on the list. Since 1.5.3 no name comes back (security audit Medium 2).
 // Review finding 1 of the join-redesign WIP: the route was written but not in the worker's action list, so every call was a 404. These tests go through the real handle().
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type Env } from "../src/worker";

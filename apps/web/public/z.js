@@ -18,7 +18,7 @@
     if (!r.ok) { const err = Object.assign(new Error(j.error || "http " + r.status), { status: r.status, code: j.code, body: j }); if (window.CTG) CTG.wrap(err, { what: method + " " + path.split("?")[0].replace(/\/[A-Za-z0-9_-]{6,}(?=\/|$)/g, "/...") }); throw err; }
     return j;
   };
-  // ---------- what the game's public settings say besides the plan: the brand strip, a cancelled game; and a personal invite link's token ----------
+  // ---------- what the game's public settings say besides the plan: the brand strip, a cancelled game; and a personal game link's token ----------
   const TOKEN = (q.get("t") || "").trim().slice(0, 80); // a personal link: sent as `token` when joining, so no mobile number is needed
   const INFO = { brand: null, cancelled: null, dns: false, joinPhone: false }; // dns = "this game did not start": nobody paid, the time passed, the guest data was erased
   const cleanBrand = (b) => {
@@ -110,7 +110,7 @@
   // ---------- joining: a personal link needs no number; a number may be asked for; a request may have to wait to be let in; a person may have been removed ----------
   const J = { k4: {}, consent: null, mode: "", phone: "", emp: "", name: "", loc: "", wid: "", who: "", timer: null, polling: false, note: "" };
   const inviteOf = () => (INVITE_FROM ? { from: INVITE_FROM, cat: INVITE_CAT } : undefined);
-  // What the organizer asked people to give to get in: the usual way (name, and a mobile number if the organizer asked), an employee ID, or a mobile number and an employee ID. Employees only: no way in without the ID.
+  // What the organizer asked people to give to get in: the usual way (name, and a mobile number if the organizer asked), an Employee, Associate, Vendor or Member ID, or a mobile number and an Employee, Associate, Vendor or Member ID. Employees only: no way in without the ID.
   const joinWho = (personal, needPhone) => {
     const ek = INFO.idKind === "email", IDN = ek ? "Email ID" : "employee ID", vm = INFO.verify || "mobile", eo = !!INFO.empOnly, pv = esc(J.phone || ""), ev = esc(J.emp || "");
     const phone = (label, hint) => `<label for="ph">${label}</label><input id="ph" inputmode="tel" autocomplete="tel" placeholder="+1 555 010 0100" value="${pv}">${hint ? `<p class="zsmall" style="margin:2px 0 6px">${hint}</p>` : ""}`;
@@ -122,7 +122,7 @@
     return needPhone ? phone("Your mobile number", "") : "";
   };
   // the same cleaning the server does (NFKC, upper case, only A-Z and 0-9), shown while typing
-  document.addEventListener("input", (ev) => { const t = ev.target; if (!t || t.id !== "emp") return; const em = INFO.idKind === "email", v = String(t.value || "").normalize("NFKC"), h = document.getElementById("empHint"); let c = ""; if (em) c = v.replace(/[\s\u0085\u200B-\u200D\u2028\u2029\u2060\uFEFF]/g, "").toLowerCase(); else if (INFO.idClean && v.indexOf("@") < 0) c = v.toUpperCase().replace(/[^A-Z0-9]/g, ""); /* an e-mail typed in an employee-ID game, or a game made before the new rule, gets no "read this as" line: the server refuses it or reads it the old way */ if (h) h.textContent = !em && INFO.idClean && c.length > 30 ? "This Employee ID is too long. An employee ID may be up to 30 characters once cleaned." : c && c !== String(t.value).trim() ? "The system will read this as " + c : ""; });
+  document.addEventListener("input", (ev) => { const t = ev.target; if (!t || t.id !== "emp") return; const em = INFO.idKind === "email", v = String(t.value || "").normalize("NFKC"), h = document.getElementById("empHint"); let c = ""; if (em) c = v.replace(/[\s\u0085\u200B-\u200D\u2028\u2029\u2060\uFEFF]/g, "").toLowerCase(); else if (INFO.idClean && v.indexOf("@") < 0) c = v.toUpperCase().replace(/[^A-Z0-9]/g, ""); /* an e-mail typed in an employee-ID game, or a game made before the new rule, gets no "read this as" line: the server refuses it or reads it the old way */ if (h) h.textContent = !em && INFO.idClean && c.length > 30 ? "This Employee, Associate, Vendor or Member ID is too long. An Employee, Associate, Vendor or Member ID may be up to 30 characters once cleaned." : c && c !== String(t.value).trim() ? "The system will read this as " + c : ""; });
   const BUSY_TRIES = 15;
   const joinView = (msg) => {
     if (J.mode === "removed") return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div><div class="zcard" role="status"><h2>You are not on this game's list</h2><p class="zsmall" style="margin:0">You were removed from this game, so there is no card for you here. If you think this is a mistake, please ask the person who invited you.</p></div>`;
@@ -485,7 +485,7 @@
   function inviteCard(v) {
     const iv = v.cfg.invites;
     if (!iv || !iv.on || !seatOf(v.pid)) return "";
-    if (inviteInfo && inviteInfo.canInvite === false) return ""; // invited by a participant: plays, but has no invite link (two levels only)
+    if (inviteInfo && inviteInfo.canInvite === false) return ""; // invited by a participant: plays, but has no game link (two levels only)
     const cats = (ZG.INVITE_CATEGORIES || []).filter((c) => iv.cats.includes(c.id));
     if (!cats.length) return "";
     if (!inviteCat || !cats.some((c) => c.id === inviteCat)) inviteCat = cats[0].id;
@@ -535,7 +535,7 @@
         ${!gone && p.status !== "joined" && !IO ? `<button class="zbtn s alt" type="button" data-mire="${esc(p.id)}">Send a new link</button>` : ""}
         ${!gone && !started ? (MI.ask === p.id ? `<button class="zbtn s" type="button" data-miyes="${esc(p.id)}">Yes, remove</button><button class="zbtn s alt" type="button" data-mino="1">No</button>` : `<button class="zbtn s alt" type="button" data-mirm="${esc(p.id)}">Remove</button>`) : ""}</span></div>`;
     }).join("");
-    return `<div class="zcard zinvite" id="mine"><h2>${IO ? "Bring your family" : "My invites"}</h2>${IO ? `<p class="zsmall" style="margin:0 0 4px">Add family members by name. They join under your Employee ID, and you confirm them.</p>` : ""}<p class="zsmall" style="margin:0 0 8px">${counter}</p>${rows}
+    return `<div class="zcard zinvite" id="mine"><h2>${IO ? "Bring your family" : "My invites"}</h2>${IO ? `<p class="zsmall" style="margin:0 0 4px">Add family members by name. They join under your Employee, Associate, Vendor or Member ID, and you confirm them.</p>` : ""}<p class="zsmall" style="margin:0 0 8px">${counter}</p>${rows}
       ${MI.loaded && !left && MI.limit ? "" : `<div class="zform"><label for="mi-name">${IO ? "Family member's name" : "Name"}</label><input id="mi-name" autocomplete="off" maxlength="60" value="${esc(MI.name)}">${IO ? "" : `<label for="mi-phone">Mobile number</label><input id="mi-phone" inputmode="tel" autocomplete="off" value="${esc(MI.phone)}" placeholder="98765 43210">`}${CBConsent.html("K6")}<button class="zbtn s" id="mi-add" type="button" data-needs="K6" disabled aria-disabled="true"${MI.busy ? ' data-hold="1"' : ""}>${IO ? "Add" : "Add to my invites"}</button></div>`}
       ${MI.note ? `<div class="zbanner ${MI.bad ? "bad" : "ok"}" role="status" style="margin-top:8px">${esc(MI.note)}</div>` : ""}</div>`;
   }

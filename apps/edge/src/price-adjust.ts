@@ -78,7 +78,7 @@ export async function lookupGame(db: D1, eid: string, now: number) {
   return { g, pack, status, name, editable, confirming, row, audit };
 }
 
-const money = (n: number, c: Cur) => (c === "USD" ? "US$ " : "Rs ") + n.toLocaleString(c === "USD" ? "en-US" : "en-IN", { maximumFractionDigits: 2 });
+const money = (n: number, c: Cur) => (c === "USD" ? "US$ " : "₹") + n.toLocaleString(c === "USD" ? "en-US" : "en-IN", { maximumFractionDigits: 2 });
 const when = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 
 /**

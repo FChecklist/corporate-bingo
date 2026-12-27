@@ -17,7 +17,7 @@
     var ol = doc.createElement("ol"); ol.className = "ctp-log";
     list.forEach(function (r) {
       var li = doc.createElement("li"), t = doc.createElement("time"), s = doc.createElement("span");
-      t.textContent = when(r.ts); s.textContent = r.text + (Number.isInteger(r.seat) ? " (seat " + r.seat + ")" : "");
+      t.textContent = when(r.ts); s.textContent = r.text + (Number.isInteger(r.seat) ? " (card " + r.seat + ")" : "");
       li.append(t, doc.createTextNode(" "), s); ol.append(li);
     });
     host.append(ol);

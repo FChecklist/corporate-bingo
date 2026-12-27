@@ -1,4 +1,4 @@
-/** Two forms of an e-mail address (owner rule 2026-10-30). Never use the employee ID cleaner (A-Z 0-9 only) for an e-mail address.
+/** Two forms of an e-mail address (owner rule 2026-10-30). Never use the Employee, Associate, Vendor or Member ID cleaner (A-Z 0-9 only) for an e-mail address.
  *  INVISIBLE = every space, zero-width and line-break character: U+0085, U+200B-U+200D, U+2028, U+2029, U+2060, U+FEFF.
  *  accountEmail: the address of an ACCOUNT, sign-in, Host or Co-host, payment or form: NFKC (full-width "@" becomes "@"), every invisible character INSIDE the address becomes a plain space,
  *  then trim and lower case. So "a b@c.com" and "a(zero-width)b@c.com" both keep a space and the shape checks REFUSE them (nothing is quietly mended).

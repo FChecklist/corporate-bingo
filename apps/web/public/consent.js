@@ -2,11 +2,11 @@
    sits where the boxes used to be, and the request still carries the version so the server keeps its proof (apps/edge/src/consent.ts: version, sha256 of the shown line, time; nothing personal). */
 (function () {
   const C = (window.CBConsent = {});
-  C.version = "2026-12-12";
+  C.version = "2026-12-27";
   C.text = {
     K1: {
       A: "I have read and agree to the Terms & Conditions, the Privacy Policy and the Refund Policy.",
-      B: "I confirm: players pay nothing to play. I provide and hand over any prize. This game is allowed in my State. I am allowed to invite these guests.",
+      B: "I confirm: participants pay nothing to play. I provide and hand over any prize. This game is allowed in my State. I am allowed to invite these guests.",
     },
     K2: { A: "I have read and agree to the Terms & Conditions and the Privacy Policy." },
     K3: { A: "I agree to the Terms and the Refund Policy. I understand there is no refund except as the Terms say; my payment stays as credit." },
@@ -14,7 +14,7 @@
       A: "I agree that my name (and my mobile number, only if this game asks for it) is used for this game only and deleted within 24 hours after it ends. I know who invited me is recorded until then. If I win, my name (and my mobile number, if I gave one) and prize record are kept for 365 days so the prize can be handed over. Billing data is kept for audit and tax reasons. This notice is available in Hindi on request.",
       B: "I am 18 or older.",
     },
-    K5: { A: "I will not charge any player. I will hand over prizes as the organizer decides. I follow the Terms." },
+    K5: { A: "I will not charge any participant. I will hand over prizes as the organizer decides. I follow the Terms." },
     K6: { A: "I am allowed to use these names and numbers for this game. The people have been told." },
   };
   const DOC = "https://bingo.corporatetambola.com"; // Bingo's own legal addresses (they redirect to the one document on the home site, so they keep working)

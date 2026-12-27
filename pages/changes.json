@@ -1,0 +1,13 @@
+[
+  {
+    "version": "1.9.12",
+    "date": "27 Dec 2026",
+    "changes": [
+      "The footer has a link for a ₹1 test payment.",
+      "Each guest can invite up to 4 people.",
+      "When the Organizer approves requests, waiting requests now have a time limit.",
+      "The footer of each page shows the version and release date and opens this list.",
+      "Screens, mails and reports now say participant and game link."
+    ]
+  }
+]

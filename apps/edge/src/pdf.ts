@@ -8,7 +8,7 @@ type Font = "F1" | "F2" | "F3" | "F4"; // Helvetica, Helvetica-Bold, Courier, Co
 const BASE: Record<Font, string> = { F1: "Helvetica", F2: "Helvetica-Bold", F3: "Courier", F4: "Courier-Bold" };
 const CHAR_W: Record<Font, number> = { F1: 0.49, F2: 0.55, F3: 0.6, F4: 0.6 }; // average glyph width in em, used for wrapping and alignment
 
-const MAP: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...", "₹": "Rs ", " ": " ", "→": "->", "•": "*", "\t": " " };
+const MAP: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...", "₹": "INR ", " ": " ", "→": "->", "•": "*", "\t": " " };
 /** Text as the PDF will show it: Latin-1 only (other letters become "?"), no control characters. */
 export const latin1 = (s: string) => Array.from(String(s)).map((c) => (MAP[c] ?? (c.charCodeAt(0) < 32 ? " " : c.charCodeAt(0) <= 255 ? c : "?"))).join("");
 const esc = (s: string) => latin1(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");

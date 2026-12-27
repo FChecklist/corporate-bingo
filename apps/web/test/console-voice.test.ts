@@ -40,7 +40,7 @@ describe("console voice: you, never I", () => {
 describe("the owner's own words are on the screens, word for word", () => {
   const OWNER = [
     "Invite people with just an ID", "No names or personal details are needed.",
-    "Just upload or paste the IDs of the people you want to invite: employee ID, associate ID, vendor ID or customer ID, whichever you use.",
+    "Just upload or paste the IDs of the people you want to invite: Employee, Associate, Vendor or Member ID, whichever you use.",
     "Your invitee opens the game link and enters their ID. If it is on your list, they join and play. If it is not, you get a request to approve or decline.",
     "The list and all IDs are auto-deleted within 24 hours after the game ends. A winner's details are kept 365 days in the winners' record.",
   ];

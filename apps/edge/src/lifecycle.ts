@@ -3,6 +3,7 @@
 //      no PDF is attached: the PDF is laid out in the organizer's own browser (D-09 answer A, WO-14, 1.9.4);
 //   2. the report link stops working REPORT_LINK_MS (19 hours) after the end; PURGE_AFTER_MS (20 hours) after the end (we promise 24) every participant's name, number, seat, invite record and card link is deleted, the report's working copies too,
 //      and the participants' personal part of the audit log is crypto-shredded (audit.ts `shredParticipantAudit`: its per-engagement key is destroyed, the hash chain still verifies);
+//      Retention is the D-15 table: participants 24 hours; winners and who-played record (the game log, card numbers only, gamelog.ts) 365 days.
 //   3. only the organizer / host / co-host details and the winners record (seat, prize, round, time) remain, until 00:00 IST at the end of the 365th day, then everything goes.
 // Called by the scheduled job (and, as a fallback, by any outside timer with the platform key). Every call does a bounded amount of work and can be repeated safely.
 import { BRIDGE_SCHEMA } from "./console-bridge/schema";
@@ -305,8 +306,8 @@ const bodyFor = (eid: string, d: ReportData, link: string) => [
   link, ``,
   `The link works until ${istFull(reportLinkUntil(d.endMs))}; the participants' details are auto-deleted at ${istFull(d.personalDeleteAtMs)}, as promised. Details of winners are the exception: they are kept 365 days. Please open it and save the PDF before then: the report cannot be made after that. You can share the link with your co-host; anyone who has it can read the report, so share it carefully. Winners confirm the name and mobile number their prize goes to on their own phone; the report shows whether you have handed the prize over, so open it again after you have ticked "Prize given" in your console.`, ``,
   `What happens to the data:`,
-  `- By ${istFull(d.personalDeleteAtMs)} (within 24 hours of the game ending) every participant's name, mobile number, seat, join record and invite record is auto-deleted from the system. Details of winners are the exception: they are kept 365 days.`,
-  `- For 365 days only these are kept: the organizer, host and co-host details, the log of what your AI assistant did, and the winners record (which prize, which round, what time, which seat, and the name and mobile number each winner confirmed so the prize can be handed over, with whether it was given).`,
+  `- By ${istFull(d.personalDeleteAtMs)} (within 24 hours of the game ending) every participant's name, mobile number, card, join record and invite record is auto-deleted from the system. Details of winners are the exception: they are kept 365 days.`,
+  `- For 365 days only these are kept: the organizer, host and co-host details, the log of what your AI assistant did, and the winners record (which prize, which round, what time, which card, and the name and mobile number each winner confirmed so the prize can be handed over, with whether it was given).`,
   `- Everything about this game is auto-deleted at 00:00 hours IST on ${istDate(d.fullDeleteAtMs)} (the end of the 365th day). Billing data is kept for audit and tax reasons.`,
   ``,
   `The winners were worked out by the software from the public numbers and accepted only when several different phones agreed. You cannot choose or change a winner or a number, and neither can Corporate Bingo.`, ``,

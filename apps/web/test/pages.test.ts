@@ -63,7 +63,7 @@ const hostKey = async (o: O, label = "Anita", ready = true) => {
 const cohostKey = async (o: O, eid = "UI-COH", label = "Ravi") => { const k = (await o.json(await o.api("POST", "/api/org/cohost", { label, phone: "9811100099", eid }, o.token))).cohostKey as string; await o.api("POST", "/api/org/role/accept", {}, k); return k; }; // the Co-host has taken the role (the box is ticked)
 const keyId = (key: string) => createHash("sha256").update("key|" + key).digest("hex").slice(0, 10);
 const teamOf = async (o: O) => o.json(await o.api("GET", "/api/org/team", undefined, o.token));
-const COHOST_FROM = 1_000_000_000; // the Worker's own number: a Co-host's invite link carries it plus the first 7 hex of their key id
+const COHOST_FROM = 1_000_000_000; // the Worker's own number: a Co-host's game link carries it plus the first 7 hex of their key id
 
 const quietPrivacy = (root: any) => { const l = root.querySelectorAll(".spriv a"); expect(l.length).toBe(1); const a = l[0]; expect(a.textContent).toBe("Privacy Policy"); expect(a.getAttribute("href")).toBe("/privacy.html"); expect(a.getAttribute("target")).toBe("_blank"); expect(a.getAttribute("rel")).toBe("noopener"); expect(root.querySelectorAll('input[type="checkbox"]').length).toBe(2); };
 /**
@@ -155,7 +155,7 @@ describe("console (organizer page)", () => {
     const t = await p.waitFor((x) => /LAST STEP: PAY BEFORE THE START/i.test(x));
     expect(t).toMatch(/will not begin/);
     expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-DRAFT&currency=INR");
-    openStep(p, 6); expect(await p.waitFor((x) => /Guest link/.test(x))).toMatch(/localhost\/z\.html\?e=UI-DRAFT/);
+    openStep(p, 6); expect(await p.waitFor((x) => /Game link/.test(x))).toMatch(/localhost\/z\.html\?e=UI-DRAFT/);
     expect(p.errors).toEqual([]);
   });
   test("UC-54 published but invalid details: the console shows the server's message and stays on the form", async () => {
@@ -245,7 +245,7 @@ describe("console (organizer page)", () => {
     expect(sections(p)).toEqual(["Today's game", "Invite people", "Payment"]);
     expect(p.$("#rolepill")!.textContent).toBe("Signed in as Co-host"); expect(p.$("#paypill")!.textContent).toBe("Payment pending for this game"); expect(p.$("#paynote")).toBeTruthy(); expect(p.$("#aistrip")).toBeNull();
     expect(p.text()).toMatch(/1 person joined of 100/); expect(p.text()).toMatch(/You cannot change the game/); expect(p.text()).toMatch(/What you can do/); expect(p.text()).toMatch(/Invite people with their own link/); expect(p.text()).not.toMatch(/Add Hosts and Co-hosts/);
-    openStep(p, 2); const t2 = await p.waitFor((x) => /Your own invite link/.test(x));
+    openStep(p, 2); const t2 = await p.waitFor((x) => /Your personal game link/.test(x));
     expect(t2).toMatch(/localhost\/z\.html\?e=UI-COH&from=\d+/); expect(t2).toMatch(/People you brought\s*1(?!\d)/); expect(t2).toMatch(/You can invite as many people as you like/);
     expect(t2).toContain("Want your guests to invite their own friends? Ask the Organizer or a Host to switch it on. You cannot switch it on yourself.");
     openStep(p, 3); const t3 = await p.waitFor((x) => /Status: Payment pending for this game/.test(x)); expect((p.$('a[data-pay="console"]') as any).getAttribute("href")).toBe("https://console.corporatetambola.com/?game=bingo&eid=UI-COH&currency=INR"); expect(t3).toMatch(/₹ 2,399\.00\. Pay once, from any one of you/);
@@ -397,11 +397,11 @@ describe("console (organizer page)", () => {
     openStep(p, 1); setField(p, "#f-dayo", "2020-01-01"); p.click('[data-save="1"]'); await p.waitFor((x) => /start time in the future/.test(x));
     expect((await o.json(await o.api("GET", "/api/z/UI-WHEN/summary", undefined, o.aiKey))).startMs).toBe(Date.parse("2026-10-05T18:30:00+05:30")); // nothing changed
   });
-  test("Invite and share: three boxed blocks (Guest link, Big screen, Your people) with copy, WhatsApp only (no e-mail), the big-screen link, the ways to add people and the privacy line", async () => {
+  test("Invite and share: three boxed blocks (Game link, Big screen, Your people) with copy, WhatsApp only (no e-mail), the big-screen link, the ways to add people and the privacy line", async () => {
     const o = await organizer(); await make(o, "UI-SHARE"); await publish(o, "UI-SHARE"); const pw = spy();
     const p = await consolePage(o, "UI-SHARE", o.token, {}, { afterLoad: pw.hook }); await p.waitFor((x) => /Last step|Your game at a glance/i.test(x)); openStep(p, 6);
-    await p.waitFor((x) => /Guest link/.test(x) && /0 people are on your list/.test(x)); const doc = p.win.document;
-    expect(Array.from(doc.querySelectorAll("#sec6 .zc-block > h3")).map((e: any) => e.textContent).slice(0, 3)).toEqual(["Guest link", "Big screen", "Your people"]);
+    await p.waitFor((x) => /Game link/.test(x) && /0 people are on your list/.test(x)); const doc = p.win.document;
+    expect(Array.from(doc.querySelectorAll("#sec6 .zc-block > h3")).map((e: any) => e.textContent).slice(0, 3)).toEqual(["Game link", "Big screen", "Your people"]);
     const guest = "http://localhost/z.html?e=UI-SHARE";
     expect((p.$('a[href^="https://wa.me/?text="]') as any).getAttribute("href")).toContain(encodeURIComponent(guest)); expect(p.$('a[href^="mailto:"]')).toBeNull();
     let copied = ""; Object.defineProperty(p.win.navigator, "clipboard", { value: { writeText: async (t: string) => { copied = t; } }, configurable: true });
@@ -514,9 +514,9 @@ describe("phone page", () => {
     const o = await organizer(); await make(o, "UI-PH4"); await regKey(o, "UI-PH4"); await publish(o, "UI-PH4");
     const p = await phone(o, "UI-PH4"); await join(p); await p.waitFor((x) => /Your card|What you can win/.test(x));
     let at = T; const say = (text: string) => o.api("POST", "/api/z/UI-PH4/announce", { text }, o.token, (at += 10_000));
-    await say("Please take your seats");
+    await say("Please get ready");
     const poll = async (re: RegExp) => { for (let i = 0; i < 60 && !re.test(p.text()); i++) { (p.win.__rt as any).lastControlPoll = -1e9; await new Promise((r) => setTimeout(r, 100)); } return p.text(); };
-    expect(await poll(/Message from the organizer/)).toMatch(/Please take your seats/);
+    expect(await poll(/Message from the organizer/)).toMatch(/Please get ready/);
     p.click("#annok"); await p.waitFor((x) => !/Message from the organizer/.test(x));
     await say("Rewards at the stage");
     expect(await poll(/Rewards at the stage/)).toMatch(/Message from the organizer/);
@@ -738,7 +738,7 @@ describe("invitations on the pages", () => {
     await p.waitFor((x) => /Join the game/.test(x)); { const ph = p.$("#ph") as any; if (ph) ph.value = "9811111112"; const nm = p.$("#nm") as any; if (nm) nm.value = "Asha"; } p.click("#go"); await p.waitFor((x) => /Your card|What you can win/.test(x));
     expect(p.text()).not.toMatch(/Invite your colleagues/i);
   }, 60_000);
-  test("a guest opening an invitation link is told who it came from, joins with their own number, is recorded under the inviter, and the 5th guest of a 4-person link is told it is used up", async () => {
+  test("a guest opening an game link is told who it came from, joins with their own number, is recorded under the inviter, and the 5th guest of a 4-person link is told it is used up", async () => {
     const o = await paidOrg(); await make(o, "UI-INV3"); await setInvites(o, "UI-INV3", { on: true, per: 4, cats: ["family", "colleagues"] }); await publish(o, "UI-INV3");
     expect((await o.api("POST", "/api/z/UI-INV3/join", { phone: "9822222221", device: "1".repeat(32) })).status).toBe(200); // the inviter is seat 1
     const guest = async (n: number) => { const p = await page(o, "/z?e=UI-INV3&from=1&c=colleagues", "z.html", ["audio.js", "zgame.js", "z.js"], {}, { afterLoad: (win, f) => { if (f === "zgame.js") rtFake3(win, () => o.world.now); } }); await p.waitFor((x) => /Join the game/.test(x)); if (p.$("#nm")) (p.$("#nm") as any).value = "Guest " + n; if (p.$("#ph")) (p.$("#ph") as any).value = "98222222" + String(30 + n); p.click("#go"); await new Promise((r) => setTimeout(r, 1500)); return p; };
@@ -1162,7 +1162,7 @@ describe("console phase 2: wording fixes, Your people, waiting room, remove, pla
     expect(p.errors).toEqual([]);
   });
 
-  test("a guest is never offered e-mail: not on the guest link, not in Your people, not on the Co-host page; the plain sentence stays", async () => {
+  test("a guest is never offered e-mail: not on the game link, not in Your people, not on the Co-host page; the plain sentence stays", async () => {
     const o = await organizer(); await make(o, "UI-NOMAIL"); await publish(o, "UI-NOMAIL");
     const p = await ready(o, "UI-NOMAIL"); await myPeople(p);
     expect(p.win.document.querySelectorAll('a[href^="mailto:"]').length).toBe(0); expect(p.text()).not.toMatch(/e-mail \(|By e-mail|Send by e-mail|Send invites/); expect(p.$("#emailrule2")).toBeTruthy();
