@@ -104,7 +104,7 @@ describe("joining: personal link, waiting, removed, cancelled", () => {
     const first = await phoneAt(o, `/z?e=PG-TK2&t=${tk}`); await first.waitFor((x) => /Your personal link is ready/.test(x)); first.click("#go"); await first.waitFor((x) => SEEN.test(x));
     const calls: Call[] = []; const p = await phoneAt(o, `/z?e=PG-TK2&t=${tk}`, calls);
     await p.waitFor((x) => /Your personal link is ready/.test(x)); p.click("#go");
-    await p.waitFor((x) => /already opened on another phone/.test(x)); expect(!!p.$("#ph")).toBe(true);
+    await p.waitFor((x) => /already open on another phone/.test(x)); expect(!!p.$("#ph")).toBe(true);
     { const ph = p.$("#ph") as any; if (ph) ph.value = "9822211111"; const nm = p.$("#nm") as any; if (nm) nm.value = "Asha"; } p.click("#go");
     await p.waitFor(() => calls.filter((c) => c.m === "POST" && /\/join$/.test(c.u)).length >= 2);
     const again = calls.filter((c) => c.m === "POST" && /\/join$/.test(c.u))[1]!; expect(again.b.token).toBe(tk); expect(again.b.phone).toBe("9822211111");
@@ -183,7 +183,7 @@ describe("My invites on the guest's phone", () => {
     // it really reached the server's list for this guest
     const l = await o.json(await o.api("GET", "/api/z/PG-MI1/people", undefined, o.token)); expect(l.people.some((x: any) => x.name === "Kiran")).toBe(true);
     p.click("[data-mirm]"); await p.waitFor((x) => /Yes, remove/.test(x)); p.click("[data-miyes]");
-    await p.waitFor((x) => /Removed\. Your place is open again/.test(x), 20_000);
+    await p.waitFor((x) => /Removed\. You can add another participant/.test(x), 20_000);
     const l2 = await o.json(await o.api("GET", "/api/z/PG-MI1/people", undefined, o.token)); expect(l2.people.find((x: any) => x.name === "Kiran").status).toBe("removed");
     expect(p.errors).toEqual([]);
   });

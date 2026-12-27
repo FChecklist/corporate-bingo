@@ -1712,7 +1712,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   }
   if (action === "clone" && req.method === "POST") { // "Create a new game like this one": Organizer and Host (equal rights), never an AI key or a Co-host (clone.ts)
     if (!can(a, e, true)) return deny(a);
-    return cloneGame(env, e, (await body(req, 512)) ?? {}, now, (env as PayEnv).PUBLIC_ORIGIN ?? new URL(req.url).origin, (n) => spend(env, now, n), json);
+    return cloneGame(env, e, (await body(req, 512)) ?? {}, now, (env as PayEnv).PUBLIC_ORIGIN ?? new URL(req.url).origin, (n) => spend(env, now, n), json, { cohostLinks: true });
   }
   if (action === "cohost" && req.method === "GET") { // the small game header a Co-host sees: no names, no list, no settings
     if (!a.plat && !(a.org && a.org === e.org)) return deny(a);
@@ -1788,9 +1788,9 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       const hadK4 = !!(await env.DB.prepare("SELECT 1 AS x FROM consent_log WHERE kind='K4' AND ref=? AND subject IN (?,?)").bind(eid, have.pid, await pidOf(ph)).first()); // already ticked when this person first came in
       if (!hadK4 && ck) return ck;
       if (have.seat && have.dev && have.dev !== dev) {
-        if (idHit) return json({ error: "This Employee, Associate, Vendor or Member ID already has a card on another phone. A card plays on one phone only. If it is you on a new phone, ask your organizer to move your card to this phone.", code: "id-used" }, 423);
-        if (tok && !typedPh) return json({ error: "This link was already opened on another phone. If you are someone else, type your own mobile number to ask to join. If it is you on a new phone, ask whoever invited you to send the link again.", code: "link-used", needPhone: true }, 423);
-        return json({ error: "This card was opened in a different browser or app (or on another phone). A card plays on one device only. Open your link in the same browser or app you used first. If you cannot, ask your organizer to move your card to this phone.", code: "other-phone" }, 423);
+        if (idHit) return json({ error: "This Employee, Associate, Vendor or Member ID already has a card on another phone. A card plays on one phone only. If this is you, ask the Organizer to confirm: they press Move to this phone.", code: "id-used" }, 423);
+        if (tok && !typedPh) return json({ error: "This link is already open on another phone. If this is you, ask the Organizer to confirm: they press Move to this phone. If you are someone else, type your own mobile number to ask to join.", code: "link-used", needPhone: true }, 423);
+        return json({ error: "This card is already open on another phone, or in a different browser or app. A card plays on one device only. Open your link in the same browser or app you used first. If this is you, ask the Organizer to confirm: they press Move to this phone.", code: "other-phone" }, 423);
       }
       if (have.seat && !have.dev && dev && (await env.DB.prepare("SELECT 1 AS x FROM seat WHERE eid=? AND dev=?").bind(eid, dev).first())) return json({ error: "This phone already holds a card in this game. One phone, one card. Ask the person to open the link on their own phone.", code: "device-used" }, 409);
       if (have.seat && !have.dev && !dev) return json({ error: "Please refresh this page and try again." }, 400); // an unbound card is handed over only to a phone that proves its device, like a new person
@@ -1866,7 +1866,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     await addSeat(ph, pii, dev, lateRound, { inv, cat: inv !== null ? cat : null, src: srcOf(inviter), ownerId: inviter, guardId, guardLimit, role });
     const row = await env.DB.prepare("SELECT p.pid AS pid, s.dev AS dev, s.jr AS jr, s.role AS role FROM participant p LEFT JOIN seat s ON s.eid=p.eid AND s.pid=p.pid WHERE p.eid=? AND p.phone_hash=?").bind(eid, ph).first<{ pid: string; dev: string | null; jr: number | null; role: string | null }>();
     if (!row) return (await env.DB.prepare("SELECT 1 AS x FROM seat WHERE eid=? AND dev=?").bind(eid, dev).first()) ? json({ error: "This phone already holds a card in this game. One phone, one card.", code: "device-used" }, 409) : guardId !== null ? wait(true, guardLimit) : json({ error: "This game is full." }, 409); // lost a race for the last place
-    if (row.dev && row.dev !== dev) return json({ error: "This card was opened in a different browser or app (or on another phone). A card plays on one device only. Open your link in the same browser or app you used first. If you cannot, ask your organizer to move your card to this phone.", code: "other-phone" }, 423);
+    if (row.dev && row.dev !== dev) return json({ error: "This card is already open on another phone, or in a different browser or app. A card plays on one device only. Open your link in the same browser or app you used first. If this is you, ask the Organizer to confirm: they press Move to this phone.", code: "other-phone" }, 423);
     if (!ck) await k4(row.pid);
     return reply(row.pid, { jr: row.jr ?? 0, ...(row.role ? { role: row.role } : {}) });
   }
@@ -1922,10 +1922,17 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const b = await body(req);
     const seatNo = Number.isInteger(b?.seat) && b.seat > 0 ? (b.seat as number) : 0;
     if (a.kind === "ai" && !seatNo) return CONSOLE_ONLY(); // an AI names the card by its number, never by a mobile number
-    const ph = seatNo ? "" : await phoneHash(b?.phone);
-    if (!seatNo && !ph) return json({ error: "Enter a valid mobile number." }, 400);
+    // REG-S1320: in an ID-only game there is no mobile number, so the Organizer names the person by their ID (same cleaning as joining).
+    let idPh = "", idHit = "";
+    if (!seatNo && typeof b?.empId === "string" && b.empId.trim()) {
+      const vf = verifyOf(e), idNorm = normId(b.empId, vf.idKind, (e as any)?.created_ms);
+      if (idNorm) { idHit = (await personByEmpId(env, eid!, idNorm, legacyEmpFor(b.empId, e)))?.ph ?? ""; idPh = idHit || (await empHashOf(env, idNorm)); }
+    }
+    // a short number can be an ID or a mobile number: the box sends it as both, and a person listed under that ID wins
+    const ph = seatNo ? "" : idHit || (await phoneHash(b?.phone)) || idPh;
+    if (!seatNo && !ph) return json({ error: "Enter their ID, their mobile number, or # and their card number." }, 400);
     if (!(await spend(env, now))) return BUSY();
-    const r = seatNo ? await env.DB.prepare("UPDATE seat SET dev=NULL WHERE eid=? AND seq=?").bind(eid, seatNo).run() : await env.DB.prepare("UPDATE seat SET dev=NULL WHERE eid=? AND ph=?").bind(eid, ph).run();
+    const r = seatNo ? await env.DB.prepare("UPDATE seat SET dev=NULL WHERE eid=? AND seq=?").bind(eid, seatNo).run() : await env.DB.prepare("UPDATE seat SET dev=NULL WHERE eid=? AND ph IN (?,?)").bind(eid, ph, idPh || ph).run();
     return (r.meta?.changes ?? 0) > 0 ? json({ ok: true }) : json({ error: "That number has not joined this game." }, 404);
   }
   if (action === "claims" && req.method === "POST") {
@@ -2241,7 +2248,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const listed = await env.DB.prepare("SELECT COUNT(*) AS c FROM person WHERE eid=? AND status<>'removed'").bind(eid).first<{ c: number }>().catch(() => null); // people on the lists who have not come in yet count too
     if (next.cap < Math.max(have?.c ?? 0, listed?.c ?? 0)) return json({ error: "The limit cannot be lower than the people already on the list." }, 409);
     { const cur = verifyOf(e), nk = vc.cfg.idKind === "email" ? "email" : "emp", nm = vc.cfg.verify ?? "mobile"; // what people are asked for decides how their identity is stored: it cannot change once anyone is listed or has joined
-      if ((cur.idKind !== nk || cur.mode !== nm) && (await anyoneHoldsIdHash(env, eid!))) return json({ error: cur.idKind !== nk ? "You already have people listed. Start a new game to use a different kind of ID." : "You already have people listed. Start a new game to use a different way of asking for Employee IDs.", code: "id-kind-locked" }, 409); }
+      if ((cur.idKind !== nk || cur.mode !== nm) && (await anyoneHoldsIdHash(env, eid!))) return json({ error: cur.idKind !== nk ? "You already have people listed. Start a new game to use a different kind of ID." : "You already have people listed. Start a new game to use a different way of asking for Employee, Associate, Vendor or Member IDs.", code: "id-kind-locked" }, 409); }
     if (!(await spend(env, now))) return BUSY();
     await env.DB.prepare("UPDATE engagement SET start_round=?, call_seconds=?, cap=?, closed=?, tickets=?, config=?, cohost_limit=? WHERE id=?").bind(next.start_round, next.call_seconds, next.cap, next.closed, vc.cfg.tickets, cfgJson(vc.cfg), next.cohost_limit, eid).run();
     if (next.start_round !== e.start_round) { // a new time: for a game nobody paid for, the erasure clock follows it (the lifecycle tick re-reads the schedule), and the date has been chosen

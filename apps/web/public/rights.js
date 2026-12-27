@@ -67,12 +67,12 @@
 
   function leaveDialog() {
     const who = WHO(); if (!who) return;
-    const d = open('<h2 id="rt-title">Leave this game?</h2><p>Your name and your place are deleted from the system now. You cannot undo this.</p><p class="rt-err" id="rt-err" role="alert"></p>' +
+    const d = open('<h2 id="rt-title">Leave this game?</h2><p>Your name and your entry are deleted from the system now. You cannot undo this.</p><p class="rt-err" id="rt-err" role="alert"></p>' +
       '<div class="rt-row"><button class="rt-b bad" id="rt-yes" type="button">Yes, leave the game</button><button class="rt-b alt" id="rt-no" type="button" autofocus>No, stay</button></div>');
     d.querySelector("#rt-no").onclick = close;
     d.querySelector("#rt-yes").onclick = async () => {
       const b = d.querySelector("#rt-yes"); b.disabled = true;
-      try { const r = await post(who.eid, "leave", { pid: who.pid, device: who.device }); forgetThisPhone(who); finished(r.message || "You have left the game. Your name and your place were deleted."); }
+      try { const r = await post(who.eid, "leave", { pid: who.pid, device: who.device }); forgetThisPhone(who); finished(r.message || "You have left the game. Your name and your entry were deleted."); }
       catch (e) { b.disabled = false; d.querySelector("#rt-err").textContent = e.message; }
     };
   }
@@ -92,7 +92,7 @@
       '<label><input type="radio" name="rt-kind" value="nomination"> Name another person who can use these rights for me</label></fieldset>' +
       '<div id="rt-notebox" hidden><label for="rt-note" id="rt-notelabel" style="display:block;padding:0">What should be corrected?</label><textarea id="rt-note" maxlength="300"></textarea></div>' +
       '<p id="rt-nom" hidden>To name the person, write to <a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a> with their name and how to reach them. Press Send so that the organizer and Corporate Bingo know you did.</p>' +
-      '<p id="rt-warn" hidden><b>Deleting removes your name and your place now. You cannot undo this.</b></p>' +
+      '<p id="rt-warn" hidden><b>Deleting removes your name and your entry now. You cannot undo this.</b></p>' +
       '<p class="rt-err" id="rt-err" role="alert"></p><div class="rt-row"><button class="rt-b" id="rt-send" type="submit">Send</button><button class="rt-b alt" id="rt-cancel" type="button">Close</button></div></form><div id="rt-result" aria-live="polite"></div>');
     const form = d.querySelector("#rt-form"); let chosen = "access"; const kindOf = () => chosen;
     const sync = () => { const k = kindOf(); d.querySelector("#rt-notebox").hidden = k !== "correction"; d.querySelector("#rt-warn").hidden = k !== "erasure"; d.querySelector("#rt-nom").hidden = k !== "nomination"; d.querySelector("#rt-send").textContent = k === "erasure" ? "Delete me now" : "Send"; };

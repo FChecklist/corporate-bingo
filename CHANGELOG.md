@@ -2,6 +2,16 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.9.13 - 28 Dec 2026
+
+Not deployed by this change. No switch, price, key or payment setting change. No D1 migration.
+
+- A new game made from an old one copies the settings. Co-hosts the old game still holds come with new links. It no longer copies the people list.
+- On a second phone the message asks you to check with the Organizer, who has a Move to this phone button.
+- The game log says whether the Host or the Organizer paused and resumed.
+- The long form of the ID name is used on the game screens.
+- For the team: Phase 1 batch 2 (REG-S0449, S0639, S1292, S1303, S1316, S1320).
+
 ## 1.9.12 (28 Dec 2026) - Phase 1 batch 1.
 
 Not deployed by this change. No switch, price, key or payment setting change.
