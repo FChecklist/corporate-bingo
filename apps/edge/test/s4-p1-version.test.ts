@@ -1,6 +1,7 @@
 // REG-S0486: the /changes page of this game lists the current release, the one the footers print.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+// @ts-ignore: a plain JS build helper without type declarations
 import { changesHtml } from "../../../pages/changes.mjs";
 
 const root = (f: string) => readFileSync(new URL("../../../" + f, import.meta.url), "utf8");

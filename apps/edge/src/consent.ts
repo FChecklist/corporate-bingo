@@ -39,7 +39,7 @@ const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { sta
 export function consentMissing(b: any, kind: ConsentKind): Response | null {
   const c = b?.consent, need = boxesOf(kind);
   const given: unknown[] = Array.isArray(c?.boxes) ? c.boxes : [];
-  if (c && typeof c === "object" && c.v === CONSENT_VERSION && need.length > 0 && need.every((id) => given.includes(id))) return null;
+  if (c && typeof c === "object" && (c.v === CONSENT_VERSION || c.v === "2026-12-12" /* a phone still holding the last consent.js */) && need.length > 0 && need.every((id) => given.includes(id))) return null;
   return json({ error: "Please press the button again to go on.", code: "consent-required", kind, version: CONSENT_VERSION }, 400);
 }
 

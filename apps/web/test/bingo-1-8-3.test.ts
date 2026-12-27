@@ -16,7 +16,7 @@ describe("fix 1: the Bingo Terms version is shown where consent is shown", () =>
   test("every consent notice shows Corporate Bingo Terms, Version = TERMS_VERSION (2026-12-05), under the unchanged notice line", () => {
     const win: any = new Window({ url: "http://localhost/" });
     new Function("window", "document", rd("consent.js"))(win, win.document);
-    expect(TERMS_VERSION).toBe("2026-12-12");
+    expect(TERMS_VERSION).toBe("2026-12-27");
     for (const kind of ["K1", "K2", "K3", "K4", "K5", "K6"]) {
       const host = win.document.createElement("div"); host.innerHTML = win.CBConsent.html(kind); win.document.body.appendChild(host);
       expect([kind, host.querySelector(".cbc-ver")?.textContent]).toEqual([kind, `Corporate Bingo Terms, Version ${TERMS_VERSION}`]);
@@ -57,7 +57,7 @@ describe("1.9.12 version pin (strict)", () => {
     // If someone changes the release number, date or time, these lines must be changed on purpose, so a silent drift cannot pass.
     const vj = JSON.parse(readFileSync(ROOT_VERSION_JSON, "utf8"));
     expect(vj.version).toBe("1.9.12");
-    expect(vj.date).toBe("2026-12-25");
-    expect(vj.releasedAtIST).toBe("2026-12-25T14:12:19+05:30");
+    expect(vj.date).toBe("2026-12-27");
+    expect(vj.releasedAtIST).toBe("2026-12-27T22:30:00+05:30");
   });
 });
