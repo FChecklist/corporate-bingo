@@ -33,7 +33,7 @@ ${facts}
 </ol>
 <div class="note"><b>Honest limits.</b> The words are "designed to follow", never "certified": there is no outside certification. Cheating is called "very hard", never "impossible". If something is not listed here, the answer is that it is not known, and you can write in.</div>
 <p>More detail: <a href="/legal.html#privacy">Rules and privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/legal-position">Legal position</a> &middot; <a href="/dpa">Data processing</a> &middot; <a href="/subprocessors">Sub-processors</a> &middot; <a href="/guide">Guide</a> &middot; <a href="https://console.corporatetambola.com/?from=bingo&amp;visit=first&amp;demo=bingo">Free up to 10 people</a></p>
-<p>Questions or requests: the Grievance Officer, <a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a>. Replies are sent within 30 days.</p>
+<p>Questions or requests: the Grievance Officer, <a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a>. Replies are sent within 7 days.</p>
 </main>
 ${SHELL_FOOTER}
 </body></html>

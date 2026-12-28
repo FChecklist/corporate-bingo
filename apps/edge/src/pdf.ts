@@ -8,10 +8,15 @@ type Font = "F1" | "F2" | "F3" | "F4"; // Helvetica, Helvetica-Bold, Courier, Co
 const BASE: Record<Font, string> = { F1: "Helvetica", F2: "Helvetica-Bold", F3: "Courier", F4: "Courier-Bold" };
 const CHAR_W: Record<Font, number> = { F1: 0.49, F2: 0.55, F3: 0.6, F4: 0.6 }; // average glyph width in em, used for wrapping and alignment
 
-const MAP: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...", "₹": "INR ", " ": " ", "→": "->", "•": "*", "\t": " " };
+const MAP: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...", "₹": "\u0001", "\u0001": "\u0001", " ": " ", "→": "->", "•": "*", "\t": " " };
 /** Text as the PDF will show it: Latin-1 only (other letters become "?"), no control characters. */
 export const latin1 = (s: string) => Array.from(String(s)).map((c) => (MAP[c] ?? (c.charCodeAt(0) < 32 ? " " : c.charCodeAt(0) <= 255 ? c : "?"))).join("");
 const esc = (s: string) => latin1(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+// The standard PDF fonts have no rupee sign, so it is drawn by a tiny font of our own (/F5, one shape, as wide as a Courier letter so tables stay lined up).
+const RUPEE_SHAPE = "600 0 0 0 600 720 d1 60 650 480 70 re f 60 510 480 70 re f 200 720 m 370 720 450 640 450 535 c 450 430 360 360 210 360 c 90 360 l 90 430 l 210 430 l 300 430 360 475 360 535 c 360 605 300 650 200 650 c f 90 360 m 195 360 l 465 0 l 355 0 l f";
+const RUPEE_CMAP = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Rupee def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <01> <20B9> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end";
+/** The inside of a "( ... ) Tj" for text in font /f: each rupee sign switches to /F5 for one glyph and back. */
+const shown = (s: string, f: string, size: number) => esc(s).split("\u0001").join(`) Tj /F5 ${num(size)} Tf <01> Tj /${f} ${num(size)} Tf (`);
 const num = (n: number) => (Math.round(n * 100) / 100).toString();
 const col = (c: Rgb) => `${num(c[0])} ${num(c[1])} ${num(c[2])}`;
 
@@ -35,7 +40,7 @@ export class PdfDoc {
   line(x1: number, y1: number, x2: number, y2: number, c: Rgb = GREY, w = 0.5) { this.cur.push(`${col(c)} RG ${num(w)} w ${num(x1)} ${num(y1)} m ${num(x2)} ${num(y2)} l S`); }
   private put(str: string, x: number, y: number, o: TextOpts) {
     const f = o.font ?? "F1", sz = o.size ?? 10;
-    this.cur.push(`BT /${f} ${num(sz)} Tf ${col(o.color ?? INK)} rg ${num(x)} ${num(y)} Td (${esc(str)}) Tj ET`);
+    this.cur.push(`BT /${f} ${num(sz)} Tf ${col(o.color ?? INK)} rg ${num(x)} ${num(y)} Td (${shown(str, f, sz)}) Tj ET`);
   }
   /** Characters of the given font and size that fit in `w` points. */
   fit(w: number, font: Font = "F1", size = 10) { return Math.max(8, Math.floor(w / (CHAR_W[font] * size))); }
@@ -108,6 +113,13 @@ export class PdfDoc {
     const objs: string[] = [];
     const add = (s: string) => { objs.push(s); return objs.length; };
     const fonts = (["F1", "F2", "F3", "F4"] as Font[]).map((f) => add(`<< /Type /Font /Subtype /Type1 /BaseFont /${BASE[f]} /Encoding /WinAnsiEncoding >>`));
+    // The rupee font is added only when a page really shows a rupee sign, so every other report is byte-for-byte as before.
+    let rupee = 0;
+    if (latin1(this.footer).includes("\u0001") || pages.some((p) => p.some((l) => l.includes(" Tj /F5 ")))) {
+      const proc = add(`<< /Length ${RUPEE_SHAPE.length} >>\nstream\n${RUPEE_SHAPE}\nendstream`);
+      const toUni = add(`<< /Length ${RUPEE_CMAP.length} >>\nstream\n${RUPEE_CMAP}\nendstream`);
+      rupee = add(`<< /Type /Font /Subtype /Type3 /FontBBox [0 0 600 720] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << /rupee ${proc} 0 R >> /Encoding << /Type /Encoding /Differences [1 /rupee] >> /FirstChar 1 /LastChar 1 /Widths [600] /Resources << >> /ToUnicode ${toUni} 0 R >>`);
+    }
     const imgId = this.img ? add(`<< /Type /XObject /Subtype /Image /Width ${this.img.w} /Height ${this.img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length ${this.img.hex.length + 1} >>
 stream
 ${this.img.hex}>
@@ -115,10 +127,10 @@ endstream`) : 0;
     const pagesId = objs.length + 1 + pages.length * 2; // catalog and page tree come after the pages
     const pageIds: number[] = [];
     pages.forEach((content, i) => {
-      const foot = `BT /F1 7.5 Tf ${col(GREY)} rg ${num(this.M)} 26 Td (${esc(this.footer)}) Tj ET BT /F1 7.5 Tf ${col(GREY)} rg ${num(this.W - this.M - 60)} 26 Td (${esc(`page ${i + 1} of ${pages.length}`)}) Tj ET`;
+      const foot = `BT /F1 7.5 Tf ${col(GREY)} rg ${num(this.M)} 26 Td (${shown(this.footer, "F1", 7.5)}) Tj ET BT /F1 7.5 Tf ${col(GREY)} rg ${num(this.W - this.M - 60)} 26 Td (${esc(`page ${i + 1} of ${pages.length}`)}) Tj ET`;
       const stream = content.join("\n") + "\n" + foot + (i === 0 ? "\n" + pdfMark(this.W, this.H) : "");
       const cid = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
-      pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${num(this.W)} ${num(this.H)}] /Resources << /Font << ${fonts.map((id, k) => `/F${k + 1} ${id} 0 R`).join(" ")} >>${imgId ? ` /XObject << /Im1 ${imgId} 0 R >>` : ""} >> /Contents ${cid} 0 R >>`));
+      pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${num(this.W)} ${num(this.H)}] /Resources << /Font << ${fonts.map((id, k) => `/F${k + 1} ${id} 0 R`).join(" ")}${rupee ? ` /F5 ${rupee} 0 R` : ""} >>${imgId ? ` /XObject << /Im1 ${imgId} 0 R >>` : ""} >> /Contents ${cid} 0 R >>`));
     });
     const tree = add(`<< /Type /Pages /Kids [${pageIds.map((i) => `${i} 0 R`).join(" ")}] /Count ${pages.length} >>`);
     const cat = add(`<< /Type /Catalog /Pages ${tree} 0 R >>`);

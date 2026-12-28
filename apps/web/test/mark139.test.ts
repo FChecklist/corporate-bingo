@@ -7,7 +7,7 @@ const ROOT = join(import.meta.dir, "../../..");
 const PUB = join(ROOT, "apps/web/public");
 const MARK = '<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true"><span>१३९</span></div>';
 const RULE1 = '.mark139{position:absolute;top:0;left:0;right:0;margin:0;padding:1px 0 0;text-align:center;line-height:1;pointer-events:none;user-select:none;z-index:2147483647;font-family:"Noto Sans Devanagari","Mukta","Nirmala UI","Mangal","Kohinoor Devanagari","Devanagari Sangam MN",sans-serif;font-size:6px;font-weight:700;color:#0B2A6B}';
-const RULE2 = ".mark139 span{display:inline-block;border-bottom:.5px solid #7A1010;padding-bottom:.5px}";
+const RULE2 = ".mark139 span{display:inline-block;border-bottom:.5px solid #7A1010;padding-bottom:.5px;padding-left:3px;padding-right:3px;background:#FFFAF2;border-radius:2px}";
 const MARK_RE = /<div class="mark139[^"]*"[^>]*><span[^>]*>([^<]*)<\/span><\/div>/g;
 const innerText = (html: string) => [...html.matchAll(new RegExp(MARK_RE.source, "g"))].map((m) => m[1]).join("|");
 const read = (p: string) => readFileSync(p, "utf8");
