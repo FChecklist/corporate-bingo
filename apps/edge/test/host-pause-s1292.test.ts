@@ -56,6 +56,7 @@ describe("REG-S1292: the Host's own pause key", () => {
     expect(pausedAt(st, st.intervals[0]!.start)).toBe(true);
     expect(pausedAt(st, st.intervals[0]!.end)).toBe(false);
     // once used, the key stays: a different key would make phones that join later refuse the whole log
+    expect((await call("POST", "/api/z/HP-1/control/hostoffer", { publicKey: publicKeyFromSecret(HOST2) }, host)).status).toBe(200);
     const swap = await call("PUT", "/api/z/HP-1/control/hostkey", { publicKey: publicKeyFromSecret(HOST2) }, master);
     expect(swap.status).toBe(409);
     expect((await j(swap)).error).toMatch(/cannot be changed/);
@@ -72,18 +73,74 @@ describe("REG-S1292: the Host's own pause key", () => {
   });
 
   test("a phone that opened the game before the approval learns the Host key and follows the Host's pause", async () => {
-    const { master } = await setup(NEW, "HP-3");
+    const { master, host } = await setup(NEW, "HP-3");
     let mono = 0;
     const store = new Map<string, string>();
     const phone = new PhoneRuntime("HP-3", { mono: () => mono, store: { get: (k: string) => store.get(k) ?? null, set: (k: string, v: string) => { store.set(k, v); } }, api: async () => j(await call("GET", "/api/z/HP-3/control")) } as any);
     const poll = async (now: number) => { mono += 100_000; await (phone as any).pollControl(roundAt(now)); };
     await poll(NEW);
     expect(phone.tracker!.cfg.hostKey).toBeUndefined();
+    expect((await call("POST", "/api/z/HP-3/control/hostoffer", { publicKey: publicKeyFromSecret(HOST) }, host)).status).toBe(200);
     expect((await call("PUT", "/api/z/HP-3/control/hostkey", { publicKey: publicKeyFromSecret(HOST) }, master)).status).toBe(200);
     expect((await send("HP-3", HOST, "pause", NEW)).status).toBe(200);
     await poll(NEW + 3_000);
     expect(phone.tracker!.log.map((m) => m.action)).toEqual(["pause"]);
     expect(phone.tracker!.state.intervals).toHaveLength(1);
     expect(phone.tracker!.mode(roundAt(NEW + 3_000))).toBe("live");
+  });
+
+  const approve = async (id: string, master: string, host: string) => {
+    expect((await call("POST", `/api/z/${id}/control/hostoffer`, { publicKey: publicKeyFromSecret(HOST) }, host)).status).toBe(200);
+    expect((await call("PUT", `/api/z/${id}/control/hostkey`, { publicKey: publicKeyFromSecret(HOST) }, master)).status).toBe(200);
+  };
+  /** A message with rounds of the sender's own choosing. */
+  const forge = async (id: string, secret: string, action: ControlAction, signed: number, at: number, until?: number) => {
+    const f = (await readPublished(kv(), id))!;
+    return call("POST", `/api/z/${id}/control`, { message: signControlWithSecret(secret, { engagementId: id, seq: f.messages.length + 1, action, atBeaconRound: at, signedAtRound: signed, ...(until === undefined ? {} : { untilRound: until }) }) }, undefined, NEW);
+  };
+
+  test("a Host cannot backdate, post-date or stretch a pause: the store checks its own clock", async () => {
+    const { master, host } = await setup(NEW, "HP-4");
+    await approve("HP-4", master, host);
+    const now = roundAt(NEW), lead = (await readPublished(kv(), "HP-4"))!.leadRounds;
+    for (const [signed, at, until] of [
+      [now - 600, now - 600 + lead, undefined], // backdated: takes effect in the past
+      [now - 600, now + lead, undefined], // signed long ago
+      [now, now + lead + 600, undefined], // saved for later
+      [now + 600, now + 600 + lead, undefined], // signed in the future
+      [now, now + lead, now + lead + 28_000], // a pause of a whole day
+    ] as const) {
+      const r = await forge("HP-4", HOST, "pause", signed, at, until);
+      expect([signed - now, at - now, r.status]).toEqual([signed - now, at - now, 422]);
+      expect((await j(r)).error).toMatch(/press it again/);
+    }
+    expect((await readPublished(kv(), "HP-4"))!.messages).toEqual([]);
+    expect((await forge("HP-4", HOST, "pause", now - 2, now - 2 + lead, now - 2 + lead + 600)).status).toBe(200); // a phone a few seconds behind is fine
+  });
+
+  test("a removed Host is refused, and what they did earlier still reads on every phone", async () => {
+    const { master, host } = await setup(NEW, "HP-5");
+    await approve("HP-5", master, host);
+    expect((await send("HP-5", HOST, "pause", NEW)).status).toBe(200);
+    const id = (await j(await call("GET", "/api/org/team", undefined, master))).hosts[0].id;
+    expect((await call("POST", "/api/org/team/retire", { id }, master)).status).toBe(200);
+    const r = await send("HP-5", HOST, "resume", NEW + 120_000);
+    expect(r.status).toBe(403);
+    expect((await j(r)).error).toMatch(/no longer on the team/);
+    const f = (await readPublished(kv(), "HP-5"))!;
+    expect(f.hostKey).toBe(publicKeyFromSecret(HOST));
+    expect(f.messages.map((m) => m.by)).toEqual(["host"]);
+    expect((await send("HP-5", ORG, "resume", NEW + 120_000)).status).toBe(200); // the Organizer goes on as before
+  });
+
+  test("a Host who opened the game first holds the main key and keeps every button, until removed", async () => {
+    const { master, host } = await setup(NEW, "HP-6-0");
+    expect((await call("POST", "/api/z", { id: "HP-6", startRound: roundAt(NEW) + 2400, callSeconds: 12, cap: 100 }, master)).status).toBe(200);
+    expect((await call("PUT", "/api/z/HP-6/control/key", { publicKey: publicKeyFromSecret(ORG) }, host)).status).toBe(200);
+    expect((await send("HP-6", ORG, "pause", NEW)).status).toBe(200);
+    expect((await send("HP-6", ORG, "stop", NEW)).status).toBe(200); // End the game, as today
+    const id = (await j(await call("GET", "/api/org/team", undefined, master))).hosts[0].id;
+    expect((await call("POST", "/api/org/team/retire", { id }, master)).status).toBe(200);
+    expect((await send("HP-6", ORG, "resume", NEW + 120_000)).status).toBe(403);
   });
 });

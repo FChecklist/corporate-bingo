@@ -33,6 +33,10 @@ const hdr = (a: Auth) => ({ "content-type": "application/json", authorization: `
 const offered = new Map<string, number>();
 
 const TBControl = {
+  /** Does this browser hold the game's main signing key? (A Host who opened the game first does.) */
+  async holdsMain(code: string, pubKey: string | undefined): Promise<boolean> {
+    try { const k = await get(code); return !!pubKey && !!k && k.publicKeyHex === pubKey; } catch { return false; }
+  },
   /** Make sure this engagement has a key registered. Call once while the engagement is still open. Returns false if this browser lacks the key. */
   async ensureKey(code: string, a: Auth, profile: "standard" | "fast" = "standard"): Promise<{ ok: boolean; created?: boolean; reason?: string }> {
     const base = a.base ?? "";

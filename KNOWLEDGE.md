@@ -2,7 +2,7 @@
 
 **1.11.1** (29 Dec 2026, not deployed by this change): Games made from 29 Dec 2026, 12:15 am IST call the numbers in US English. Older games keep the voice they had. The waiting list now says "Nobody is left out." The ID question in set-up names all the kinds of ID: Employee, Associate, Vendor or Member ID, or Email ID. Terms: the link to the game report goes to the Organizer and the Hosts. The summary file for search and AI tools gives US dollar prices first. An invoice now says "GST is not applicable".
 
-**Version 1.12.0** (29 Dec 2026, not deployed by this change; games made from 29 Dec 2026 6 am IST have Host Pause and Resume with the Host's own key, approved by the Organizer, see apps/edge/src/hostpause.ts).
+**Version 1.12.0** (29 Dec 2026, not deployed by this change; games made from 29 Dec 2026 12 noon IST have Host Pause and Resume with the Host's own key, approved by the Organizer, see apps/edge/src/hostpause.ts).
 
 Before that: Version **1.11.2** (29 Dec 2026, not deployed by this change): The small mark at the top of pages is easier to read on dark backgrounds. The pricing pages no longer mark one size as "Most chosen". The game report PDF shows the rupee sign.
 
