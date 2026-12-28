@@ -36,7 +36,7 @@
     // Plain-English note: at the payment step (K3) the approved sentence itself is shown above the usual line, so the
     // proof the server keeps (the hash of this exact sentence, apps/edge/src/consent.ts) is of words the buyer really saw.
     const agreed = kind === "K3" || kind === "K4ID" || kind === "K6ID" ? `<p class="cbc-agree" data-cbc-text="${kind}">${esc(C.text[kind].A)}</p>` : "";
-    return `<div class="cbc" data-cbc="${esc(kind)}" role="note">${agreed}<p class="cbc-note">By continuing, you agree to the <a href="${DOC}/terms#terms" target="_blank" rel="noopener">Terms and Conditions</a>, <a href="${DOC}/privacy#privacy" target="_blank" rel="noopener">Privacy and Data</a>, and <a href="${DOC}/terms#game-rules" target="_blank" rel="noopener">Game rules</a>.</p><p class="cbc-ver">Corporate Bingo Terms, Version ${esc(C.version)}</p></div>`;
+    return `<div class="cbc" data-cbc="${esc(kind === "K6ID" ? "K6" : kind)}" role="note">${agreed}<p class="cbc-note">By continuing, you agree to the <a href="${DOC}/terms#terms" target="_blank" rel="noopener">Terms and Conditions</a>, <a href="${DOC}/privacy#privacy" target="_blank" rel="noopener">Privacy and Data</a>, and <a href="${DOC}/terms#game-rules" target="_blank" rel="noopener">Game rules</a>.</p><p class="cbc-ver">Corporate Bingo Terms, Version ${esc(C.version)}</p></div>`;
   };
   /** Going ahead is the agreement: every point counts as agreed. */
   C.ticked = (root, kind) => Object.keys(C.text[kind] || {});

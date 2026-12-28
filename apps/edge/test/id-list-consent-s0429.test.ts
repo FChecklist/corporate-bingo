@@ -44,6 +44,7 @@ describe("REG-S0429: the ID-list agreement", () => {
     expect(C.text.K6ID.A).toBe(SENTENCE);
     expect((TEXT as any).K6ID.A).toBe(SENTENCE);
     expect(C.html("K6ID")).toContain(`data-cbc-text="K6ID">${SENTENCE}</p>`);
+    expect(C.html("K6ID")).toContain('data-cbc="K6"'); // the add button is wired by the K6 point
     expect(C.payload(null, "K6ID")).toMatchObject({ v: ID_LIST_CONSENT_VERSION, boxes: ["A"] });
     expect(C.payload(null, "K6").v).toBe(CONSENT_VERSION);
     expect(C.text.K6.A).toBe("I am allowed to use these names and numbers for this game. The people have been told."); // old text untouched
