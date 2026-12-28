@@ -37,6 +37,7 @@
     if ("brand" in r && !(fromJoin && INFO.brand)) { INFO.brand = cleanBrand(r.brand); if (!DEMO && EID && INFO.brand && INFO.brand.logo !== undefined) { try { store.set("cbz:" + EID + ":brand", JSON.stringify(INFO.brand)); } catch { /* storage full or blocked: the strip just is not kept */ } } } // a join answer carries the brand without its logo: never let it replace the full one read from info
     if ("claimPress" in r) INFO.claimPress = r.claimPress === true; else if ("rewards" in r) INFO.claimPress = false; // games made under the press-Claim rules
     if ("joinPhone" in r) INFO.joinPhone = r.joinPhone === true;
+    if (window.TBAudio && "rewards" in r) TBAudio.us = r.usVoice === true; // REG-S0432: games made after the release are called in US English
     if ("roomMode" in r) { INFO.quiet = r.roomMode === true; if (INFO.quiet && store.get("cbz-sound") === null) { sound = false; if (window.TBAudio) TBAudio.enabled = false; } } // B14: everyone is in one room and the big screen says the numbers: phones start silent unless the person turned sound on
     if ("idOnly" in r || "verify" in r) INFO.idOnly = r.idOnly === true; if ("idJoin" in r || "verify" in r) INFO.idJoin = r.idJoin === true; // ID-only joining: name, location and an ID; no mobile number anywhere
     if ("verify" in r) { INFO.verify = r.verify === "id" || r.verify === "both" ? r.verify : "mobile"; INFO.empOnly = r.employeesOnly === true; INFO.idKind = r.idKind === "email" ? "email" : "emp"; INFO.idClean = r.idClean === true; }

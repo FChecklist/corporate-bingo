@@ -2,7 +2,8 @@
  * Number calling voice: the phone's own speech voice says the letter and the number, twice (no audio files are used).
  *   G 52 -> "Next number is Gee, five two, fifty-two. Gee, fifty-two."      B 7 -> "Next number is Bee, seven. Bee, seven."
  * The words are the same as spokenPhrase() in packages/shared/src/audio.ts (a test keeps the two identical).
- * Voice: the same as Corporate Tambola: Indian English (en-IN), a female voice when the phone has one, otherwise any en-IN, otherwise any English voice. Rate 0.82, pitch 1.05.
+ * Voice: US English (en-US) for games made after the 1.11.1 release (the server says `usVoice`); older games keep Indian English (en-IN). A female voice of that English when
+ * the phone has one, otherwise any voice of that English, otherwise any English voice. Rate 0.82, pitch 1.05.
  */
 (function () {
   const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
@@ -30,13 +31,14 @@
   };
   A.preload = async () => 0; // nothing to download: the voice is the phone's own
 
-  const pickVoice = () => { const vs = speechSynthesis.getVoices(); return vs.find((v) => v.lang === "en-IN" && /female|heera|neerja|veena|raveena|natural|google/i.test(v.name)) || vs.find((v) => v.lang === "en-IN") || vs.find((v) => /^en/.test(v.lang) && /female|zira|samantha|natural/i.test(v.name)) || vs.find((v) => /^en/.test(v.lang)); };
+  const lang = () => (A.us ? "en-US" : "en-IN"); // A.us is set by the game page from what the server says about this game
+  const pickVoice = () => { const vs = speechSynthesis.getVoices(), want = lang(); return vs.find((v) => v.lang === want && /female|heera|neerja|veena|raveena|zira|samantha|natural|google/i.test(v.name)) || vs.find((v) => v.lang === want) || vs.find((v) => /^en/.test(v.lang) && /female|zira|samantha|natural/i.test(v.name)) || vs.find((v) => /^en/.test(v.lang)); };
   A.play = (n) => {
     if (!A.enabled || !window.speechSynthesis) return;
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(phrase(n));
-      u.rate = 0.82; u.pitch = 1.05; u.lang = "en-IN";
+      u.rate = 0.82; u.pitch = 1.05; u.lang = lang();
       const pick = pickVoice(); if (pick) u.voice = pick;
       speechSynthesis.speak(u);
     } catch {}
@@ -46,7 +48,7 @@
     if (!A.enabled || !window.speechSynthesis) return;
     try {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(lead + text); u.rate = 0.9; u.lang = "en-IN";
+      const u = new SpeechSynthesisUtterance(lead + text); u.rate = 0.9; u.lang = lang();
       const pick = pickVoice(); if (pick) u.voice = pick;
       speechSynthesis.speak(u);
     } catch {}
