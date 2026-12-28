@@ -12,6 +12,7 @@
 //   Winners: nobody posts them. Phones report what they worked out and a result is accepted when several different phones agree (winners.ts, quorumFor).
 //   nobody        - phones: join, send claims, read results counts, read the engagement info and the signed control file.
 
+import { NOT_FOR_THIS_MSG, START_LIMIT_MSG, START_MAX_PARTICIPANTS, chooseStart, keepWaitingGames, pressStart, startInfo, startState, type StartRow } from "./manualstart";
 import { zoneTime, tzOfRow } from "./tz";
 import { accountEmail, refusedMail } from "./emailkey";
 import { DEMO_CAP, GRACE_ROUNDS, HOUSE_ORDER, isTimeZone, PRIZE_HOUSES, brandMomentsFor, defaultCfg, validateCfg, BRAND_COLORS, type EngagementCfg } from "../../../packages/beacon/src/config";
@@ -566,6 +567,7 @@ export async function housekeeping(env: Env, now: number): Promise<void> {
 }
 /** Everything the scheduled job does on each call (POST /api/lifecycle/tick), in one place so the lazy tick below runs exactly the same housekeeping. Records when it last ran (`tick_last_ms`). */
 export async function runTick(env: Env, now: number) {
+  try { await keepWaitingGames(env.DB, now); } catch { /* the next tick tries again */ } // manual start (manualstart.ts): a game waiting for its Start press never counts as started
   await adminTick(env.DB, now); // old error counters and old mail events go (admin.ts)
   await remindUnpaid(env, now);
   const ledgerC = await ledgerCTick(env as PayEnv, now); // 1.8.4 (audit 1.8.3 L2): runs whatever PAY_VIA_CONSOLE says; // ledger C -> B: a few commission rows and, every 30 minutes, the monthly figures (ledgerc.ts)
@@ -1405,11 +1407,14 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!sub && req.method === "GET") return sharedRead(req, 1, async () => { // the pause file every phone asks for every few seconds: one answer per place per second is shared by all of them (far fewer database reads); a pause reaches phones at most a second later
       const f0 = await readPublished(kv, cid!);
       const holds = f0 ? await claimHolds(env, cid!, now) : []; /* claim holds ride in the file phones already poll */ const f = f0 && holds.length ? { ...f0, holds } : f0;
-      const ge = await env.DB.prepare("SELECT id, pack, start_round, cancelled_ms, unplayed_ms FROM engagement WHERE id=?").bind(cid).first<{ id: string; pack: number | null; start_round: number; cancelled_ms: number | null; unplayed_ms: number | null }>();
+      const ge = await env.DB.prepare("SELECT id, pack, cap, created_ms, rehearsal_of, start_round, cancelled_ms, unplayed_ms FROM engagement WHERE id=?").bind(cid).first<StartRow>();
+      const mst = ge ? await startState(env.DB, ge, now) : null; // manual start: brings the waiting game's time up to date
       if (ge?.cancelled_ms) return new Response(JSON.stringify({ ...(f ?? {}), cancelled: true }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); // phones and the big screen: "This game was cancelled by the organizer"
       if (ge?.unplayed_ms) return new Response(JSON.stringify({ ...(f ?? {}), didNotStart: true }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); // "This game did not start. Your details have been erased."
       if (ge && ge.pack === 0 && roundMs(ge.start_round) - LOCK_LEAD_MS <= now && (await isPublished(env, ge))) // published, unpaid, start time reached: phones hold, nothing is shown
         return new Response(JSON.stringify({ ...(f ?? {}), locked: true }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } });
+      if (mst?.waiting) // not started yet: phones and the big screen hold until Start is pressed
+        return new Response(JSON.stringify({ ...(f ?? {}), locked: true, waitingStart: true }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } });
       if (f) { // the organizer's latest message rides along with the pause file phones already ask for, so it costs no extra requests
         const an = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`ann/${cid}`).first<{ v: string }>();
         const rxr = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`rx/${cid}`).first<{ v: string }>(); // the Organizer's switch for the corner reactions: off | reduced | full (none set = the page decides)
@@ -1658,11 +1663,12 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       });
     }
   }
-  const m = p.match(/^\/api\/z\/([A-Za-z0-9_-]{4,40})\/(join|rehearsals|rehearsal|rehearsalclose|claims|settle|results|info|participants|erase|discard|reuse|roster|settings|publish|summary|announce|rxmode|unbind|seats|names|mark|won|over|invites|life|vote|confirm|prizes|prizegiven|myprizes|reportlink|person|forget|cohost|cancel-preview|cancel|reopen|clone|leave|datareq|checkin|presence|who|override|gamelog)$/);
+  const m = p.match(/^\/api\/z\/([A-Za-z0-9_-]{4,40})\/(join|rehearsals|rehearsal|rehearsalclose|claims|settle|results|info|participants|erase|discard|reuse|roster|settings|publish|summary|announce|rxmode|unbind|seats|names|mark|won|over|invites|life|vote|confirm|prizes|prizegiven|myprizes|startmode|startgame|reportlink|person|forget|cohost|cancel-preview|cancel|reopen|clone|leave|datareq|checkin|presence|who|override|gamelog)$/);
   if (!m) return json({ error: "Not found", hint: "Read the list of what you can do at /api/z/ai-manifest. Game routes look like /api/z/{id}/summary, /settings, /roster, /participants, /results, /publish." }, 404);
   const [, eid, action] = m;
   const e = await env.DB.prepare("SELECT * FROM engagement WHERE id=?").bind(eid).first<any>();
   if (!e) return json({ error: "No such game." }, 404);
+  const mst = await startState(env.DB, e as StartRow, now); // manual start (REG-S0427): null when the game starts by itself; may move a waiting game's start time ahead
   const digitsOf = (raw: unknown): string | null => { // a number typed with its country code (+65 ..., 0044 ...) may be as short as 8 digits in all: some countries have 5-digit numbers; a number typed without a code is 10 to 15 digits as before
     const s = String(raw ?? ""), d = s.replace(/\D/g, ""), withCode = /^\s*(\+|00)/.test(s), n = withCode && !/^(00)?91/.test(d) ? d.replace(/^00/, "") : d;
     if (n.length < (withCode ? 8 : 10) || n.length > 15) return null;
@@ -1702,6 +1708,20 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   if (e.rehearsal_of && req.method === "POST" && action === "join" && (await rehearsalFinished(env, e, now))) return json({ error: OVER_MSG, code: "rehearsal-over", realId: e.rehearsal_of }, 410); // an ended rehearsal takes nobody in; the page offers the real game
   if (cancelled && req.method === "POST" && action === "join") return json({ error: "This game was cancelled by the organizer.", code: "cancelled", cancelled: true }, 403);
   if (cancelled && req.method !== "GET" && !["erase", "forget", "person", "cancel", "reopen", "clone", "leave", "datareq"].includes(action!)) return json({ error: "This game was cancelled by the organizer.", code: "cancelled", cancelled: true }, 409);
+  if (action === "startmode" && req.method === "POST") { // how the game starts: by itself, or the Organizer or a Host presses Start (manualstart.ts)
+    if (!can(a, e, true)) return deny(a);
+    const sb = await body(req, 512);
+    if (sb?.startMode === "manual" && env.CONTROL_R2) return json({ error: NOT_FOR_THIS_MSG }, 409); // a separately served pause file would not carry the hold signal
+    if (!(await spend(env, now, 2))) return BUSY();
+    const out = await chooseStart(env.DB, e as StartRow, sb?.startMode, now, isDraft);
+    return json(out.body, out.status);
+  }
+  if (action === "startgame" && req.method === "POST") { // the Start press: Organizer and Host only, never an AI key, a work link or a Co-host
+    if (!can(a, e, true)) return deny(a);
+    if (!(await spend(env, now, 2))) return BUSY();
+    const out = await pressStart(env.DB, e as StartRow, a.plat ? "platform" : a.kind!, now);
+    return json(out.body, out.status);
+  }
   if (action === "cancel-preview" && req.method === "GET") { // what cancelling would do, and the refund in numbers: Organizer and Host only
     if (!can(a, e, true)) return deny(a);
     return json(await cancelPreview(env as PayEnv, e, now));
@@ -2042,7 +2062,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ results: (r.results ?? []).map((x: any) => ({ pattern: x.pattern, ordinal: x.ordinal, round: x.round, idx: x.idx, count: JSON.parse(x.pids).length, ...(JSON.parse(x.pids).length ? { winners: JSON.parse(x.pids) } : {}) })) });
   }
   if (action === "info" && req.method === "GET") return json({ ...(await rehearsalFacts(env, e, now)), ...(await endedAtOf(env, e, now)), ...(cancelled ? { cancelled: true, message: "This game was cancelled by the organizer.", cancelledMs: e.cancelled_ms } : {}), ...(didNotStart ? { message: DNS_MSG } : {}), ...(isDraft ? { draft: true } : {}), ...((await isDemo(env.DB, e.id)) ? { demo: true } : {}), ...(unpaid && !isDraft ? { ...(can(a, e) ? { unpaid: true } : {}), locked } : {}),
-    waitingFor: locked ? "organizer" : null, didNotStart, erasureMs: await erasureOf(env, e), ...(await creditFields(env, a, e, unpaid && !cancelled && !didNotStart, now)), ...(!unpaid && !cancelled && can(a, e) ? { moveUntilMs: await paidWindowEndMs(env.DB, e.id) } : {}), startMs: roundMs(e.start_round), cap: e.cap, startRound: e.start_round, callSeconds: e.call_seconds, trackClaims: tracks(e), controlUrl: controlUrl(env, e.id), whoCanJoin: e.closed ? "list" : "anyone", ...pub(e, true), maxInvites: maxInvitesFor(e) });
+    waitingFor: locked ? "organizer" : null, didNotStart, erasureMs: await erasureOf(env, e), ...(await creditFields(env, a, e, unpaid && !cancelled && !didNotStart, now)), ...(!unpaid && !cancelled && can(a, e) ? { moveUntilMs: await paidWindowEndMs(env.DB, e.id) } : {}), startMs: roundMs(e.start_round), cap: e.cap, startRound: e.start_round, callSeconds: e.call_seconds, trackClaims: tracks(e), controlUrl: controlUrl(env, e.id), whoCanJoin: e.closed ? "list" : "anyone", ...pub(e, true), maxInvites: maxInvitesFor(e), ...startInfo(e as StartRow, mst, can(a, e, true)) });
 
   // everything below is for the organizer (or their AI, where allowed)
   if (action === "announce" && req.method === "POST") { // a message to every phone and the big screen. Organizer, their AI or a co-host; never a stranger
@@ -2300,6 +2320,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!Number.isInteger(next.cap) || next.cap < 1 || next.cap > 100000) return json({ error: "The number of people must be a whole number from 1 up. Please check it." }, 400);
     if (next.cap > DEMO_MAX && (await isDemo(env.DB, e.id))) return json({ error: DEMO_CAP_MSG, code: "demo-cap" }, 400);
     if (roundMs(next.start_round) <= now) return json({ error: "Pick a start time in the future." }, 400);
+    if (mst?.waiting && next.cap > START_MAX_PARTICIPANTS) return json({ error: START_LIMIT_MSG }, 400);
     if (next.start_round !== e.start_round) { // an unpaid game: at most 30 days ahead. A paid game (not yet started): any day while its credit lasts, up to 365 days from the payment
       const end = e.pack !== 0 ? await paidWindowEndMs(env.DB, eid!) : null, cap = end ? end - 1 : now + MAX_AHEAD_MS;
       if (roundMs(next.start_round) > cap) return json({ error: end ? AFTER_PAID_WINDOW(cap + 1) : TOO_FAR, code: end ? "after-paid-window" : "too-far" }, 400);

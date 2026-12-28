@@ -728,7 +728,7 @@
     const waiting = S.people.length;
     const fmtLeft = (s) => (s >= 86400 ? Math.floor(s / 86400) + " d " + Math.floor((s % 86400) / 3600) + " h" : s >= 3600 ? Math.floor(s / 3600) + " h " + Math.floor((s % 3600) / 60) + " min" : Math.max(0, Math.floor(s / 60)) + " min");
     const people = waiting ? `<b>${waiting} ${waiting === 1 ? "person has" : "people have"} already joined your link.</b> ` : "Your link is live. ";
-    if (S.locked || left <= 0) return `<div class="zc-alert zc-alert-bad"><h3>Your game could not begin: payment is due</h3><p>${people}They are waiting, and nothing will start until it is paid. <b>Pay now and the game starts 2 minutes after your payment, for everyone already waiting.</b> One payment is enough, from the Organizer, a Host or a Co-host.</p><a class="zc-btn zc-btn-bad" href="${payHref(eid)}" data-pay="console">Pay now and start</a></div>`;
+    if ((S.locked && !(S.info && S.info.waitingStart)) || left <= 0) return `<div class="zc-alert zc-alert-bad"><h3>Your game could not begin: payment is due</h3><p>${people}They are waiting, and nothing will start until it is paid. <b>Pay now and the game starts 2 minutes after your payment, for everyone already waiting.</b> One payment is enough, from the Organizer, a Host or a Co-host.</p><a class="zc-btn zc-btn-bad" href="${payHref(eid)}" data-pay="console">Pay now and start</a></div>`;
     return `<div class="zc-alert"><h3>Last step: pay before the start</h3><p>${people}Your game starts <b>${esc(whenS)}</b> (in ${fmtLeft(left)}).</p><p><b>If payment is not made before then, the game will not begin</b> and everyone you invited will be left waiting. It takes about 2 minutes.</p><a class="zc-btn" href="${payHref(eid)}" data-pay="console">Pay now</a></div>`;
   }
   const paidRow = () => { const p = payState(); return `<div class="zc-rowl zc-paid"><span><b>Paid</b><br><span class="zc-small zc-nomargin">${p.paidBy ? "Paid by the " + esc(WHO[p.paidBy] || p.paidBy) : "Paid"}${p.paidMs ? " on " + esc(dmy(p.paidMs)) : ""}. The game is on.</span></span><span aria-hidden="true">&#10003;</span></div>`; };
@@ -1068,6 +1068,16 @@
   const ACTSTEP = { publish: 7, erase: 10, pause: 9, stop: 9 };
   /** The AI helper switch: one small line inside the AI Assistant box (Organizer only). Off by default. The shield behaviour itself is unchanged. */
   const shieldSwitch = () => `<div class="zc-shield"><label class="zc-check" for="shield"><input type="checkbox" id="shield" ${S.shield ? "checked" : ""}> Your AI works in your web browser: hide guest names and numbers</label>${S.shield ? `<div class="zc-small zc-nomargin">On. This page shows no guest name or mobile number. Switch it off to load your guest list or look up a guest.</div>` : ""}</div>`;
+  // ---------- how the game starts (Organizer and Host): by itself at the time, or "I press Start" (games made from version 1.11.0) ----------
+  function startCard() {
+    const m = S.info && S.info.manualStart;
+    if (!m || isCancelled() || didNotStart() || S.started) return "";
+    const at = new Date(m.plannedStartMs), when = at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    if (m.on && !m.waiting) return `<div class="zc-toast" role="status" id="startdone">Start was pressed. The first number comes about two minutes after the press.</div>`;
+    if (m.waiting) return `<div class="zc-alert" id="startcard"><h3>You press Start</h3><p>Guests wait until you press Start. You can press it from <b>${esc(when)}</b>. The first number comes about two minutes later, and the game then calls the numbers by itself.</p><p class="zc-small">If nobody presses Start within ${m.windowHours} hours of that time, the game starts by itself.</p>${S.unpaid ? `<p class="zc-small">Pay for the game first.</p>` : ""}<div class="zc-chips"><button type="button" class="zc-btn" id="startgame">Start the game</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="startauto">Start by itself at the time instead</button></div></div>`;
+    if (at.getTime() - Date.now() < 10 * 60000 && !S.draft) return "";
+    return `<div class="zc-alert" id="startcard"><h3>How the game starts</h3><p>It starts by itself on <b>${esc(when)}</b>. If you would rather press Start yourself (games of up to ${m.maxPeople.toLocaleString("en-US")} people), choose it at least 10 minutes before that time.</p><div class="zc-chips"><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="startmanual">I will press Start</button></div></div>`;
+  }
   function alertZone() {
     let h = demoBanner() + actBanner() + clonePanel();
     if (S.cloneNew === eid && S.draft && canRun()) h += `<div class="zc-toast" role="status" id="newgamenote">This is a new game. Nothing is paid or published yet.</div>`;
@@ -1075,6 +1085,7 @@
     if (isCancelled() && inGame()) h += `<div class="zc-toast" role="status" id="cancelnote">This game was cancelled. Guests can see this. Nothing more is needed.</div>`;
     if (S.note) h += `<div class="zc-toast" role="status" id="zcnote">${esc(S.note)}</div>`;
     if (canRun()) {
+      if (inGame()) h += startCard();
       if (S.locked && !S.draft) h += payDueCard();
       if ((S.reqs || []).length) h += `<div class="zc-alert"><h3>Your AI assistant is asking</h3>${S.reqs.map((r) => rowl(esc(r.action) + (r.note ? " · " + esc(r.note) : ""))).join("")}<div class="zc-chips"><button type="button" class="zc-btn zc-btn-s${S.reqs[0].action === "erase" ? " zc-btn-bad" : ""}" id="reqok">${S.reqs[0].action === "erase" ? "Confirm: delete all participant data" : "Approve (" + esc(S.reqs[0].action) + ")"}</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="reqno">Dismiss</button></div></div>`;
       if (!S.draft && S.cfg) h += `<div class="zc-live" id="zclive"><b>${S.people.length}</b> ${S.people.length === 1 ? "person" : "people"} · numbers called <b>${S.log.length} / 75</b>${S.cfg.rounds > 1 ? ` · round ${S.round} of ${S.cfg.rounds}` : ""}</div>`;
@@ -1771,6 +1782,10 @@
     if ($("rptnew")) $("rptnew").onclick = async () => { if (!confirm("Make a new report link? The old link, including the one in your e-mail, stops working at once.")) return; try { const r = await call("POST", `/api/z/${eid}/reportlink`, {}); if (r.url) window.open(r.url, "_blank", "noopener"); S.note = "New report link made. The old one has stopped."; } catch (e) { S.note = e.message; } refreshEng(); };
     if ($("rptopen")) $("rptopen").onclick = async () => { try { const r = await call("GET", `/api/z/${eid}/reportlink`); if (r.url) window.open(r.url, "_blank", "noopener"); else S.note = "The report is not ready yet."; } catch (e) { S.note = e.message; } redraw(); };
     if ($("erase")) $("erase").onclick = async () => { if (!confirm("Delete every participant's name and mobile number now? This cannot be undone. The winners record stays.")) return; try { const r = await call("POST", `/api/z/${eid}/erase`, {}); S.note = r.erased + " participants deleted."; } catch (e) { S.note = e.message; } refreshEng(); };
+    const startCall = async (path, body, ok) => { try { const r = await call("POST", `/api/z/${eid}/${path}`, body); if (r.ok) S.note = ok; } catch (e) { S.note = e.message; } return refreshEng(); };
+    if ($("startgame")) $("startgame").onclick = () => { if (!confirm("Start the game now? The first number comes in about two minutes.")) return; return startCall("startgame", {}, "Started. The first number comes in about two minutes."); };
+    if ($("startmanual")) $("startmanual").onclick = () => startCall("startmode", { startMode: "manual" }, "Saved. Press Start at the time.");
+    if ($("startauto")) $("startauto").onclick = () => startCall("startmode", { startMode: "auto" }, "Saved. The game starts by itself at the time.");
     if ($("reqok")) $("reqok").onclick = async () => {
       const r = S.reqs[0];
       if (r.action === "erase") { // your confirmation is what deletes, not the AI's request

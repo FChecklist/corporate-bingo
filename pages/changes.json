@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.11.0",
+    "date": "29 Dec 2026",
+    "changes": [
+      "A new choice for how a game starts: by itself at its time (as before), or the Organizer or a Host presses Start. The game then calls the numbers by itself.",
+      "Choose it in the console at least 10 minutes before the start time. It is for games of up to 2,000 people. The first number comes about two minutes after Start.",
+      "If nobody presses Start within 24 hours of the start time, the game starts by itself.",
+      "Only games made from 29 Dec 2026, 12 am IST have this choice. Older games stay as they were."
+    ]
+  },
+  {
     "version": "1.10.3",
     "date": "28 Dec 2026",
     "changes": [

@@ -18,7 +18,7 @@
   async function tick() {
     try {
       if (!S.info) S.info = await j(`/api/z/${EID}/info`);
-      const cf0 = await fetch(`/api/z/${EID}/control`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => S.cf); S.cf = cf0 && cf0.pubKey ? cf0 : null; S.locked = !!(cf0 && cf0.locked); S.cancelled = !!(cf0 && cf0.cancelled); S.dns = !!(cf0 && cf0.didNotStart); S.ann = cf0 && cf0.ann && cf0.ann.text ? cf0.ann : null; // held for non-payment: nothing is shown
+      const cf0 = await fetch(`/api/z/${EID}/control`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => S.cf); S.cf = cf0 && cf0.pubKey ? cf0 : null; const wasLocked = S.locked; S.locked = !!(cf0 && cf0.locked); if (wasLocked && !S.locked) { S.info = await j(`/api/z/${EID}/info`).catch(() => null); if (!S.info) { S.locked = true; return; } S.logs = {}; } /* the start time may have moved: read it again before showing anything */ S.cancelled = !!(cf0 && cf0.cancelled); S.dns = !!(cf0 && cf0.didNotStart); S.ann = cf0 && cf0.ann && cf0.ann.text ? cf0.ann : null; // held for non-payment: nothing is shown
       const l = await ZG.fetchRound("latest"); if (l) { S.now = l.round; S.nowAt = Date.now(); }
       if (S.now === null) { S.err = "Waiting for the clock…"; return; }
       S.st = S.cf ? ZG.resolveControl(ZG.cfgOf(S.cf), S.cf.messages, ZG.cleanHolds(S.cf.holds)) : null; // claim holds move the call times, as on every phone

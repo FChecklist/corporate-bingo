@@ -1,6 +1,8 @@
 # Knowledge file: Corporate Bingo (read this first)
 
-Version **1.10.3** (28 Dec 2026, not deployed by this change; games made from 28 Dec 2026 8 pm IST are by invitation with an ID only, winners cannot be changed, Sign out ends the sign-in on the server).
+Version **1.11.0** (29 Dec 2026, not deployed by this change; games made from 29 Dec 2026 12 am IST may start by an Organizer or Host pressing Start: `apps/edge/src/manualstart.ts`).
+
+Earlier: Version **1.10.3** (28 Dec 2026, not deployed by this change; games made from 28 Dec 2026 8 pm IST are by invitation with an ID only, winners cannot be changed, Sign out ends the sign-in on the server).
 
 Earlier: Version **1.10.2** (28 Dec 2026, not deployed by this change; public pages can be found in search, mobile number only on the Contact page).
 
@@ -16,7 +18,7 @@ Earlier: Version **1.9.8** (24 Dec 2026, not deployed; WO-31, D-23: console brid
 
 ## Owner rules v1.1 this game follows
 - Organizer and host screens say "you". Zero first-person strings, kept by `apps/web/test/console-voice.test.ts`.
-- The game starts by itself and numbers come by themselves. The two press-a-button formats ("you start", "you call") do **not** exist yet.
+- Numbers come by themselves. The game starts by itself, or (since 1.11.0, if chosen) when the Organizer or a Host presses Start. A Host calling the numbers ("you call") does **not** exist yet.
 - People are invited by employee ID only. Every non-letter/number is dropped and capitals used, so `A-1101` = `A 1101` = `A/1101`. Unlisted IDs wait for yes or no. The invite log is for the organizer and hosts only.
 - Paid only through the console's signed notice (`POST /api/console/paid`), once per order id. The game decides from its own tables (owner, size, not cancelled, not already paid). The same order id can be retried; a stuck order is released after 30 seconds (`MARKING_STUCK_MS`).
 - Pay on the console page goes to the console (`https://console.corporatetambola.com/?game=bingo&eid=<game>`). No payment link, no "anyone can pay".

@@ -2,6 +2,16 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.11.0 - 29 Dec 2026
+
+Not deployed by this change. No price, key, payment or TEST_MODE change. No D1 migration (one kv record per game). The phone program bundle (`zgame.js`) is unchanged.
+
+- A new choice for how a game starts: by itself at its time (as before), or the Organizer or a Host presses Start. The game then calls the numbers by itself.
+- Choose it in the console at least 10 minutes before the start time. It is for games of up to 2,000 people. The first number comes about two minutes after Start.
+- If nobody presses Start within 24 hours of the start time, the game starts by itself.
+- Only games made from 29 Dec 2026, 12 am IST have this choice. Older games stay as they were.
+- Not included: a Host calling the numbers, and a Host pause (the Organizer pause works as before).
+
 ## 1.10.3 - 28 Dec 2026
 
 Not deployed by this change. No switch, price, key or payment setting change. No D1 migration.
