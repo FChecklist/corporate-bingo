@@ -6,7 +6,6 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 
 Not deployed by this change. No price, key, payment, mode or TEST_MODE change. No D1 migration.
 
-- Adding a list to a new game is recorded under its own consent version with ID wording.
 - The small mark at the top of pages is easier to read on dark backgrounds.
 - The pricing pages no longer mark one size as "Most chosen".
 - The game report PDF shows the rupee sign.

@@ -37,10 +37,6 @@ export const wordingHash = async (kind: ConsentKind): Promise<string> => hex(awa
 /** The proof for ID joining: the sentence the join page shows (consent-text.json K4ID). */
 export const idWordingHash = async (): Promise<string> => hex(await crypto.subtle.digest("SHA-256", encoder.encode(wordingOf("K4ID" as ConsentKind)[0] ?? NOTICE_TEXT)));
 
-/** Adding a list to a game made under the ID rules has its own wording and version too (REG-S0429); older records keep theirs. */
-export const ID_LIST_CONSENT_VERSION = "2026-12-29-id";
-const idListWordingHash = async (): Promise<string> => hex(await crypto.subtle.digest("SHA-256", encoder.encode(NOTICE_TEXT + " " + CONSENT_TEXT.K6ID.A)));
-
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 /** null when the request carries the current Terms version and every box of this point; otherwise the answer to send (HTTP 400, code consent-required). */
@@ -53,9 +49,9 @@ export function consentMissing(b: any, kind: ConsentKind): Response | null {
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
 /** Stores one acceptance. `subject` is an opaque id (the organizer, or the participant's seat), `ref` the game or payment it is about. */
-export async function recordConsent(db: D1, o: { subject: string; kind: ConsentKind; ref: string | null; now: number; idJoin?: boolean; idList?: boolean }): Promise<void> {
+export async function recordConsent(db: D1, o: { subject: string; kind: ConsentKind; ref: string | null; now: number; idJoin?: boolean }): Promise<void> {
   await db.prepare("INSERT INTO consent_log(id,subject,kind,ref,version,boxes,text_hash,at_ms) VALUES(?,?,?,?,?,?,?,?)")
-    .bind(newId(), o.subject, o.kind, o.ref, o.idList ? ID_LIST_CONSENT_VERSION : o.idJoin ? ID_CONSENT_VERSION : CONSENT_VERSION, boxesOf(o.kind).join(","), o.idList ? await idListWordingHash() : o.idJoin ? await idWordingHash() : await wordingHash(o.kind), o.now).run();
+    .bind(newId(), o.subject, o.kind, o.ref, o.idJoin ? ID_CONSENT_VERSION : CONSENT_VERSION, boxesOf(o.kind).join(","), o.idJoin ? await idWordingHash() : await wordingHash(o.kind), o.now).run();
 }
 
 /** Has this subject ticked this point under the current Terms version (or an earlier one still honoured, PREVIOUS_TERMS_VERSIONS)? (Pass `anyVersion` to ask only whether they ever did.) */
