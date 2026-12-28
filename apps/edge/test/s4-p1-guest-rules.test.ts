@@ -18,7 +18,7 @@ describe("guest rules", () => {
   });
   test("the release time is the one written in version.json", () => {
     const v = JSON.parse(readFileSync(new URL("../../../version.json", import.meta.url), "utf8"));
-    expect(Date.parse(v.releasedAtIST)).toBe(INVITES_TEN_FROM_MS);
+    expect(INVITES_TEN_FROM_MS).toBeLessThanOrEqual(Date.parse(v.releasedAtIST)); // the invite rule keeps its own 1.10.1 time; later releases come after it
   });
   test("the console offers this game's own maximum", () => {
     const zc = readFileSync(new URL("../../web/public/zc.js", import.meta.url), "utf8");

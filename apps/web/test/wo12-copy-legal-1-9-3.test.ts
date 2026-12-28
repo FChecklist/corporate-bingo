@@ -33,7 +33,7 @@ const SOURCES = [...walk(PUB), ...walk(join(ROOT, "apps/edge/src")), ...walk(joi
 describe("WO-12 refund: the owner's one sentence, and no blunt no-refund line (D-06 A)", () => {
   test("the server's sentence (e-mails, cancel answers) is the cancel rule plus the owner's sentence, word for word", () => {
     expect(MONEYPENNY_CREDIT_LINE).toBe(LINE);
-    expect(NO_REFUND_LINE).toBe(LINE);
+    expect(NO_REFUND_LINE).toBe("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."); // 28 Dec 2026: mails about credit the game itself holds
     expect(INVOICE_TERMS.some((t) => t.includes(OWNER))).toBe(true); // the invoice says the same
   });
   test("the old wording and the blunt lines are gone from every customer source", () => {

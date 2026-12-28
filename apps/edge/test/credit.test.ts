@@ -115,7 +115,7 @@ describe("cancel: a paid game becomes credit, never a refund", () => {
     const t = await team(); await paidWithMoney(t.master, "GAME-1"); await cancelIt(t.host, "GAME-1");
     for (const to of ["boss@acme.com", "priya@acme.com"]) {
       const m = mailsLike(to, /^\[Bingo\] Game cancelled/)[0]!;
-      expect(m.body).toContain("stays as credit until 1 Oct 2027"); expect(m.body).toContain("A paid game can be cancelled until its start time. A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full.");
+      expect(m.body).toContain("stays as credit until 1 Oct 2027"); expect(m.body).toContain("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.");
     }
     expect(mailsLike("payer@acme.com", /^\[Bingo\] Game cancelled/)).toHaveLength(0);
   });
