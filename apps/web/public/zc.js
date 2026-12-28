@@ -865,6 +865,7 @@
   }
   /** B28: Bingo has no claim button; the phones report their own wins. Say what is true: never "all match" when nothing is stored, and say so for a game too large to store them. */
   function phoneReports(bad) {
+    if (S.info && S.info.claimPress) return "In this game a prize is won only when the participant presses Claim before the next number is called.";
     if (S.info && S.info.trackClaims === false) return "Win reports from phones are not stored for a game this large. The winners are worked out from the public numbers.";
     const n = (S.claims || []).length;
     if (!n) return "No phone has reported a win yet.";
@@ -872,9 +873,9 @@
   }
   function rewardsBlock() {
     const bad = S.checked ? S.checked.bad.length : 0;
-    return `<div class="zc-block"><h3>Rewards, from the public number log</h3>${S.settledPreview.length ? S.settledPreview.map((s) => rowl(`${esc(lineLabel(s))} · call ${s.idx + 1}`, s.checking ? `<b>Being confirmed by the phones</b>` : `<b>${s.pids.length} participant${s.pids.length === 1 ? "" : "s"}${s.names ? " · " + esc(s.names) : ""}</b>`)).join("") : small("No pattern is complete yet.")}
+    return `<div class="zc-block"><h3>Rewards, from the public number log</h3>${S.settledPreview.length ? S.settledPreview.map((s) => rowl(`${esc(lineLabel(s))} · call ${s.idx + 1}`, s.checking ? `<b>Being confirmed by the phones</b>` : `<b>${s.pids.length} participant${s.pids.length === 1 ? "" : "s"}${s.names ? " · " + esc(s.names) : ""}</b>`)).join("") : small(S.info && S.info.claimPress ? "No prize has been claimed and confirmed yet." : "No pattern is complete yet.")}
       ${small(phoneReports(bad))}
-      ${small(`No one knows the next number: not the organizer, not the host, not even the software. Numbers come from a public random beacon. Winners are confirmed when several phones agree. Confirmed so far: ${(S.published || []).filter((r) => r.pattern !== "lucky").length}.`)}
+      ${small(`No one knows the next number: not the organizer, not the host, not even the software. Numbers come from a public random beacon. ${S.info && S.info.claimPress ? "A correct claim wins, and the first claim for a prize is the winner." : "Winners are confirmed when several phones agree."} Confirmed so far: ${(S.published || []).filter((r) => r.pattern !== "lucky").length}.`)}
       <button type="button" class="zc-mini" id="csv"${S.settledPreview.length && !S.shield ? "" : " disabled"}>Download report</button></div>`;
   }
   function stepDay() {
@@ -1304,6 +1305,7 @@
       const nm = S.nameCache || (S.nameCache = new Map()); // names are sealed on our side: the console asks for the few it shows (winners), 50 at a time
       const settled = [];
       for (let r = 1; r <= S.cfg.rounds; r++) if (S.logs[r].length) settled.push(...ZG.settleAll(eid, pids, S.logs[r], S.cfg, r, { countFrom: cfOf, callRounds: callRoundsOf[r] }));
+      if (S.info.claimPress) { settled.length = 0; for (const x of S.published || []) if (x.pattern !== "lucky") settled.push({ pattern: x.pattern, ordinal: x.ordinal, round: x.round || 1, idx: x.idx, pids: x.winners || [] }); } // press-Claim games: only a claimed prize is won
       await namesFor([...new Set(settled.filter((x) => x.pids.length <= 3).flatMap((x) => x.pids))]);
       // 1.9.2 (D-13, P1-BINGO-CLAIM): while a claim is being checked, a win the phones have not confirmed yet is never shown as won here: it says "Being confirmed by the phones", as a lucky draw does. The big screen and every phone show it the same way.
       const holdNow = !!cf && now !== null && ZG.claimHoldNow(cf, now), confirmed = (x) => (S.published || []).some((r) => r.pattern === x.pattern && r.ordinal === x.ordinal && (r.round === undefined || r.round === (x.round || 1)) && (r.count > 0 || (r.winners && r.winners.length)));

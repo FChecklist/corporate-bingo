@@ -18,6 +18,7 @@
         "cbz:*:pid",
         "cbz:*:jr",
         "cbz:*:claimed",
+        "cbz:*:pressed",
         "cbz-daub:*:*:*",
         "cbz-prizes:*",
         "cbz-over:*",
