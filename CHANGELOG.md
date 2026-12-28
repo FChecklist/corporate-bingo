@@ -12,7 +12,7 @@ Not deployed by this change. No switch, price, key or payment setting change. No
 - The game report link also goes to Hosts, and no more report e-mails are tried once the link has closed.
 - Mobile numbers from any country are accepted; messages no longer mention one country's number only.
 - Counts of people use US grouping. A new game with no time zone given by anyone uses US Eastern time.
-- These rules apply to games made from 28 Dec 2026, 5:45 pm IST. Older games stay as they were.
+- These rules apply to games made from 28 Dec 2026, 8 pm IST. Older games stay as they were.
 
 ## 1.10.2 - 28 Dec 2026
 

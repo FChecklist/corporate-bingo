@@ -3,8 +3,8 @@
 //   - a new game (not a demo) is by invitation and people give an ID only; an ID that is not on the list types a name and a location and waits for a yes;
 //   - nobody can change or take away a winner, and removing a person does not stop a prize already won from being handed over.
 
-/** 28 Dec 2026, 17:45 IST. */
-export const OWNER28_FROM_MS = Date.UTC(2026, 11, 28, 12, 15);
+/** 28 Dec 2026, 20:00 IST. */
+export const OWNER28_FROM_MS = Date.UTC(2026, 11, 28, 14, 30);
 /** The version recorded when a person agrees to the ID-joining wording (consent-text.json K4ID). Older wordings and versions stay as they are. */
 export const ID_CONSENT_VERSION = "2026-12-28-id";
 

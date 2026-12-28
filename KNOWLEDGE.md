@@ -1,6 +1,6 @@
 # Knowledge file: Corporate Bingo (read this first)
 
-Version **1.10.3** (28 Dec 2026, not deployed by this change; games made from 28 Dec 2026 5:45 pm IST are by invitation with an ID only, winners cannot be changed, Sign out ends the sign-in on the server).
+Version **1.10.3** (28 Dec 2026, not deployed by this change; games made from 28 Dec 2026 8 pm IST are by invitation with an ID only, winners cannot be changed, Sign out ends the sign-in on the server).
 
 Earlier: Version **1.10.2** (28 Dec 2026, not deployed by this change; public pages can be found in search, mobile number only on the Contact page).
 
