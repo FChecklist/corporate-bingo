@@ -231,7 +231,7 @@ export class PhoneRuntime {
       if (safety !== SAFETY_FAST && safety !== SAFETY_STANDARD) { this.pollBaseMs = Math.round(safety.pollMaxSec * 750); this.pollJitterMs = Math.round(safety.pollMaxSec * 250); }
       else { this.pollBaseMs = this.controlFast ? 6_000 : 9_000; this.pollJitterMs = 3_000; }
       this.tracker = new ControlTracker(cfg, this.eid, safety, now);
-    }
+    } else if (typeof body.hostKey === "string" && body.hostKey !== this.tracker.cfg.hostKey) this.tracker.cfg = { ...this.tracker.cfg, hostKey: body.hostKey }; // the Organizer approved the Host's key after this phone opened the game
     if (await this.tracker.ingest(now, body)) this.controlState = "known";
   }
 

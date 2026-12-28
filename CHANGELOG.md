@@ -2,6 +2,16 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.12.0 - 29 Dec 2026
+
+Not deployed by this change. No price, key setting, payment, mode or TEST_MODE change. No new secret. No D1 migration. `zgame.js` and `control.js` are rebuilt.
+
+- In a game made from 29 Dec 2026, 12:00 noon IST, a Host can pause and resume with a key of their own. The Organizer approves it once in the console. A Host can never end the game.
+- A Host key that has already been used in a game cannot be replaced.
+- A Host's pause or resume is accepted only when it is signed at the present moment. A removed Host is refused.
+- A Host whose browser holds the game's main key keeps every button, End the game included.
+- Games made earlier are as before.
+
 ## 1.11.2 - 29 Dec 2026
 
 Not deployed by this change. No price, key, payment, mode or TEST_MODE change. No D1 migration.

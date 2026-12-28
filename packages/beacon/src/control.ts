@@ -90,8 +90,8 @@ export async function verifyControlSig(pubKeyHex: string, m: ControlMsg): Promis
   }
 }
 
-/** OFF. While false, no Host key can be registered and none is believed. */
-export const HOST_KEY_ENABLED = false;
+/** ON since 1.12.0 (REG-S1292). The store lets a Host key be registered only for games made from the release gate (apps/edge/src/hostpause.ts); older games have none, so nothing changes for them. */
+export const HOST_KEY_ENABLED = true;
 /** Who signed: the organizer's key (anything), or the Host key (pause and resume only). null = nobody. */
 export async function signerOf(cfg: ControlConfig, m: ControlMsg): Promise<"organizer" | "host" | null> {
   if (await verifyControlSig(cfg.pubKey, m)) return "organizer";
@@ -346,6 +346,8 @@ export async function registerHostKey(kv: KV, engagementId: string, hostKeyHex: 
   const f = await readPublished(kv, engagementId);
   if (!f) return { ok: false, error: "Register the organizer key first." };
   if (hostKeyHex.toLowerCase() === f.pubKey) return { ok: false, error: "The Host key must not be the organizer key." };
+  // Once a Host has signed with a key, it stays: replacing it would make every phone that joins later refuse the whole log.
+  if (f.hostKey && f.hostKey !== hostKeyHex.toLowerCase() && f.messages.some((m) => m.by === "host")) return { ok: false, error: "A Host has already paused or resumed this game, so the Host key cannot be changed." };
   f.hostKey = hostKeyHex.toLowerCase();
   await kv.put(fileKey(engagementId), JSON.stringify(f));
   return { ok: true };
@@ -356,7 +358,20 @@ export async function registerHostKey(kv: KV, engagementId: string, hostKeyHex: 
  * completely open and still only ever accept the organizer's messages. Rejects (rather than silently ignoring) a message
  * that would take no effect, so the console tells the organizer immediately.
  */
-export async function publishControl(kv: KV, engagementId: string, msg: unknown): Promise<{ ok: true; seq: number; duplicate?: boolean } | { ok: false; status: number; error: string }> {
+/** What the store knows when a message arrives: its own current round, and whether the Host concerned is still on the team. */
+export interface PublishChecks { nowRound?: number; hostKeyAllowed?: () => Promise<boolean>; mainKeyAllowed?: () => Promise<boolean> }
+/** How far a Host's round may be from the store's own: a few seconds of delay behind, a little ahead. */
+export const HOST_ROUNDS_BEHIND = 5;
+export const HOST_ROUNDS_AHEAD = 3;
+export const HOST_TIME_REFUSAL = "That did not reach the game in time. Please press it again.";
+export const HOST_GONE_REFUSAL = "This Host is no longer on the team, so this key cannot pause or resume.";
+/** A Host's message must be signed now and take effect after the normal lead: not backdated, not saved for later. A pause also ends within the usual longest pause. */
+export function hostTimingOk(m: UnsignedControl, nowRound: number, f: { leadRounds: number; maxPauseRounds: number }): boolean {
+  const near = (round: number, want: number) => round >= want - HOST_ROUNDS_BEHIND && round <= want + HOST_ROUNDS_AHEAD;
+  if (!near(m.signedAtRound, nowRound) || !near(m.atBeaconRound, nowRound + f.leadRounds)) return false;
+  return m.untilRound === undefined || (m.untilRound > m.atBeaconRound && m.untilRound - m.atBeaconRound <= f.maxPauseRounds);
+}
+export async function publishControl(kv: KV, engagementId: string, msg: unknown, checks: PublishChecks = {}): Promise<{ ok: true; seq: number; duplicate?: boolean } | { ok: false; status: number; error: string }> {
   const f = await readPublished(kv, engagementId);
   if (!f) return { ok: false, status: 404, error: "No key is registered for this game." };
   if (!wellFormed(msg) || msg.engagementId !== engagementId) return { ok: false, status: 400, error: "Malformed control message." };
@@ -366,6 +381,10 @@ export async function publishControl(kv: KV, engagementId: string, msg: unknown)
   const existing = f.messages.find((m) => m.seq === msg.seq);
   if (existing) return existing.sig === msg.sig ? { ok: true, seq: msg.seq, duplicate: true } : { ok: false, status: 409, error: "That sequence number is already used." };
   if (msg.seq !== f.messages.length + 1) return { ok: false, status: 409, error: `Next sequence number is ${f.messages.length + 1}.` };
+  if (by === "host") { // refused unless the store can check both: who, and when
+    if (!(await checks.hostKeyAllowed?.())) return { ok: false, status: 403, error: HOST_GONE_REFUSAL };
+    if (checks.nowRound === undefined || !hostTimingOk(msg, checks.nowRound, f)) return { ok: false, status: 422, error: HOST_TIME_REFUSAL };
+  } else if (checks.mainKeyAllowed && !(await checks.mainKeyAllowed())) return { ok: false, status: 403, error: HOST_GONE_REFUSAL };
   const after = resolveControl(cfg, [...f.messages, msg]);
   const bad = after.ignored.find((x) => x.seq === msg.seq);
   if (bad) return { ok: false, status: 422, error: `Not accepted: ${bad.why}.` };

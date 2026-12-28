@@ -13,6 +13,7 @@
 //   nobody        - phones: join, send claims, read results counts, read the engagement info and the signed control file.
 
 import { NOT_FOR_THIS_MSG, NOT_STARTED_MSG, STARTED_MSG, START_LIMIT_MSG, START_MAX_PARTICIPANTS, chooseStart, holding, isWaiting, pressStart, startInfo, startState, type StartRow } from "./manualstart";
+import { hostKeyByKey, hostOnTeam, hostPauseAllowed, mainKeyByKey, storedHostOnTeam, type HostRef } from "./hostpause"; // REG-S1292
 import { zoneTime, tzOfRow } from "./tz";
 import { accountEmail, refusedMail } from "./emailkey";
 import { DEMO_CAP, GRACE_ROUNDS, HOUSE_ORDER, isTimeZone, PRIZE_HOUSES, brandMomentsFor, defaultCfg, validateCfg, BRAND_COLORS, type EngagementCfg } from "../../../packages/beacon/src/config";
@@ -791,7 +792,12 @@ function d1kv(env: Env): KV { return {
   put: async (k, v) => { await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k, v).run(); },
 }; }
 
-interface Auth { plat: boolean; org: string | null; kind: "platform" | "master" | "ai" | "host" | "cohost" | null; viaLink?: boolean; eid?: string | null; /** a key the master console made (console-adapter.ts consoleMade) */ console?: boolean; /** the console's key for a game that is over: reads that game's results and nothing else */ reportOnly?: boolean; /** A Host: the identity the key belongs to and whether the first-open setup (confirmed e-mail + mobile) is finished. */ hid?: string; hostReady?: boolean ; temp?: boolean ; /** The 30-minute key of the Help Desk one-tap publish approval (organizer_key.created_by = 'dp'): it publishes ONE game and does nothing else (see route()). */ pubOnly?: boolean }
+interface Auth { consoleBy?: string; plat: boolean; org: string | null; kind: "platform" | "master" | "ai" | "host" | "cohost" | null; viaLink?: boolean; eid?: string | null; /** a key the master console made (console-adapter.ts consoleMade) */ console?: boolean; /** the console's key for a game that is over: reads that game's results and nothing else */ reportOnly?: boolean; /** A Host: the identity the key belongs to and whether the first-open setup (confirmed e-mail + mobile) is finished. */ hid?: string; hostReady?: boolean ; temp?: boolean ; /** The 30-minute key of the Help Desk one-tap publish approval (organizer_key.created_by = 'dp'): it publishes ONE game and does nothing else (see route()). */ pubOnly?: boolean }
+/** Who this Host is, for the records above: the Host's identity, and for a console-made key the person the console made it for. */
+async function hostRefOf(a: Auth, req: Request): Promise<HostRef> {
+  const hid = a.hid ?? (await sha("key|" + (req.headers.get("x-organizer") || (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""))));
+  return { hid, org: a.org!, ...(a.consoleBy ? { by: a.consoleBy } : {}) };
+}
 async function authOf(req: Request, env: Env, now: number): Promise<Auth> {
   return authOfKey(env, req.headers.get("x-organizer") || (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""), now, true);
 }
@@ -808,7 +814,7 @@ async function authOfKey(env: Env, presented: string, now: number, gated = false
   }
   if (fromConsole && row.label === CONSOLE_KEY_LABEL) { // a key made by the master console: no Host first-open setup (the console proved the mailbox); one tied to a game stops the moment that game is over
     if (row.eid && (await keyGameEnded(env, row.eid, now))) return { plat: false, org: null, kind: null };
-    return { plat: false, org: row.org, kind: row.kind, eid: row.eid ?? null, console: true, ...(row.kind === "host" ? { hostReady: true } : {}) };
+    return { plat: false, org: row.org, kind: row.kind, eid: row.eid ?? null, console: true, ...(row.kind === "host" ? { hostReady: true, consoleBy: row.created_by ?? undefined } : {}) };
   }
   if (row.kind === "host") { // a Host's first-open link works once and for 7 days; the console works only after setup (hostsetup.ts)
     const hs = await hostKeyStatus(env.DB, kh, row.host_id, now);
@@ -1427,12 +1433,13 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!sub && req.method === "POST") {
       const b = await body(req);
       if (!b) return json({ error: "Bad message." }, 400);
-      const r = await publishControl(kv, cid!, b.message);
+      const r = await publishControl(kv, cid!, b.message, { nowRound: roundOfMs(now), // REG-S1292: a Host's message is checked against our own clock, and a removed Host is refused
+        hostKeyAllowed: () => storedHostOnTeam(env.DB, hostKeyByKey(cid!), false), mainKeyAllowed: () => storedHostOnTeam(env.DB, mainKeyByKey(cid!), true) });
       // The write guard is charged only for a message that was ACCEPTED (its signature held): anyone can post garbage here, and charging first let a script use up the day's budget and make every join answer "very busy". A pause or stop also still works on a day the budget is spent.
       if (r.ok && !(r as any).duplicate) { await spend(env, now); await mirrorControl(env, cid!); }
       return r.ok ? json(r) : json({ error: r.error }, r.status);
     }
-    const ce = await env.DB.prepare("SELECT id, org, cap FROM engagement WHERE id=?").bind(cid).first<{ id: string; org: string | null; cap: number }>();
+    const ce = await env.DB.prepare("SELECT id, org, cap, created_ms FROM engagement WHERE id=?").bind(cid).first<{ id: string; org: string | null; cap: number; created_ms: number | null }>();
     if (!ce) return json({ error: "No such game." }, 404);
     if (sub === "/key" && req.method === "PUT") { // only the organizer's own console registers the key that signs pauses
       if (!can(a, ce, true)) return deny(a);
@@ -1442,6 +1449,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       const safety = safetyForCap(ce.cap, b.profile === "fast");
       if (!safety) return json({ error: `Pause is available for games of up to ${PAUSE_MAX_PARTICIPANTS.toLocaleString("en-IN")} participants. Larger ones run without it, which keeps every phone's traffic within the system's daily limit.` }, 409);
       const r = await registerKey(kv, cid!, b.publicKey, safety);
+      if (r.ok && a.kind === "host" && hostPauseAllowed(ce)) await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(mainKeyByKey(cid!), JSON.stringify(await hostRefOf(a, req))).run();
       if (r.ok) await mirrorControl(env, cid!);
       return r.ok ? json({ ok: true }) : json({ error: r.error }, 409);
     }
@@ -1450,20 +1458,25 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       const b = await body(req);
       if (!b || typeof b.publicKey !== "string" || !/^[0-9a-f]{64}$/i.test(b.publicKey)) return json({ error: "Bad key." }, 400);
       if (!(await spend(env, now))) return BUSY();
-      await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(`hostoffer/${cid}`, JSON.stringify({ publicKey: b.publicKey.toLowerCase(), at: now })).run();
+      await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(`hostoffer/${cid}`, JSON.stringify({ publicKey: b.publicKey.toLowerCase(), at: now, ref: await hostRefOf(a, req) })).run();
       return json({ ok: true });
     }
     if (sub === "/hostoffer" && req.method === "GET") { // only the Organizer sees it
       if (!(a.plat || (a.kind === "master" && can(a, ce)))) return deny(a);
       const o = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`hostoffer/${cid}`).first<{ v: string }>();
-      return json({ offer: o ? JSON.parse(o.v) : null });
+      const of = o ? JSON.parse(o.v) : null;
+      return json({ offer: of ? { publicKey: of.publicKey, at: of.at } : null });
     }
     if (sub === "/hostkey" && req.method === "PUT") { // the organizer (master key only) registers the Host's own key; the Host signs pause and resume with it, never with the organizer key
       if (!(a.plat || (a.kind === "master" && can(a, ce)))) return deny(a);
       const b = await body(req);
       if (!b || typeof b.publicKey !== "string") return json({ error: "Bad key." }, 400);
       if (!(await spend(env, now))) return BUSY();
+      if (!hostPauseAllowed(ce)) return json({ error: "A Host key is not available yet." }, 409); // games made before the release gate (hostpause.ts) stay as they were
+      const waiting = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`hostoffer/${cid}`).first<{ v: string }>(), offer = waiting ? JSON.parse(waiting.v) : null;
+      if (!offer?.ref || offer.publicKey !== b.publicKey.toLowerCase() || !(await hostOnTeam(env.DB, offer.ref))) return json({ error: "That Host key is no longer waiting. Ask the Host to open the game again." }, 409);
       const r = await registerHostKey(kv, cid!, b.publicKey);
+      if (r.ok) await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(hostKeyByKey(cid!), JSON.stringify(offer.ref)).run();
       if (r.ok) await mirrorControl(env, cid!);
       return r.ok ? json({ ok: true }) : json({ error: r.error }, 409);
     }
@@ -2063,7 +2076,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ results: (r.results ?? []).map((x: any) => ({ pattern: x.pattern, ordinal: x.ordinal, round: x.round, idx: x.idx, count: JSON.parse(x.pids).length, ...(JSON.parse(x.pids).length ? { winners: JSON.parse(x.pids) } : {}) })) });
   }
   if (action === "info" && req.method === "GET") return json({ ...(await rehearsalFacts(env, e, now)), ...(await endedAtOf(env, e, now)), ...(cancelled ? { cancelled: true, message: "This game was cancelled by the organizer.", cancelledMs: e.cancelled_ms } : {}), ...(didNotStart ? { message: DNS_MSG } : {}), ...(isDraft ? { draft: true } : {}), ...((await isDemo(env.DB, e.id)) ? { demo: true } : {}), ...(unpaid && !isDraft ? { ...(can(a, e) ? { unpaid: true } : {}), locked } : {}),
-    waitingFor: locked ? "organizer" : null, didNotStart, erasureMs: await erasureOf(env, e), ...(await creditFields(env, a, e, unpaid && !cancelled && !didNotStart, now)), ...(!unpaid && !cancelled && can(a, e) ? { moveUntilMs: await paidWindowEndMs(env.DB, e.id) } : {}), startMs: roundMs(e.start_round), cap: e.cap, startRound: e.start_round, callSeconds: e.call_seconds, trackClaims: tracks(e), controlUrl: controlUrl(env, e.id), whoCanJoin: e.closed ? "list" : "anyone", ...pub(e, true), maxInvites: maxInvitesFor(e), ...startInfo(e as StartRow, mst, can(a, e, true)) });
+    waitingFor: locked ? "organizer" : null, didNotStart, erasureMs: await erasureOf(env, e), ...(await creditFields(env, a, e, unpaid && !cancelled && !didNotStart, now)), ...(!unpaid && !cancelled && can(a, e) ? { moveUntilMs: await paidWindowEndMs(env.DB, e.id) } : {}), startMs: roundMs(e.start_round), cap: e.cap, startRound: e.start_round, callSeconds: e.call_seconds, trackClaims: tracks(e), controlUrl: controlUrl(env, e.id), whoCanJoin: e.closed ? "list" : "anyone", ...pub(e, true), maxInvites: maxInvitesFor(e), ...startInfo(e as StartRow, mst, can(a, e, true)), ...(can(a, e) && hostPauseAllowed(e) ? { hostPause: true } : {}) });
 
   // everything below is for the organizer (or their AI, where allowed)
   if (action === "announce" && req.method === "POST") { // a message to every phone and the big screen. Organizer, their AI or a co-host; never a stranger
