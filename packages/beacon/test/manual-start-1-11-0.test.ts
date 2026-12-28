@@ -6,8 +6,8 @@ import { sha256 } from "@noble/hashes/sha256";
 import { type Env } from "../../../apps/edge/src/worker";
 import { handle } from "../../../apps/edge/test/with-terms";
 import { makeD1 } from "../../../apps/edge/test/d1-sqlite";
-import { setDrandFetchForTests } from "../../../apps/edge/src/lifecycle";
-import { MANUAL_START_FROM_MS, PRESS_WINDOW_MS, keepWaitingGames, manualStartAllowed } from "../../../apps/edge/src/manualstart";
+import { endBoundMs, lifecycleTick, schedule, setDrandFetchForTests } from "../../../apps/edge/src/lifecycle";
+import { MANUAL_START_FROM_MS, NEVER_STARTED_MS, chooseStart, manualStartAllowed, pressStart } from "../../../apps/edge/src/manualstart";
 import { PhoneRuntime, type PhoneDeps } from "../src/phone-runtime";
 import { completionIndexKey, fateOf, ticketsFor } from "../src/game";
 import { GRACE_ROUNDS } from "../src/config";
@@ -66,7 +66,7 @@ describe("a whole game started by a press", () => {
     const early = await press(); expect(early.status).toBe(409);
     // 40 minutes pass (20 past the planned time), the phones looking every few seconds: still waiting, no number
     for (let i = 0; i < 800; i++) { t += 3000; for (const p of phones) { const v = await p.tick(); expect(v.locked).toBe(true); expect(v.log).toEqual([]); } }
-    expect(row().start_round).toBeGreaterThan(roundAt(now())); // the server never treats it as started
+    expect(row().start_round).toBe(PLANNED); // the planned time is what every screen is given, and it is never moved
     const i1 = await info(); expect(i1.waitingStart).toBe(true); expect(i1.locked).toBe(true);
     const pressedAt = now();
     const r = await press(); expect(r.status).toBe(200);
@@ -110,7 +110,7 @@ describe("who and when", () => {
     const i = await info(); expect(i.manualStart).toBeUndefined(); expect(i.waitingStart).toBeUndefined();
     await setup(NEW); // chosen nothing: the start time is never moved
     at(roundTimeMs(PLANNED) + 60_000);
-    await control(); await keepWaitingGames(env.DB, now());
+    await control();
     expect(row().start_round).toBe(PLANNED);
     expect((await info()).waitingStart).toBeUndefined();
   });
@@ -128,30 +128,61 @@ describe("who and when", () => {
     at(roundTimeMs(PLANNED) - 9 * 60_000);
     expect((await mode("manual")).status).toBe(409);
   });
-  test("the scheduled tick keeps a waiting game ahead; an unpaid one is left to the payment rule and cannot be started", async () => {
+  test("the planned time is shown and saved after it has passed; the step 1 save keeps it", async () => {
     await setup(NEW);
     await mode("manual");
-    at(roundTimeMs(PLANNED) - 60_000);
-    await keepWaitingGames(env.DB, now());
-    expect(roundTimeMs(row().start_round) - now()).toBeGreaterThan(15 * 60_000);
+    at(roundTimeMs(PLANNED) + 3_600_000);
+    const i = await info(); expect(i.startRound).toBe(PLANNED); expect(i.startMs).toBe(roundTimeMs(PLANNED));
+    expect((await call("PATCH", `/api/z/${EID}/settings`, { startRound: PLANNED, name: "Fun" }, PLAT)).status).toBe(200);
+    expect(row().start_round).toBe(PLANNED);
+    expect((await call("PATCH", `/api/z/${EID}/settings`, { startRound: PLANNED - 100 }, PLAT)).status).toBe(400);
+    expect(((await schedule(env, row())).st as any).stopRound).toBe(PLANNED); // no call on any schedule before Start
+  });
+  test("a move or a press that happens in between is never overwritten", async () => {
+    await setup(NEW);
+    await mode("manual");
+    at(roundTimeMs(PLANNED) + 60_000);
+    // the start time is moved after the press has read the game and before it writes
+    const real = env.DB, movedTo = PLANNED + 7;
+    const racing = (move: () => void) => ({ prepare: (q: string) => real.prepare(q), batch: async (x: any[]) => { move(); return real.batch(x); } }) as any;
+    const lost = await pressStart(racing(() => raw.query("UPDATE engagement SET start_round=? WHERE id=?").run(movedTo, EID)), row(), "master", now());
+    expect(lost.status).toBe(409);
+    expect(row().start_round).toBe(movedTo);
+    expect((raw.query("SELECT v FROM kv WHERE k=?").get("mstart/" + EID) as any).v).toBe("{}");
+    // a stale copy of the row cannot undo a press
+    const stale = row();
+    expect((await press()).status).toBe(200);
+    const pressed = row().start_round;
+    expect((await chooseStart(env.DB, { ...stale }, "auto", now(), true)).status).toBe(409);
+    expect((await chooseStart(env.DB, { ...stale }, "manual", now(), true)).status).toBe(409);
+    expect((await pressStart(env.DB, { ...stale }, "host", now())).body.already).toBe(true);
+    expect(row().start_round).toBe(pressed);
+    expect(JSON.parse((raw.query("SELECT v FROM kv WHERE k=?").get("mstart/" + EID) as any).v).by).toBe("platform");
+  });
+  test("an unpaid waiting game says payment pending as before, and cannot be started", async () => {
     await setup(NEW);
     await mode("manual");
     raw.query("UPDATE engagement SET pack=0 WHERE id=?").run(EID);
     raw.query("INSERT INTO kv(k,v) VALUES(?,?)").run("pub/" + EID, "1");
     at(roundTimeMs(PLANNED) + 60_000);
-    await keepWaitingGames(env.DB, now());
-    expect(row().start_round).toBe(PLANNED);
     expect((await press()).status).toBe(402);
-    expect((await j(await control())).locked).toBe(true);
+    const c = await j(await control()); expect(c.locked).toBe(true); expect(c.waitingStart).toBeUndefined();
+    const i = await info(); expect(i.locked).toBe(true); expect(i.waitingStart).toBeUndefined();
   });
-  test("nobody presses for 24 hours: the game starts by itself", async () => {
+  test("nobody presses for 24 hours: never started by the system, closed, the payment left as it is", async () => {
     await setup(NEW);
     await mode("manual");
-    at(roundTimeMs(PLANNED) + PRESS_WINDOW_MS + 60_000);
-    await keepWaitingGames(env.DB, now());
-    expect(raw.query("SELECT v FROM kv WHERE k=?").get("mstart/" + EID)).toBeNull();
-    expect(row().start_round).toBeLessThanOrEqual(roundAt(now()));
-    expect((await info()).waitingStart).toBeUndefined();
+    const p = await join(1);
+    const pack = row().pack;
+    expect(await endBoundMs(env, row())).toBe(roundTimeMs(PLANNED) + NEVER_STARTED_MS);
+    at(roundTimeMs(PLANNED) + NEVER_STARTED_MS + 4 * 60_000);
+    await lifecycleTick(env as any, now());
+    const late = await press(); expect(late.status).toBe(409); expect((await j(late)).error).toContain("never started");
+    expect(row().start_round).toBe(PLANNED);
+    expect(row().pack).toBe(pack);
+    expect((raw.query("SELECT end_ms FROM life WHERE eid=?").get(EID) as any).end_ms).toBe(roundTimeMs(PLANNED) + NEVER_STARTED_MS);
+    expect((raw.query("SELECT COUNT(*) AS c FROM settled WHERE eid=?").get(EID) as any).c).toBe(0);
+    await p.tick(); expect(p.view().log).toEqual([]);
   });
   test("up to 2,000 people; a waiting game cannot be raised above it", async () => {
     await setup(NEW, 2001);

@@ -574,7 +574,7 @@
     return { good, dups, wrong, same };
   }
   const stLabel = (s2) => ({ invited: "Invited", joined: "Joined", waiting: "Waiting", removed: "Removed" }[String(s2 || "invited").toLowerCase()] || "Invited");
-  const startedNow = () => (role() === "cohost" ? !!(S.coh && S.coh.startMs && S.coh.startMs <= Date.now()) : !!S.started);
+  const startedNow = () => (role() === "cohost" ? !!(S.coh && !S.coh.waitingStart && S.coh.startMs && S.coh.startMs <= Date.now()) : !!S.started);
   const canRemove = () => canRun() || !startedNow();
   const commonLink = () => S.pp.common || (role() === "cohost" ? cohInvite() : guestLink());
   const digitsOf = (p) => { const d = String(p.phone || "").replace(/\D/g, ""); if (d.length >= 10) return d.length === 10 ? "91" + d : d; const m = String(p.waLink || "").match(/wa\.me\/(\d{8,15})/); return m ? m[1] : ""; };
@@ -728,7 +728,7 @@
     const waiting = S.people.length;
     const fmtLeft = (s) => (s >= 86400 ? Math.floor(s / 86400) + " d " + Math.floor((s % 86400) / 3600) + " h" : s >= 3600 ? Math.floor(s / 3600) + " h " + Math.floor((s % 3600) / 60) + " min" : Math.max(0, Math.floor(s / 60)) + " min");
     const people = waiting ? `<b>${waiting} ${waiting === 1 ? "person has" : "people have"} already joined your link.</b> ` : "Your link is live. ";
-    if ((S.locked && !(S.info && S.info.waitingStart)) || left <= 0) return `<div class="zc-alert zc-alert-bad"><h3>Your game could not begin: payment is due</h3><p>${people}They are waiting, and nothing will start until it is paid. <b>Pay now and the game starts 2 minutes after your payment, for everyone already waiting.</b> One payment is enough, from the Organizer, a Host or a Co-host.</p><a class="zc-btn zc-btn-bad" href="${payHref(eid)}" data-pay="console">Pay now and start</a></div>`;
+    if (S.locked || left <= 0) return `<div class="zc-alert zc-alert-bad"><h3>Your game could not begin: payment is due</h3><p>${people}They are waiting, and nothing will start until it is paid. <b>Pay now and the game starts 2 minutes after your payment, for everyone already waiting.</b> One payment is enough, from the Organizer, a Host or a Co-host.</p><a class="zc-btn zc-btn-bad" href="${payHref(eid)}" data-pay="console">Pay now and start</a></div>`;
     return `<div class="zc-alert"><h3>Last step: pay before the start</h3><p>${people}Your game starts <b>${esc(whenS)}</b> (in ${fmtLeft(left)}).</p><p><b>If payment is not made before then, the game will not begin</b> and everyone you invited will be left waiting. It takes about 2 minutes.</p><a class="zc-btn" href="${payHref(eid)}" data-pay="console">Pay now</a></div>`;
   }
   const paidRow = () => { const p = payState(); return `<div class="zc-rowl zc-paid"><span><b>Paid</b><br><span class="zc-small zc-nomargin">${p.paidBy ? "Paid by the " + esc(WHO[p.paidBy] || p.paidBy) : "Paid"}${p.paidMs ? " on " + esc(dmy(p.paidMs)) : ""}. The game is on.</span></span><span aria-hidden="true">&#10003;</span></div>`; };
@@ -1074,7 +1074,8 @@
     if (!m || isCancelled() || didNotStart() || S.started) return "";
     const at = new Date(m.plannedStartMs), when = at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
     if (m.on && !m.waiting) return `<div class="zc-toast" role="status" id="startdone">Start was pressed. The first number comes about two minutes after the press.</div>`;
-    if (m.waiting) return `<div class="zc-alert" id="startcard"><h3>You press Start</h3><p>Guests wait until you press Start. You can press it from <b>${esc(when)}</b>. The first number comes about two minutes later, and the game then calls the numbers by itself.</p><p class="zc-small">If nobody presses Start within ${m.windowHours} hours of that time, the game starts by itself.</p>${S.unpaid ? `<p class="zc-small">Pay for the game first.</p>` : ""}<div class="zc-chips"><button type="button" class="zc-btn" id="startgame">Start the game</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="startauto">Start by itself at the time instead</button></div></div>`;
+    if (m.closed) return `<div class="zc-alert" id="startcard"><h3>This game was not started</h3><p>Nobody pressed Start within ${m.windowHours} hours of the start time, so the game is closed as never started.</p></div>`;
+    if (m.waiting) return `<div class="zc-alert" id="startcard"><h3>You press Start</h3><p>Guests wait until you press Start. You can press it from <b>${esc(when)}</b>. The first number comes about two minutes later, and the game then calls the numbers by itself.</p><p class="zc-small">If nobody presses Start within ${m.windowHours} hours of that time, the game is closed as never started.</p>${S.unpaid ? `<p class="zc-small">Pay for the game first.</p>` : ""}<div class="zc-chips"><button type="button" class="zc-btn" id="startgame">Start the game</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="startauto">Start by itself at the time instead</button></div></div>`;
     if (at.getTime() - Date.now() < 10 * 60000 && !S.draft) return "";
     return `<div class="zc-alert" id="startcard"><h3>How the game starts</h3><p>It starts by itself on <b>${esc(when)}</b>. If you would rather press Start yourself (games of up to ${m.maxPeople.toLocaleString("en-US")} people), choose it at least 10 minutes before that time.</p><div class="zc-chips"><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="startmanual">You press Start</button></div></div>`;
   }
@@ -1302,7 +1303,7 @@
       if (cf) { st = ZG.resolveControl(ZG.cfgOf(cf), cf.messages, ZG.cleanHolds(cf.holds)); S.st = st; const org = ZG.resolveControl(ZG.cfgOf(cf), cf.messages); /* call times include claim holds; "Paused" and Resume are about the Organizer's or Host's own pause only */ S.control = { pausedNow: now !== null && org.intervals.some((i) => now >= i.start && now < i.end) }; if (S.control.pausedNow) { const pm = cf.messages.filter((m) => m.action === "pause" && m.atBeaconRound <= now).sort((x, y) => y.atBeaconRound - x.atBeaconRound || y.seq - x.seq)[0]; S.pausedBy = pm && pm.by === "host" ? "host" : "organizer"; } } else S.st = null;
       const stride = S.info.callSeconds / 3;
       const schedOf = (r) => Array.from({ length: 75 }, (_, k) => ZG.callRoundR(st, S.info.startRound + ZG.GRACE_ROUNDS, stride, S.cfg.breaks, r, k));
-      S.started = now !== null && now >= S.info.startRound + ZG.GRACE_ROUNDS;
+      S.started = !S.info.waitingStart && now !== null && now >= S.info.startRound + ZG.GRACE_ROUNDS;
       try { S.published = (await fetch(BASE + `/api/z/${eid}/results`).then((r) => r.json())).results || []; } catch { S.published = S.published || []; }
       if (!S.store) S.store = new ZG.RoundStore({});
       S.logs = {}; let budget = 60; // catch up quickly when the console is opened late
