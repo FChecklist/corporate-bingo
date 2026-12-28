@@ -10,6 +10,7 @@ Not deployed by this change. No price, key, payment, mode or TEST_MODE change. N
 - The small mark at the top of pages is easier to read on dark backgrounds.
 - The pricing pages no longer mark one size as "Most chosen".
 - The game report PDF shows the rupee sign.
+- The Trust and Contact pages now promise a reply within 7 days, the same as the Terms.
 
 ## 1.11.1 - 28 Dec 2026
 
