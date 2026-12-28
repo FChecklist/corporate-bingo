@@ -8,6 +8,9 @@ Corporate Bingo is 75-ball Bingo. This page is the short, current description. I
 - Code: `packages/shared/src/bingo-card.ts` (card, letters, the pattern table), re-exported by `ticket.ts`.
 - Unique cards: `packages/beacon/src/unique-ticket.ts`. A seat number (and a second position for a second card) is mapped by a keyed Feistel permutation of all 5.5e26 valid cards, so no two cards of one game match. Tests: `unique-ticket.test.ts` (30,000 cards, 10,000 players with two cards each: no repeats).
 
+## The start
+- By itself at the published time (default), or the Organizer or a Host presses Start (games made from 29 Dec 2026, up to 2,000 people, chosen at least 10 minutes before the time). The first number comes about two minutes after the press. With no press for 24 hours the game is closed as never started (as Corporate Housie does). Code: `apps/edge/src/manualstart.ts`; test: `packages/beacon/test/manual-start-1-11-0.test.ts`.
+
 ## The calls
 - 75 numbers, each once, in an order derived from the engagement id and the public drand beacon: `pickNumber` in `packages/beacon/src/index.ts` (domain string `CB1`). Nobody can predict or choose it.
 - A call is shown and spoken as letter + number ("G 52"). Voice: the phone's own speech voice, Indian English (en-IN, rate 0.82, pitch 1.05) as in Corporate Tambola; wording "Next number is Gee, five two, fifty-two. Gee, fifty-two."; `apps/web/public/audio.js`. No audio files ship.

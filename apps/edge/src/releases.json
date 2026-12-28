@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.11.0",
+    "date": "2026-12-29",
+    "commit": "unverified",
+    "title": "Press Start yourself",
+    "changes": [
+      "A new choice for how a game starts: by itself at its time (as before), or the Organizer or a Host presses Start. The game then calls the numbers by itself.",
+      "Choose it in the console at least 10 minutes before the start time. It is for games of up to 2,000 people. The first number comes about two minutes after Start.",
+      "A game nobody starts is closed as never started 24 hours after its start time.",
+      "Only games made from 29 Dec 2026, 12 am IST have this choice. Older games stay as they were."
+    ]
+  },
+  {
     "version": "1.10.3",
     "date": "2026-12-28",
     "commit": "unverified",

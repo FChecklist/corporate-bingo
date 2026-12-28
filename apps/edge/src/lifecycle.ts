@@ -6,6 +6,7 @@
 //      Retention is the D-15 table: participants 24 hours; winners and who-played record (the game log, card numbers only, gamelog.ts) 365 days.
 //   3. only the organizer / host / co-host details and the winners record (seat, prize, round, time) remain, until 00:00 IST at the end of the 365th day, then everything goes.
 // Called by the scheduled job (and, as a fallback, by any outside timer with the platform key). Every call does a bounded amount of work and can be repeated safely.
+import { NEVER_STARTED_MS, isWaiting } from "./manualstart";
 import { BRIDGE_SCHEMA } from "./console-bridge/schema";
 import { tzOfRow } from "./tz";
 import { checkinRequired, deviceMatches, keepWinnerEvidence, prefixEnd } from "./checkin";
@@ -68,7 +69,8 @@ export async function schedule(env: Env, e: any) {
   const f = await readPublished(d1kv(env), e.id);
   const st = f ? resolveControl(controlCfg(f), f.messages, await storedHolds(env, e.id)) : null;
   const own = f ? resolveControl(controlCfg(f), f.messages).intervals : []; // the organizer's pauses alone (the game log must not call a claim check a pause by the organizer)
-  return { cfg: cfgOfRow(e), st, own, signed: f?.messages ?? [], start: e.start_round + GRACE_ROUNDS, stride: e.call_seconds / 3 };
+  const waiting = await isWaiting(env.DB, e); // manual start, not pressed: the schedule holds no call at all, so nothing can be claimed, settled or reported as called
+  return { waiting, signedStop: st?.stopRound ?? null, cfg: cfgOfRow(e), st: waiting ? { intervals: [], stopRound: e.start_round, ignored: [], applied: 0 } : st, own, signed: f?.messages ?? [], start: e.start_round + GRACE_ROUNDS, stride: e.call_seconds / 3 };
 }
 /** 1.8.7: the claim check's schedule: beacon round of call k of round R (pauses and holds included), the same clock the phones use. */
 export async function claimSchedule(env: Env, e: any): Promise<(round: number, k: number) => number | null> {
@@ -115,6 +117,7 @@ export async function callTimeMs(env: Env, e: any, round: number, idx: number, s
 async function keepGameLog(env: Env, e: any, life: any, now: number): Promise<void> {
   try {
     const sch = await schedule(env, e);
+    if (sch.waiting) return; // a game that never started has no game log
     const w = (await env.DB.prepare("SELECT round, pattern, ordinal, seat, idx FROM winner WHERE eid=? AND pattern<>'lucky' ORDER BY round, idx, ordinal, seat").bind(e.id).all<any>()).results ?? [];
     const lines: Record<string, number> = {}; for (const r of sch.cfg.rewards) lines[r.pattern] = (lines[r.pattern] ?? 0) + 1;
     await writeGameLog(env, { id: e.id, tz: sch.cfg.tz, startRound: e.start_round, callSeconds: e.call_seconds, rounds: sch.cfg.rounds, st: sch.st, pauses: sch.own, signed: sch.signed, breaks: sch.cfg.breaks, endMs: life.end_ms, endSrc: life.end_src, winners: w, lines }, now);
@@ -123,6 +126,7 @@ async function keepGameLog(env: Env, e: any, life: any, now: number): Promise<vo
 /** When the game will have ended if nobody ends it sooner: the last call of the last round, or the organizer's stop. */
 export async function endBoundMs(env: Env, e: any): Promise<number> {
   const s = await schedule(env, e);
+  if (s.waiting) return s.signedStop != null ? roundMs(s.signedStop) + 60_000 : roundMs(e.start_round) + NEVER_STARTED_MS; // nobody pressed Start: never started by the system; it closes a day after its time (as Corporate Housie does)
   const last = callRoundR(s.st, s.start, s.stride, s.cfg.breaks, s.cfg.rounds, 74);
   if (last !== null) return roundMs(last) + 60_000;
   return roundMs(s.st?.stopRound ?? s.start) + 60_000;
@@ -237,7 +241,7 @@ async function deleteEngagementRows(env: Env, id: string): Promise<void> {
   await keepLegalParty(env.DB, id, Date.now()); // the law keeps payments, invoices, the organizer's invoice details and who paid, for ever: copy them out before the game's own rows go
   await env.DB.batch([
     env.DB.prepare("DELETE FROM winner WHERE eid=?").bind(id), env.DB.prepare("DELETE FROM kv WHERE k >= ? AND k < ?").bind(`wev/${id}/`, prefixEnd(`wev/${id}/`)), env.DB.prepare("DELETE FROM prize WHERE eid=?").bind(id), env.DB.prepare("DELETE FROM life WHERE eid=?").bind(id), env.DB.prepare("DELETE FROM data_request WHERE eid=?").bind(id), env.DB.prepare("DELETE FROM cbl_request WHERE eid=?").bind(id),
-    env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`control/${id}.json`), env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`rptsalt/${id}`), env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`contact/${id}`), env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`mailowed/${id}`), env.DB.prepare("DELETE FROM kv WHERE k IN (?,?,?,?,?)").bind(`pub/${id}`, `lockmail/${id}`, `remind/${id}`, `ann/${id}`, `paidby/${id}`),
+    env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`control/${id}.json`), env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`mstart/${id}`), env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`rptsalt/${id}`), env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`contact/${id}`), env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`mailowed/${id}`), env.DB.prepare("DELETE FROM kv WHERE k IN (?,?,?,?,?)").bind(`pub/${id}`, `lockmail/${id}`, `remind/${id}`, `ann/${id}`, `paidby/${id}`),
     env.DB.prepare("DELETE FROM organizer_key WHERE eid=? AND kind='cohost'").bind(id), env.DB.prepare("DELETE FROM shred WHERE eid=?").bind(id), env.DB.prepare("DELETE FROM eng_key WHERE eid=?").bind(id), env.DB.prepare("DELETE FROM audit_pii WHERE eid=?").bind(id), // erasePersonal above wrote a fresh shred marker
     env.DB.prepare("DELETE FROM game_log WHERE eid=?").bind(id), // B26: the game log goes with the game, at the end of the 365th day
     env.DB.prepare("DELETE FROM engagement WHERE id=?").bind(id),
@@ -460,7 +464,7 @@ export async function lifecycleTick(env: LifeEnv, now: number): Promise<{ checke
         life = await env.DB.prepare("SELECT * FROM life WHERE eid=?").bind(e.id).first<any>();
       }
       if (life && e.npart && now - roundMs(e.start_round) < 14 * 86_400_000) { // sales funnel (funnel.ts): a game with people in it has started once its time has come, and is completed once it has ended; each counted once
-        if (roundMs(e.start_round) <= now) await recordFun(env as any, e.org, "game_started", e.id, now, { size: e.cap });
+        if (roundMs(e.start_round) <= now && !(await isWaiting(env.DB, e))) await recordFun(env as any, e.org, "game_started", e.id, now, { size: e.cap });
         if (now >= life.end_ms) await recordFun(env as any, e.org, "game_completed", e.id, now, { size: e.cap });
       }
       if (!life || now < life.end_ms + REPORT_AFTER_MS) continue; // still being played

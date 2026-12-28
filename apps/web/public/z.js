@@ -47,14 +47,26 @@
   if (!DEMO && EID) { try { const kept = JSON.parse(store.get("cbz:" + EID + ":brand") || "null"); if (kept && typeof kept === "object") INFO.brand = cleanBrand(kept); } catch { /* nothing kept yet */ } } // the installed app shows the organizer's logo and name even before (or without) the network
   window.addEventListener("online", () => { if (window.__cbzOff) location.reload(); }); // back online while the page could not reach the game: open it again by itself
   let lastJoin = null; // what the server said when a join was refused: the page decides what to show from it
+  // Manual start: while the game waits for the Start press the server says `waitingStart`. When the wait ends, the new start time is read BEFORE the game's own loop
+  // is told so (and handed to its next request), so a phone never goes on with the old time, even if one request fails.
+  let waitStart = false, freshInfo = null;
+  const released = async () => { const i = await rawApi("GET", `/api/z/${EID}/info`); if (i && i.waitingStart) return false; waitStart = false; noteInfo(i); freshInfo = i; return true; };
   const api = async (method, path, body) => {
+    if (method === "GET" && /\/info$/.test(path) && freshInfo) { const i = freshInfo; freshInfo = null; return i; }
     const isJoin = method === "POST" && /\/join$/.test(path);
     const sent = isJoin && body && typeof body === "object" ? Object.assign({}, body, TOKEN && !body.token ? { token: TOKEN } : {}, J.consent ? { consent: J.consent } : {}) : body; // the join carries the ticked K4 boxes; the server refuses it without them
     try {
       const r = await rawApi(method, path, sent);
+      if (method === "GET" && /\/(info|control)$/.test(path)) {
+        if (r && r.waitingStart) waitStart = true;
+        else if (waitStart && /\/control$/.test(path)) { if (!(await released())) return { locked: true, waitingStart: true }; }
+        else if (/\/info$/.test(path)) waitStart = false;
+      }
       if (isJoin) { lastJoin = null; noteInfo(r, true); } else if (method === "GET" && /\/info$/.test(path)) noteInfo(r);
       return r;
-    } catch (e) { if (isJoin) lastJoin = { status: e && e.status, code: (e && e.code) || (e && e.body && e.body.code) || "", body: (e && e.body) || {}, message: String((e && e.message) || "") }; throw e; }
+    } catch (e) {
+      if (waitStart && e && e.status === 404 && /\/control$/.test(path) && !(await released().catch(() => false))) throw new Error("The game could not be reached.");
+      if (isJoin) lastJoin = { status: e && e.status, code: (e && e.code) || (e && e.body && e.body.code) || "", body: (e && e.body) || {}, message: String((e && e.message) || "") }; throw e; }
   };
   const INVITE_FROM = Number(q.get("from")) || 0, INVITE_CAT = q.get("c") || "";
   const NAMES = {};
@@ -691,7 +703,7 @@
     if (v.error) banners.push(`<div class="zbanner warn" role="alert">${esc(v.error)}</div>`);
     if (INFO.quiet && !sound && v.phase === "play") banners.push(`<div class="zbanner info" role="status">This game is played in one room. The big screen says each number, so your phone stays silent. You can switch your sound on at the top.</div>`);
     { const away = v.phase === "play" ? awayBanner(v) : ""; if (away) banners.push(away); }
-    if (v.locked) banners.push(ME.role === "organizer" || ME.role === "host" ? `<div class="zbanner warn" role="status"><b>Payment pending for this game.</b> The game starts 2 minutes after the payment is confirmed. Open your console to pay. Your card is safe. Keep this page open.</div>` : `<div class="zbanner warn" role="status"><b>Waiting for the Organizer or Host to start the game.</b> Your card is safe. Keep this page open: it begins as soon as they are done.</div>`);
+    if (v.locked) banners.push(waitStart ? `<div class="zbanner warn" role="status"><b>Waiting for the Organizer or Host to press Start.</b> Your card is safe. Keep this page open: the first number comes about two minutes after Start.</div>` : ME.role === "organizer" || ME.role === "host" ? `<div class="zbanner warn" role="status"><b>Payment pending for this game.</b> The game starts 2 minutes after the payment is confirmed. Open your console to pay. Your card is safe. Keep this page open.</div>` : `<div class="zbanner warn" role="status"><b>Waiting for the Organizer or Host to start the game.</b> Your card is safe. Keep this page open: it begins as soon as they are done.</div>`);
     else if (v.stopped) banners.push(`<div class="zbanner info">The organizer has ended this game.</div>`);
     else if (v.claimHold) banners.push(`<div class="zbanner info" role="status"><b>A claim is being checked.</b> The game waits for everyone and carries on in a moment. Your card is safe.</div>`);
     else if (v.paused) banners.push(`<div class="zbanner info" role="status">Paused by the ${v.pausedBy === "host" ? "Host" : "Organizer"}${v.pausedFromRound ? " at " + esc(new Date((1692803367 + (v.pausedFromRound - 1) * 3) * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })) : ""}. ${v.restartsInSec ? "Restarts in " + v.restartsInSec + (v.restartsInSec === 1 ? " second" : " seconds") + "." : "It restarts soon."} Your card is safe.</div>`);
