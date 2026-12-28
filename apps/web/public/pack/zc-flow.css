@@ -155,3 +155,5 @@ a.zf-add { display: inline-flex; align-items: center; text-decoration: none; }
 .zf-qhead .zc-qm-bad { background: #7A1F2B; }
 .zc-qbad { margin: 0 0 6px; font-size: 13px; color: #7A1F2B; }
 @media (prefers-color-scheme: dark) { .zc-qbad { color: #ffb3b3; } .zf-qhead .zc-qm-ok { background: #0B2F6B; box-shadow: 0 0 0 1px #8fb3ff; } .zf-qhead .zc-qm-bad { box-shadow: 0 0 0 1px #ffb3b3; } }
+/* REG-S1421: amber while the start is near, red once it has passed */
+.zf-warn.zf-passed { background: #fde2e1; color: #8a1c1c; }

@@ -102,7 +102,7 @@
   /* ---- Which ID? (owner rule): the game setting idKind is "emp" (Employee ID, the default) or "email" (Email ID). Shown only when the game declares idKind in its descriptor. ---- */
   const idKindOf = (v) => (v === "email" ? "email" : "emp");
   const ID_WORDS = {
-    emp: { choice: "Employee ID", label: "Employee ID", column: "Employee ID", add: "Employee ID of the person", join: "Your Employee, Associate, Vendor or Member ID", hint: "The system will read this as capital letters and numbers only, for example 1b-678 becomes 1B678." },
+    emp: { choice: "Employee, Associate, Vendor or Member ID", label: "Employee, Associate, Vendor or Member ID", column: "Employee, Associate, Vendor or Member ID", add: "Employee, Associate, Vendor or Member ID of the person", join: "Your Employee, Associate, Vendor or Member ID", hint: "The system will read this as capital letters and numbers only, for example 1b-678 becomes 1B678." },
     email: { choice: "Email ID", label: "Email ID", column: "Email ID", add: "Email ID of the person", join: "Your Email ID", hint: "The system will read this in small letters with no spaces, for example Raj@Demo.com becomes raj@demo.com." },
   };
   const idWords = (kind) => ID_WORDS[idKindOf(kind)];
@@ -226,7 +226,7 @@
     const all = [
       { label: "Ticket number", get: (w) => (w.ticket != null ? String(w.ticket) : ""), always: true },
       { label: "Name", get: (w) => String(w.name || w.firstName || "") },
-      { label: "Employee ID", get: (w) => cleanEmployeeId(w.empId || w.employeeId) },
+      { label: "Employee, Associate, Vendor or Member ID", get: (w) => cleanEmployeeId(w.empId || w.employeeId) },
       { label: "Email ID", get: (w) => String(w.email || "") },
       { label: "Mobile", get: (w) => (w.mobile ? String(w.mobile) : w.last4 ? "ends " + w.last4 : "") },
       { label: "Referred by", get: (w) => String(w.via || w.referredBy || "") },
@@ -309,7 +309,7 @@
   }
   /** What the winner of a prize is shown with: the ticket number first, then only the details that are held. */
   function winnerDetails(p) {
-    const parts = [["Name", p.name], ["Employee ID", cleanEmployeeId(p.empId || p.employeeId)], ["Email ID", p.email], ["Mobile", p.phone || p.mobile], ["Referred by", p.via || p.referredBy]].filter(([, v]) => v && String(v).trim());
+    const parts = [["Name", p.name], ["Employee, Associate, Vendor or Member ID", cleanEmployeeId(p.empId || p.employeeId)], ["Email ID", p.email], ["Mobile", p.phone || p.mobile], ["Referred by", p.via || p.referredBy]].filter(([, v]) => v && String(v).trim());
     return parts.length ? parts.map(([k, v]) => k + ": " + v).join(" · ") : "No other details were given";
   }
   const prizeKey = (p) => [p.round || 1, p.pattern, p.ordinal || 1, p.seat].join("|");
@@ -698,7 +698,7 @@
     const list = el("dl", { class: "zf-read", id: "zf-read" });
     for (const [k, v] of readBack({ name: gameName(form.occ, form.oname), when: state.when, card: who.card, upTo: who.upTo, choices: packChoices(state.packs), tix: prizes.tix, rewards, houses, brand: brandForm.brand, breaks: brandForm.breaks })) list.append(el("dt", { text: k }), el("dd", { text: v }));
     box.append(list);
-    { const w = startWarning(state.when ? state.when.ms : 0, Date.now()); if (w) box.append(el("div", { class: "zf-warn", id: "zf-startwarn" }, w)); }
+    { const w = startWarning(state.when ? state.when.ms : 0, Date.now()); if (w) box.append(el("div", { class: state.when.ms < Date.now() ? "zf-warn zf-passed" : "zf-warn", id: "zf-startwarn" }, w)); }
     if (G.sample) box.append(el("h3", { text: "What your participants will see" }), previewNode());
     box.append(el("h3", { text: "Your contact" }));
     box.append(el("p", { class: "zf-small", text: "Only you see these. The invoice and your game report are sent here. They are never shown to participants." }));
