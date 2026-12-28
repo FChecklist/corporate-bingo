@@ -79,6 +79,9 @@ export async function claimSchedule(env: Env, e: any): Promise<(round: number, k
  * in parallel, at most `maxFetch` per request) the rounds that are missing and caches them: a drand round never changes once published.
  * Each request makes bounded work; a retry makes progress from what is already cached. Returns null if any round is still missing (the claim is refused, the phone resends).
  */
+let drandFetch: typeof fetchRound = fetchRound;
+/** Test seam only: real drand signatures cannot be made in a test. Never set in production. */
+export function setDrandFetchForTests(f: typeof fetchRound | null): void { drandFetch = f ?? fetchRound; }
 export async function drandRandomnessMany(db: any, rounds: number[], maxFetch = 12): Promise<Map<number, string> | null> {
   const out = new Map<number, string>();
   if (!rounds.length) return out;
@@ -92,7 +95,7 @@ export async function drandRandomnessMany(db: any, rounds: number[], maxFetch = 
     } catch { /* this chunk failed: those rounds are fetched below */ }
   }
   const missing = rounds.filter((r) => !out.has(r)).slice(0, maxFetch);
-  const got = await Promise.all(missing.map((r) => fetchRound(r, { timeoutMs: 3000 }).catch(() => null)));
+  const got = await Promise.all(missing.map((r) => drandFetch(r, { timeoutMs: 3000 }).catch(() => null)));
   for (let i = 0; i < missing.length; i++) {
     const round = got[i];
     if (!round) continue;
@@ -208,6 +211,7 @@ export async function erasePersonal(env: Env, eid: string, now: number, by: stri
     env.DB.prepare("DELETE FROM participant WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM consent_log WHERE kind='K4' AND ref=?").bind(eid), env.DB.prepare("DELETE FROM seat WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM person WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM waiting WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM overvote WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM data_request WHERE eid=?").bind(eid), // players' data requests (rights.ts) go with the people they are about
     env.DB.prepare("DELETE FROM kv WHERE k=? OR k=? OR k=? OR k=? OR (k >= ? AND k < ?) OR k=?").bind(`seats-base/${eid}`, `rpt/${eid}`, `rptopen/${eid}`, `rptremind/${eid}`, `rptc/${eid}/`, prefixEnd(`rptc/${eid}/`), `seats-blk/${eid}`),
     env.DB.prepare("DELETE FROM kv WHERE (k >= ? AND k < ?) OR (k >= ? AND k < ?) OR (k >= ? AND k < ?) OR (k >= ? AND k < ?)").bind(`present/${eid}/`, prefixEnd(`present/${eid}/`), `ckfail/${eid}/`, prefixEnd(`ckfail/${eid}/`), `idx/${eid}/`, prefixEnd(`idx/${eid}/`), `idmiss/${eid}/`, prefixEnd(`idmiss/${eid}/`)), // idx = the ID look-ups of the people on the list; idmiss = the waiting-room counters per network (hashed network address, 30-minute window) // the check-in records of every participant go with their data (the winners' evidence, wev/, stays with the winners record for 365 days)
+    env.DB.prepare("DELETE FROM kv WHERE k >= ? AND k < ?").bind(`press/${eid}/`, prefixEnd(`press/${eid}/`)), // press-Claim arrival marks (they carry card ids)
     env.DB.prepare(eraseCohostsSql).bind(eid), // the game's Co-hosts: name, mobile number and key go with the participants' data
     env.DB.prepare("INSERT INTO life(eid,end_ms,end_src,purged_ms,report_state) VALUES(?,?, 'organizer', ?, ?) ON CONFLICT(eid) DO UPDATE SET purged_ms=?, report_state=COALESCE(life.report_state, ?)").bind(eid, now, now, by, now, by),
   ]);

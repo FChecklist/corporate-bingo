@@ -67,7 +67,7 @@ import { countFromOf } from "../../../packages/beacon/src/prize-engine";
 import { judgeClaims } from "./claim-check";
 import { claimSchedule, drandRandomnessMany, schedule as lifeSchedule } from "./lifecycle";
 import { claimHolds, startClaimHold } from "./claimhold";
-import { CLAIM_LATE_MSG, CLAIM_TAKEN_MSG, claimClosesMs, claimPressOn, prizeTaken, settlePressed } from "./claimpress";
+import { CLAIM_LATE_MSG, CLAIM_TAKEN_MSG, claimClosesMs, claimPressOn, clearPending, markPending, pendingSince, prizeTaken, settlePressed, warmRandomness } from "./claimpress";
 import { cleanPlace, idOnlyNow, NEW_GAME_VERIFY, setIdOnly } from "./idonly";
 
 export interface D1Result<T = any> { results?: T[]; meta?: { changes?: number } }
@@ -1974,7 +1974,8 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
         const round = c?.round === undefined ? 1 : c.round, closes = await claimClosesMs(env as any, e, round, c.idx, sch);
         const stored = !!(await env.DB.prepare("SELECT 1 AS x FROM claim WHERE eid=? AND pid=? AND pattern=? AND round=?").bind(eid, b.pid, c.pattern, round).first());
         if (stored) continue; // a repeat of a stored claim changes nothing
-        if (closes !== null && now >= closes) late++; // after the next number: refused (the server's clock decides)
+        const arrived = (await pendingSince(env, eid!, round, c.pattern, b.pid, c.idx, now)) ?? now; // a claim that arrived in time and could not be checked yet stays in time
+        if (closes !== null && arrived >= closes) late++; // after the next number: refused (the server's clock decides)
         else if (await prizeTaken(env, eid!, sch.cfg.rewards, c.pattern, round)) taken++;
         else usable.push(c);
       }
@@ -1986,6 +1987,11 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       claims: usable.map((c: any) => ({ pid: b.pid, pattern: c.pattern, idx: c.idx, round: c?.round === undefined ? 1 : c.round })),
       schedule: await claimSchedule(env, e), randomnessOf: (rs) => drandRandomnessMany(env.DB, rs), countFromOf: () => countFromOf(who.jr),
     });
+    if (press) for (const c of usable) { // could not be checked yet: keep the first arrival time, so the retry is not "too late"; once checked, forget it
+      const round = c?.round === undefined ? 1 : c.round;
+      if (judged) await clearPending(env, eid!, round, c.pattern, b.pid);
+      else if ((await pendingSince(env, eid!, round, c.pattern, b.pid, c.idx, now)) === null) await markPending(env, eid!, round, c.pattern, b.pid, c.idx, now);
+    }
     if (!judged) return json({ error: "The public numbers are not available right now. Your claim is kept on your phone and will be sent again.", stored: 0 }, 503);
     for (const c of judged.good) {
       if (!(await spend(env, now))) { if (stored > 0) await writeCharge(env, req, now, "claims", stored); return json({ error: "Busy day. Your claim is kept on your phone and will be sent again.", stored }, 503); } // a refusal from the shared budget still charges the rows stored before it
@@ -1997,7 +2003,10 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ ok: true, stored, rejected: judged.bad.length });
   }
   if (action === "results" && req.method === "GET") {
-    if (claimPressOn(e)) await settlePressed(env as any, e, now).catch(() => 0); // a passing fault is tried again at the next look
+    if (claimPressOn(e)) {
+      await warmRandomness(env as any, e, beaconRoundAt(now)).catch(() => undefined); // so that a claim is checked on its first arrival
+      await settlePressed(env as any, e, now).catch(() => 0); // a passing fault is tried again at the next look
+    }
     const r = await env.DB.prepare("SELECT pattern,ordinal,round,idx,pids FROM settled WHERE eid=? ORDER BY round, pattern, ordinal").bind(eid).all<any>();
     // public: counts only, no ids. The exceptions are a lucky draw and Unlucky, whose winners are shown by their opaque card ids so each phone can tell whether it won
     return json({ results: (r.results ?? []).map((x: any) => ({ pattern: x.pattern, ordinal: x.ordinal, round: x.round, idx: x.idx, count: JSON.parse(x.pids).length, ...(JSON.parse(x.pids).length ? { winners: JSON.parse(x.pids) } : {}) })) });

@@ -1,12 +1,13 @@
 // Project CORP_TAMBOLA (Corporate Bingo) 1.10.0, CHG-CORP_TAMBOLA-20261228-BGCLAIM, 28 Dec 2026. Press-Claim rules (REG-S1298, S1434, S1436).
 // A whole simulated game: real Worker, real phone runtime, fake public randomness and clock. Then the edges: old games, late, unpressed, large games.
-import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { beforeEach, afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { bytesToHex } from "@noble/hashes/utils";
 import { sha256 } from "@noble/hashes/sha256";
 import { type Env } from "../../../apps/edge/src/worker";
 import { handle } from "../../../apps/edge/test/with-terms";
 import { makeD1 } from "../../../apps/edge/test/d1-sqlite";
 import { CLAIM_PRESS_FROM_MS, SETTLE_GRACE_MS, claimPressOn } from "../../../apps/edge/src/claimpress";
+import { setDrandFetchForTests } from "../../../apps/edge/src/lifecycle";
 import { PhoneRuntime, type PhoneDeps } from "../src/phone-runtime";
 import { completionIndexKey, fateOf, ticketsFor } from "../src/game";
 import { GRACE_ROUNDS } from "../src/config";
@@ -63,6 +64,11 @@ function expected(pids: string[]) {
   return out.sort();
 }
 const settledRows = () => (raw.query("SELECT pattern,ordinal,idx,pids FROM settled WHERE eid=?").all(EID) as any[]).map((r) => `${r.pattern}:${r.ordinal}:${r.idx}:${JSON.parse(r.pids)[0]}`).sort();
+
+// stored-value tests: the Worker's drand fetch answers with the same fake values the phones see
+let fetched = 0;
+const fakeDrand = () => setDrandFetchForTests(async (r) => { fetched++; return r !== "latest" && r <= roundAt(now()) ? { round: r, randomness: rnd(r), signature: "aa" } : null; });
+afterAll(() => setDrandFetchForTests(null));
 
 describe("the release time", () => {
   test("only games created from the release instant on", () => {
@@ -126,6 +132,62 @@ describe("the edges", () => {
     const il = idxOf(c.pid!, "line"); atCall(il + 1, 100); // the next number has been announced
     const late = await claim(c, "line", il, dev(c)); expect(late.status).toBe(409); expect((await j(late)).code).toBe("claim-late");
     expect((raw.query("SELECT COUNT(*) AS c FROM claim WHERE eid=? AND pid=?").get(EID, c.pid) as any).c).toBe(0);
+  });
+
+  /** A game whose store holds no random value at all, and the card and call with the latest line completion (so the most values are needed). */
+  async function emptyStore() {
+    await setup(NEW);
+    const phones = [await join(1), await join(2), await join(3), await join(4)].sort((x, y) => idxOf(y.pid!, "blackout") - idxOf(x.pid!, "blackout"));
+    raw.prepare("DELETE FROM kv WHERE k >= 'drand/' AND k < 'drand0'").run(); fetched = 0; fakeDrand();
+    const a = phones[0]!, i = idxOf(a.pid!, "blackout");
+    expect(i).toBeGreaterThan(36); // needs more than three requests' worth of values
+    return { a, i };
+  }
+  const cached = () => (raw.query("SELECT COUNT(*) AS c FROM kv WHERE k >= 'drand/' AND k < 'drand0'").get() as any).c as number;
+
+  test("empty store, claim at a late call: pressed in time, it is accepted even though checking it runs past the next number", async () => {
+    const { a, i } = await emptyStore();
+    atCall(i, CALL * 1000 - 1500); // pressed 1.5 s before the next number
+    let r = await claim(a, "blackout", i, dev(a)), tries = 1;
+    expect(r.status).toBe(503);
+    await call("GET", `/api/z/${EID}/results`); // nothing may be given away while it waits
+    while (r.status === 503 && tries < 12) { t += 1000; r = await claim(a, "blackout", i, dev(a)); tries++; }
+    expect(t).toBeGreaterThan(roundTimeMs(START + (i + 1) * STRIDE) - T0); // the next number is already out
+    expect(await j(r)).toMatchObject({ ok: true, stored: 1 });
+    t += SETTLE_GRACE_MS + 1000; await call("GET", `/api/z/${EID}/results`);
+    expect(settledRows()).toEqual([`blackout:1:${i}:${a.pid}`]);
+    expect((raw.query("SELECT COUNT(*) AS c FROM kv WHERE k >= 'press/' AND k < 'press0'").get() as any).c).toBe(0);
+  });
+
+  test("a first press after the next number is still too late, whatever is stored", async () => {
+    const { a, i } = await emptyStore();
+    atCall(i + 1, 500);
+    const r = await claim(a, "blackout", i, dev(a));
+    expect(r.status).toBe(409); expect((await j(r)).code).toBe("claim-late");
+  });
+
+  test("the results polls keep the values stored, so a late-game claim is checked on its first arrival", async () => {
+    const { a, i } = await emptyStore();
+    for (let k = 0; k < i; k++) { atCall(k, 1000); await call("GET", `/api/z/${EID}/results`); }
+    expect(cached()).toBe(i);
+    atCall(i, CALL * 1000 - 500);
+    const before = fetched;
+    expect(await j(await claim(a, "blackout", i, dev(a)))).toMatchObject({ ok: true, stored: 1 });
+    expect(fetched - before).toBeLessThanOrEqual(1);
+  });
+
+  test("while an earlier claim waits to be checked, no later claim is given its line", async () => {
+    await setup(NEW);
+    const [a, b] = [await join(1), await join(2)].sort((x, y) => idxOf(x.pid!, "blackout") - idxOf(y.pid!, "blackout")) as [PhoneRuntime, PhoneRuntime];
+    const ia = idxOf(a.pid!, "blackout"), ib = idxOf(b.pid!, "blackout");
+    expect(ib).toBeGreaterThan(ia);
+    atCall(ib, 1000);
+    expect(await j(await claim(b, "blackout", ib, dev(b)))).toMatchObject({ stored: 1 });
+    raw.prepare("INSERT INTO kv(k,v) VALUES(?,?)").run(`press/${EID}/1/blackout/${a.pid}`, JSON.stringify({ at: now() + 5000, idx: ia }));
+    atCall(ib + 1, SETTLE_GRACE_MS + 500); await call("GET", `/api/z/${EID}/results`);
+    expect(settledRows()).toEqual([]);
+    t += 120_000; await call("GET", `/api/z/${EID}/results`); // it was never checked: the wait ends and the game goes on
+    expect(settledRows()).toEqual([`blackout:1:${ib}:${b.pid}`]);
   });
 
   test("an older saved page (no press) stores nothing, and phone reports cannot settle a pattern prize", async () => {
