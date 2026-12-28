@@ -11,8 +11,8 @@ import { makePrizeRows } from "./winners";
 import type { Env } from "./worker";
 import type { PiiEnv } from "./pii";
 
-/** RELEASE SESSION: set this to the exact deploy instant in the commit that is deployed (and keep it after the deploy). A game created before it keeps the automatic win. */
-export const CLAIM_PRESS_FROM_MS = Date.UTC(2026, 11, 30, 18, 30); // 31 Dec 2026 00:00 IST
+/** Set to take effect just after the planned deploy on 28 Dec 2026. If the deploy slips past this time, move it: it must not be earlier than the deploy. A game created before it keeps the automatic win. */
+export const CLAIM_PRESS_FROM_MS = Date.UTC(2026, 11, 28, 4, 15); // 28 Dec 2026 09:45 IST
 export const claimPressOn = (e: { created_ms?: number | null } | null | undefined): boolean => Number(e?.created_ms) >= CLAIM_PRESS_FROM_MS;
 
 /** A closed claim window is settled a few seconds later, so a claim that arrived just in time has been stored first. */
