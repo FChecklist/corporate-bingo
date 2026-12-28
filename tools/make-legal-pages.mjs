@@ -127,7 +127,7 @@ const PAGES = {
       "You earn up to half of the software price on every game a company buys through your link, including repeat purchases within 12 months.",
       "Commission rates can change from time to time under our management policy. A change applies to purchases made after it and is shown on your partner page.",
       "No payment from the buyer, no commission.",
-      "A sale stays as earned if the buyer cancels the game. We do not give refunds: the payment becomes credit.",
+      "A sale stays as earned if the buyer cancels the game. A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full.",
       "Using credit is not a new sale and earns no new commission.",
       "We may refuse or reverse commission for self-referral or misuse.",
     ]],
