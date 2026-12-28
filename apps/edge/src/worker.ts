@@ -1441,13 +1441,15 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       const b = await body(req);
       if (!b) return json({ error: "Bad message." }, 400);
       let nextNotBefore: number | undefined, ckv: KV = kv;
+      const g = await env.DB.prepare("SELECT id, pack, start_round, cancelled_ms, unplayed_ms, created_ms, rehearsal_of, config FROM engagement WHERE id=?").bind(cid).first<any>();
+      const calls = !!g && hostCallOn(g);
       if ((b.message as any)?.action === "next") { // a press: the game must be paid, open, started (a manual start: Start pressed) and the number must not come before the first number's time
-        const g = await env.DB.prepare("SELECT id, pack, start_round, cancelled_ms, unplayed_ms, created_ms, rehearsal_of, config FROM engagement WHERE id=?").bind(cid).first<any>();
-        if (!g || !hostCallOn(g)) return json({ error: NEXT_REFUSALS.auto }, 422);
+        if (!calls) return json({ error: NEXT_REFUSALS.auto }, 422);
         if (g.pack === 0 || g.cancelled_ms || g.unplayed_ms) return json({ error: NEXT_REFUSALS.closed }, 422);
         if (await isWaiting(env.DB, g)) return json({ error: NEXT_REFUSALS.start }, 422);
         nextNotBefore = g.start_round + GRACE_ROUNDS;
-        // two presses at the same instant must not overwrite each other: the file is written only if it is still as it was read
+      }
+      if (calls) { // host-called: a press and a pause at the same instant must not overwrite each other, so the file is written only if it is still as it was read
         let read: string | null = null;
         ckv = { get: async (k) => (read = await kv.get(k)), put: async (k, v) => { const w = await env.DB.prepare("UPDATE kv SET v=? WHERE k=? AND v=?").bind(v, k, read).run(); if (!w.meta?.changes) throw new Error("control-changed"); } };
       }
