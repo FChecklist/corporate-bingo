@@ -1583,7 +1583,7 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
     });
     const p = await consolePage(o, "UI-CRD", o.token, {}, { afterLoad: w.hook }); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x)); openStep(p, 7);
     p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x));
-    expect(p.$("#norefund")!.textContent).toBe("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."); // 1.8.2: the owner's one refund sentence expect(p.$("#cancelresched")!.textContent).toBe("Change the date instead");
+    expect(p.$("#norefund")!.textContent).toBe("A paid game can be cancelled until its start time. A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full."); // 1.8.2: the owner's one refund sentence expect(p.$("#cancelresched")!.textContent).toBe("Change the date instead");
     p.click("#cancelresched"); await p.waitFor(() => /open/.test(p.$("#sec1")!.className)); expect(p.$("#cancelpanel")).toBeNull(); expect(posts.length).toBe(0); // it goes to step 1 and sends nothing
     openStep(p, 7); p.click("#cancelopen"); await p.waitFor((x) => /1st confirmation/.test(x)); p.click("#cancel1"); await p.waitFor((x) => /2nd confirmation/.test(x));
     expect(p.$("#cancelwhat")!.textContent).toBe("Your credit: ₹ 2,399.00, valid until 14 Jun 2027. This credit cannot be used to pay for another game here. To ask about an unused credit, write to hello@corporatetambola.com. Guests will be told. Their names and numbers will be deleted. You cannot undo this.");
@@ -1652,9 +1652,9 @@ describe("console: no refunds (credit), games that wait or did not start, 'Creat
   test("words: no 'refund' or 'money back' anywhere in the console; the About lines and Help say credit for 365 days", async () => {
     const js = readFileSync(join(import.meta.dir, "../public/zc.js"), "utf8"); expect(js.match(/money back|money comes back|get back|payment charge kept|Payment charge/g)).toBeNull(); // the words of the old refund screens are gone
     const o = await organizer(); await make(o, "UI-WORDS2"); await publish(o, "UI-WORDS2"); const p = await consolePage(o, "UI-WORDS2"); await p.waitFor((x) => /Last step|Your game at a glance|Hello/i.test(x));
-    openStep(p, 7); expect(p.$("#sec7 .zc-about")!.textContent).toContain("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."); openStep(p, 8); expect(p.$("#sec8 .zc-about")!.textContent).toContain("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.");
+    openStep(p, 7); expect(p.$("#sec7 .zc-about")!.textContent).toContain("A paid game can be cancelled until its start time. A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full."); openStep(p, 8); expect(p.$("#sec8 .zc-about")!.textContent).toContain("A paid game can be cancelled until its start time. A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full.");
     p.click('[data-act="help"]'); const q = Array.from(p.win.document.querySelectorAll(".zc-qh")).findIndex((e: any) => /Can you get a refund\?/.test(e.textContent)); expect(q).toBeGreaterThanOrEqual(0); p.click(`[data-q="${q}"]`);
-    expect(p.$(".zc-qa")!.textContent).toBe("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.");
+    expect(p.$(".zc-qa")!.textContent).toBe("A paid game can be cancelled until its start time. A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full.");
   });
 });
 

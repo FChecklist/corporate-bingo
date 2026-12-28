@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.10.2",
+    "date": "2026-12-28",
+    "commit": "unverified",
+    "title": "Public pages can be found in search; one long name for the ID",
+    "changes": [
+      "Cancelled payments: the pages now say they come back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full. Wording only; no change to how payments work.",
+      "Search engines can now find the public pages of this site. Game links, participant, organizer and payment pages stay hidden.",
+      "The mobile number is now shown only on the Contact page.",
+      "The ID is called Employee, Associate, Vendor or Member ID on the organizer screens.",
+      "At Publish, the warning turns red when the start time has already passed.",
+      "For the team: Phase 1 unfinished-code points (REG-S1389, S1360, S1316, S1421)."
+    ]
+  },
+  {
     "version": "1.10.1",
     "date": "2026-12-28",
     "commit": "unverified",

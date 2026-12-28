@@ -33,7 +33,7 @@ def landing():
         '<h1>This week, which teams will you invite to a <span class="ck-hl">close group online Bingo?</span></h1>\n'
         '<p class="ck-lead">Numbers are called out loud. Every participant gets a card on their phone, and the software finds every winner. Made for HR and People teams in the USA: all-hands, holiday parties and remote teams.</p>\n'
         f'<div class="ck-btn-row"><a class="ck-btn main" href="{DEMO}">Free up to 10 people</a><a class="ck-btn" href="/how-it-works">See how it works</a></div>\n'
-        '<p class="ck-hero-contact">Talk to a person: <a href="https://wa.me/919650397480?text=Hi%2C%20I%20am%20interested%20in%20corporate%20games" target="_blank" rel="noopener" aria-label="WhatsApp (+91) 96503 97480 (opens WhatsApp)">(+91) 96503 97480</a> or <a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a></p>\n'
+        '<p class="ck-hero-contact">Talk to a person: <a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a></p>\n'
         '</div>\n'
         '<div class="ck-panel"><svg class="ck-badge" aria-hidden="true" focusable="false"><use href="#i-bingo"/></svg><p class="ck-name"><i>Corporate</i><b>Bingo</b></p>'
         '<ul><li>A card on every phone</li><li>No app to install</li><li>The software finds every winner</li></ul></div>\n'
@@ -49,7 +49,7 @@ def landing():
         '<div class="packs" id="packs" aria-live="polite" hidden></div>\n'
         '<div class="cups">' + CUPS_TABLE + '<p class="ck-small see-all"><a href="/pricing#all-sizes">See all sizes</a></p></div>\n'
         '<p class="pricenote" id="priceNote"></p>\n'
-        '<p class="ck-small">See the <a href="/pricing">full price list</a>. A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.</p>\n'
+        '<p class="ck-small">See the <a href="/pricing">full price list</a>. A paid game can be cancelled until its start time. A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full.</p>\n'
         '</div></section>')
     ai = (
         '<section class="ck-sec ck-alt" id="ai-host" aria-labelledby="aih"><div class="ck-wrap"><div class="ck-sec-head"><span class="ck-kicker">Prizes</span>'
@@ -118,7 +118,7 @@ GUIDE_SECTIONS = [
     ("run", "Running the game", ["Share one link in Slack, Teams, Zoom chat, e-mail or WhatsApp.", "Pick the gap between calls: 6, 9, 12 or 15 seconds.", "Show the big-screen page on a projector or in a shared video call."]),
     ("prizes", "Prizes", ["You provide the prizes and hand them over.", "Corporate Bingo is software only. It never holds or pays prize money.", "Winners confirm their details on their own phone. Tick “Prize given” in your console."]),
     ("data", "Your participants’ data", ["Tell your participants what you do with their details.", "Names and numbers are deleted within 24 hours after the game. Details of winners are the exception: they are kept 365 days. Your report link works for 19 hours, so open it before then.", "To delete earlier, use your console."]),
-    ("pay", "Payment", ["Nothing is charged to build and publish. The game does not begin until it is paid for.", "You can pay at any time until the guest data is auto-deleted. A late payment starts the game 2 minutes after it is confirmed.", "To cancel, tap Cancel this game in your console.", "A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.", "Once the start time has passed, a paid game cannot be cancelled.", "Want another game like this one? Tap Create a new game like this one."]),
+    ("pay", "Payment", ["Nothing is charged to build and publish. The game does not begin until it is paid for.", "You can pay at any time until the guest data is auto-deleted. A late payment starts the game 2 minutes after it is confirmed.", "To cancel, tap Cancel this game in your console.", "A paid game can be cancelled until its start time. A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full.", "Once the start time has passed, a paid game cannot be cancelled.", "Want another game like this one? Tap Create a new game like this one."]),
     ("helpdesk", "Someone to set it up for you", ["A Help Desk person can prepare a game in your account. You allow them first, and you can stop them at any time.", "They can create and change the game. They cannot publish, pay, see your sign-in keys or close your account.", "When it is ready they ask you to publish. You get an e-mail with a summary and publish with one tap.", "After you publish, they become a Host of that game. They do not use one of your 5 Host places.", 'Find a helper, or become one: <a href="/helpdesk">Help Desk</a>.']),
 ]
 

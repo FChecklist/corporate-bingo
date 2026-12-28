@@ -2,7 +2,7 @@
 // branch fix/decision-bingo-copy-legal-2026-12-23. Date: 2026-12-23. Not deployed.
 // Purpose, in plain words:
 //   1. Refund (D-06 A; REG-S0361, REG-S0499, REG-S1740, P1-REFUND-8, P1-REFUND-ONE): every place that tells a customer what happens to the money uses the owner's one
-//      sentence, word for word, after the cancel rule: "A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."
+//      sentence, word for word, after the cancel rule: "A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full."
 //      No blunt "no refund" line is left on a customer path. The recorded consent sentence K3 is NOT changed (owner answer A: consent sentences stay as they are for now).
 //   2. Free wording (D-05 A; REG-S1000): only "Free up to 10 people"; the console no longer calls the free game a "demo game". Rehearsals stay 3, after payment (REG-S0372).
 //   (The footer without the mobile, REG-S1360, is NOT built here: it would write the phone number into new lines; it is an owner question.)
@@ -24,7 +24,7 @@ const visible = (h: string) => h.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " 
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return n === "node_modules" || n === "vendor" || n === "test" ? [] : statSync(p).isDirectory() ? walk(p) : [p]; });
 const rel = (p: string) => p.slice(ROOT.length + 1).split(String.fromCharCode(92)).join("/");
 
-const OWNER = "A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.";
+const OWNER = "A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full.";
 const LINE = "A paid game can be cancelled until its start time. " + OWNER;
 /** Every file a customer's words come from: the pages and their scripts, the Worker (e-mails, errors, AI texts), the shared packages and the page builders. Release history is not read. */
 const SOURCES = [...walk(PUB), ...walk(join(ROOT, "apps/edge/src")), ...walk(join(ROOT, "packages")).filter((f) => /[\\/]src[\\/]/.test(f)), ...walk(join(ROOT, "apps/web/tools")), join(ROOT, "tools/make-legal-pages.mjs")]
@@ -33,8 +33,8 @@ const SOURCES = [...walk(PUB), ...walk(join(ROOT, "apps/edge/src")), ...walk(joi
 describe("WO-12 refund: the owner's one sentence, and no blunt no-refund line (D-06 A)", () => {
   test("the server's sentence (e-mails, cancel answers) is the cancel rule plus the owner's sentence, word for word", () => {
     expect(MONEYPENNY_CREDIT_LINE).toBe(LINE);
-    expect(NO_REFUND_LINE).toBe(LINE);
-    expect(INVOICE_TERMS.some((t) => t.includes(OWNER))).toBe(true); // the invoice says the same
+    expect(NO_REFUND_LINE).toBe("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."); // 28 Dec 2026: mails about credit the game itself holds
+    expect(INVOICE_TERMS.some((t) => t.includes("A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."))).toBe(true); // invoices come only from the old checkout, where the game holds the credit
   });
   test("the old wording and the blunt lines are gone from every customer source", () => {
     const BAD = ["Moneypenny Credits for a new game of the same kind", "Refunds are not given", "refunds are not given", "instead of a refund", "3 such games in 24 hours"];
