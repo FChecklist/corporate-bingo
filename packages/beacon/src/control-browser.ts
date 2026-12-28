@@ -30,6 +30,8 @@ type Auth = { token: string; base?: string; prefix?: string };
 const P = (a: Auth) => `${a.base ?? ""}${a.prefix ?? "/api/e"}`;
 const hdr = (a: Auth) => ({ "content-type": "application/json", authorization: `Bearer ${a.token}` });
 
+const offered = new Map<string, number>();
+
 const TBControl = {
   /** Make sure this engagement has a key registered. Call once while the engagement is still open. Returns false if this browser lacks the key. */
   async ensureKey(code: string, a: Auth, profile: "standard" | "fast" = "standard"): Promise<{ ok: boolean; created?: boolean; reason?: string }> {
@@ -64,6 +66,9 @@ const TBControl = {
     if (!k) { k = await generateOrganizerKey(false); await put("host:" + code, k); }
     const f = await (await fetch(`${P(a)}/${code}/control`, { cache: "no-store" })).json().catch(() => null);
     if (f?.hostKey && f.hostKey === k.publicKeyHex) return { ok: true, approved: true };
+    // the console looks again every few seconds: send the key at most once a minute, so waiting costs next to nothing
+    if (Date.now() - (offered.get(code) ?? 0) < 60_000) return { ok: true, approved: false };
+    offered.set(code, Date.now());
     const r = await fetch(`${P(a)}/${code}/control/hostoffer`, { method: "POST", headers: hdr(a), body: JSON.stringify({ publicKey: k.publicKeyHex }) });
     return r.ok ? { ok: true, approved: false } : { ok: false, reason: (await r.json().catch(() => ({}))).error ?? "Could not send your key." };
   },
@@ -81,6 +86,7 @@ const TBControl = {
     const f = await (await fetch(`${P(a)}/${code}/control`, { cache: "no-store" })).json().catch(() => null);
     const r = await fetch(`${P(a)}/${code}/control/hostoffer`, { headers: hdr(a) });
     const o = r.ok ? (await r.json().catch(() => ({}))).offer : null;
+    if (f?.messages?.some((m: { by?: string }) => m.by === "host")) return null; // a key already used in this game cannot be changed
     return o && o.publicKey && o.publicKey !== f?.hostKey ? o.publicKey : null;
   },
   /** Organizer console: approve (register) the Host's offered key. */

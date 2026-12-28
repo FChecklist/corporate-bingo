@@ -47,7 +47,7 @@
     open: 0, sheet: false, q: -1, f: null, sum: null, team: null, teamNote: "", teamLinks: {}, teamWa: {}, myId: "", coh: null, cohErr: "", done: {}, mode: "type", recent: [], acct: false, hostN: 0 };
   const role = () => (S.kind === "cohost" ? "cohost" : S.kind === "host" ? "host" : /^(partner|refer|sales)/.test(S.kind) ? "partner" : "organizer");
   const isOrg = () => role() === "organizer";
-  const HOSTKEY = /[?&]hostkey=1(?:&|$)/.test(location.search); // the Host signs pause and resume with its own key (off unless the page has ?hostkey=1)
+  const hostKeyOn = () => !!(S.info && S.info.hostPause); // the Host signs pause and resume with its own key; the server says which games have it
   const RXSW = /[?&]rx=1(?:&|$)/.test(location.search); // the switch for the comic reactions shows only on pages opened with ?rx=1
   const canRun = () => role() === "organizer" || role() === "host"; // the full game console
   const fmtDay = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -890,7 +890,7 @@
     if (S.draft) return small("This opens when your game is published. Then you run the game from here: pause, resume, end, message your guests and hand over prizes.") + cont(9);
     const paused = S.control && S.control.pausedNow;
     const by = paused && S.pausedBy ? `<p class="zc-small"><b>Paused by the ${S.pausedBy === "host" ? "Host" : "Organizer"}.</b></p>` : "";
-    const hk = !HOSTKEY ? "" : isOrg() ? (S.hostWait ? `<div class="zc-block"><h3>Host key</h3><p class="zc-small">Your Host made a key so they can pause and resume. They cannot end the game.</p><button type="button" class="zc-btn zc-btn-s" id="hostok" style="min-height:44px">Approve the Host key</button></div>` : "")
+    const hk = !hostKeyOn() ? "" : isOrg() ? (S.hostWait ? `<div class="zc-block"><h3>Host key</h3><p class="zc-small">Your Host made a key so they can pause and resume. They cannot end the game.</p><button type="button" class="zc-btn zc-btn-s" id="hostok" style="min-height:44px">Approve the Host key</button></div>` : "")
       : role() === "host" ? `<div class="zc-block"><h3>Your key</h3><p class="zc-small">${S.hostKeyOk ? "Your key is approved. You can pause and resume." : "Waiting for the Organizer to approve your key. Ask them to open this game."}</p></div>` : "";
     const rxs = !RXSW ? "" : `<div class="zc-block"><h3>Comic words on phones</h3><div class="zc-chips">${["off", "reduced", "full"].map((m) => `<button type="button" class="zc-btn zc-btn-s${S.rxMode === m ? "" : " zc-btn-alt"}" style="min-height:44px" data-rx="${m}">${{ off: "Off", reduced: "Still", full: "On" }[m]}</button>`).join("")}</div>${small("Short words like Hurray! in a corner of each phone. Off hides them.")}</div>`;
     const ctl = hk + by + rxs + `<div class="zc-block"><h3>Controls</h3><div class="zc-chips"><button type="button" class="zc-btn zc-btn-s" data-ctl="pause"${paused ? " disabled" : ""}>Pause</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" data-ctl="resume"${paused ? "" : " disabled"}>Resume</button><button type="button" class="zc-btn zc-btn-s zc-btn-bad" data-ctl="stop">End the game</button></div>
@@ -1297,7 +1297,7 @@
       if (!S.started && !S.draft) { try { const k = await TBControl.ensureKey(eid, { token: secret, base: BASE, prefix: "/api/z" }); if (!k.ok && !S.ctlNote) S.ctlNote = k.reason || ""; } catch { /* the pause is optional; the engagement does not depend on it */ } } // an engagement made by the AI has no pause key until the organizer opens it here
       const cf0 = await fetch(BASE + `/api/z/${eid}/control`).then((r) => (r.ok ? r.json() : null)); const cf = cf0 && cf0.pubKey ? cf0 : null; // a held (unpaid) engagement answers {locked:true} with no signing key: that is not a pause file
       S.control = null; S.cf = cf; S.pausedBy = null; S.hostWait = null; S.hostKeyOk = false;
-      if (HOSTKEY && cf) { const au = { token: secret, base: BASE, prefix: "/api/z" }; try { if (role() === "host") { const o = await TBControl.hostOffer(eid, au); S.hostKeyOk = !!(o && o.approved); } else if (isOrg()) S.hostWait = await TBControl.hostWaiting(eid, au); } catch { /* the Host key is optional */ } }
+      if (hostKeyOn() && cf) { const au = { token: secret, base: BASE, prefix: "/api/z" }; try { if (role() === "host") { const o = await TBControl.hostOffer(eid, au); S.hostKeyOk = !!(o && o.approved); } else if (isOrg()) S.hostWait = await TBControl.hostWaiting(eid, au); } catch { /* the Host key is optional */ } }
       const now = await latestRound();
       let st = null;
       if (cf) { st = ZG.resolveControl(ZG.cfgOf(cf), cf.messages, ZG.cleanHolds(cf.holds)); S.st = st; const org = ZG.resolveControl(ZG.cfgOf(cf), cf.messages); /* call times include claim holds; "Paused" and Resume are about the Organizer's or Host's own pause only */ S.control = { pausedNow: now !== null && org.intervals.some((i) => now >= i.start && now < i.end) }; if (S.control.pausedNow) { const pm = cf.messages.filter((m) => m.action === "pause" && m.atBeaconRound <= now).sort((x, y) => y.atBeaconRound - x.atBeaconRound || y.seq - x.seq)[0]; S.pausedBy = pm && pm.by === "host" ? "host" : "organizer"; } } else S.st = null;
@@ -1763,7 +1763,7 @@
     all("[data-ctl]", (b) => (b.onclick = async () => {
       const action = b.dataset.ctl;
       if (action === "stop" && !confirm("End this game for everyone? This cannot be undone.")) return;
-      try { const au = { token: secret, base: BASE, prefix: "/api/z" }; const hostSigns = HOSTKEY && role() === "host"; if (hostSigns && action === "stop") throw new Error("Only the Organizer can end the game."); const r = hostSigns ? await TBControl.hostPublish(eid, au, action, action === "pause" ? { pauseForRounds: 600 } : {}) : await TBControl.publish(eid, au, action, action === "pause" ? { pauseForRounds: 600 } : {}); S.ctlNote = r.status === 200 ? action[0].toUpperCase() + action.slice(1) + " sent. Phones follow within about 40 seconds." : (r.data && r.data.error) || "Not accepted."; } catch (e) { S.ctlNote = e.message; }
+      try { const au = { token: secret, base: BASE, prefix: "/api/z" }; const hostSigns = hostKeyOn() && role() === "host"; if (hostSigns && action === "stop") throw new Error("Only the Organizer can end the game."); const r = hostSigns ? await TBControl.hostPublish(eid, au, action, action === "pause" ? { pauseForRounds: 600 } : {}) : await TBControl.publish(eid, au, action, action === "pause" ? { pauseForRounds: 600 } : {}); S.ctlNote = r.status === 200 ? action[0].toUpperCase() + action.slice(1) + " sent. Phones follow within about 40 seconds." : (r.data && r.data.error) || "Not accepted."; } catch (e) { S.ctlNote = e.message; }
       refreshEng();
     }));
     all("[data-given]", (c) => (c.onchange = async () => {

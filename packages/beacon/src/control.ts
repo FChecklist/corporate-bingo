@@ -90,8 +90,8 @@ export async function verifyControlSig(pubKeyHex: string, m: ControlMsg): Promis
   }
 }
 
-/** OFF. While false, no Host key can be registered and none is believed. */
-export const HOST_KEY_ENABLED = false;
+/** ON since 1.12.0 (REG-S1292). The store lets a Host key be registered only for games made from the release gate (apps/edge/src/hostpause.ts); older games have none, so nothing changes for them. */
+export const HOST_KEY_ENABLED = true;
 /** Who signed: the organizer's key (anything), or the Host key (pause and resume only). null = nobody. */
 export async function signerOf(cfg: ControlConfig, m: ControlMsg): Promise<"organizer" | "host" | null> {
   if (await verifyControlSig(cfg.pubKey, m)) return "organizer";
@@ -346,6 +346,8 @@ export async function registerHostKey(kv: KV, engagementId: string, hostKeyHex: 
   const f = await readPublished(kv, engagementId);
   if (!f) return { ok: false, error: "Register the organizer key first." };
   if (hostKeyHex.toLowerCase() === f.pubKey) return { ok: false, error: "The Host key must not be the organizer key." };
+  // Once a Host has signed with a key, it stays: replacing it would make every phone that joins later refuse the whole log.
+  if (f.hostKey && f.hostKey !== hostKeyHex.toLowerCase() && f.messages.some((m) => m.by === "host")) return { ok: false, error: "A Host has already paused or resumed this game, so the Host key cannot be changed." };
   f.hostKey = hostKeyHex.toLowerCase();
   await kv.put(fileKey(engagementId), JSON.stringify(f));
   return { ok: true };
