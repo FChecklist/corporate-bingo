@@ -20,7 +20,7 @@ import { claimPressOn, settlePressed } from "./claimpress";
 import { closeAuditFor, isHeld, shredParticipantAudit } from "./audit";
 import { GRACE_ROUNDS, INVITE_CATEGORIES, PRIZE_HOUSES, validateCfg, keysInPlay, linesFor, type EngagementCfg, type PatternKey } from "../../../packages/beacon/src/config";
 import { HOST_IDLE_MS, hostCallOn } from "./hostcall";
-import { emptyHostState } from "../../../packages/beacon/src/control";
+import { emptyHostState, type ControlState } from "../../../packages/beacon/src/control";
 import { callRoundR, luckyRound } from "../../../packages/beacon/src/game";
 import { fetchRound } from "../../../packages/beacon/src/index";
 import { storedHolds } from "./claimhold";
@@ -72,7 +72,7 @@ export async function schedule(env: Env, e: any) {
   const st = f ? resolveControl(controlCfg(f), f.messages, await storedHolds(env, e.id)) : hostCallOn(e) ? emptyHostState() : null; // host-called with no key yet: nothing is called
   const own = f ? resolveControl(controlCfg(f), f.messages).intervals : []; // the organizer's pauses alone (the game log must not call a claim check a pause by the organizer)
   const waiting = await isWaiting(env.DB, e); // manual start, not pressed: the schedule holds no call at all, so nothing can be claimed, settled or reported as called
-  return { waiting, signedStop: st?.stopRound ?? null, cfg: cfgOfRow(e), st: waiting ? { intervals: [], stopRound: e.start_round, ignored: [], applied: 0 } : st, own, signed: f?.messages ?? [], start: e.start_round + GRACE_ROUNDS, stride: e.call_seconds / 3 };
+  return { waiting, signedStop: st?.stopRound ?? null, cfg: cfgOfRow(e), st: (waiting ? { intervals: [], stopRound: e.start_round, ignored: [], applied: 0 } : st) as ControlState | null, own, signed: f?.messages ?? [], start: e.start_round + GRACE_ROUNDS, stride: e.call_seconds / 3 };
 }
 /** 1.8.7: the claim check's schedule: beacon round of call k of round R (pauses and holds included), the same clock the phones use. */
 export async function claimSchedule(env: Env, e: any): Promise<(round: number, k: number) => number | null> {
