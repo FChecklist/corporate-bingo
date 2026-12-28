@@ -897,7 +897,7 @@
       : S.info.waitingStart ? "Press Start the game first." : !S.started ? "The game has not started yet."
       : k.count >= k.total ? "Every number has been called." : S.control && S.control.pausedNow ? "Paused. Press Resume, then Next number."
       : noKey ? "Waiting for the Organizer to approve your key. Ask them to open this game."
-      : k.pending || S.pressing ? "Your press is sent. The next number is on its way." : "";
+      : S.pressing ? "Sending your press…" : k.pending ? "Your press is sent. The next number is on its way." : "";
     return `<div class="zc-block" id="hostcall"><h3>Call the numbers</h3><p class="zc-small">${k.count} of ${k.total} called. Last number: <b id="hostlast">${esc(String(last))}</b></p><button type="button" class="zc-btn" id="nextnum" style="min-height:56px"${why ? " disabled" : ""}>Next number</button><p class="zc-small" id="hoststate" role="status">${esc(why || "Press when you are ready for the next number.")}${S.nextNote ? " " + esc(S.nextNote) : ""}</p><p class="zc-small">The number reaches every phone within about 15 seconds. Guests press Claim before the next number.</p></div>`;
   }
   async function pressNext() {
