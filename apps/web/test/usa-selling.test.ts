@@ -18,7 +18,7 @@ describe("selling pages, US wording", () => {
     const p = pub("pricing.html");
     expect(p).toMatch(/<meta name="description" content="[^"]*Small ₹2,399, Medium ₹3,499, Large ₹4,699[^"]*">/);
     expect(p).toContain("Buyers outside India pay in US dollars");
-    for (const s of ["&#8377;2,399", "&#8377;3,499", "&#8377;4,699", "Most chosen"]) expect(p).toContain(s);
+    for (const s of ["&#8377;2,399", "&#8377;3,499", "&#8377;4,699"]) expect(p).toContain(s);
     expect(p).not.toMatch(/&#8377;(2,872|4,872|7,882)/);
     expect(p).not.toMatch(/No GST/);
   });

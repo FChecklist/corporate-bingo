@@ -29,12 +29,12 @@ const tableRow = (n: number) => PACKS.find((p) => p[0] === n)!;
 describe("one price table: cups, size list, pay screen and server are identical", () => {
   test("the table itself is the owner's (it must not change)", () => { expect(PACKS.map((p) => [...p])).toEqual(FIXED); });
 
-  test("the three cups on the pricing page and the home page: 100, 250 and 500 people at their table prices; 250 is Most chosen", () => {
+  test("the three cups on the pricing page and the home page: 100, 250 and 500 people at their table prices; no size is marked as chosen most", () => {
     for (const f of ["pricing.html", "index.html"]) {
       const c = cupsOf(pub(f));
       expect([f, c.map((r) => r.n)]).toEqual([f, [100, 250, 500]]);
       for (const r of c) expect([f, r.n, r.inr]).toEqual([f, r.n, tableRow(r.n)[1]]);
-      expect([f, c.filter((r) => /Most chosen/.test(r.name)).map((r) => r.n)]).toEqual([f, [250]]);
+      expect([f, c.filter((r) => /Most chosen/.test(r.name)).map((r) => r.n)]).toEqual([f, []]);
       expect(pub(f)).toContain("See all sizes");
     }
   });

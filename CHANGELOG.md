@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.11.2 - 29 Dec 2026
+
+Not deployed by this change. No price, key, payment, mode or TEST_MODE change. No D1 migration.
+
+- Adding a list to a new game is recorded under its own consent version with ID wording.
+- The small mark at the top of pages is easier to read on dark backgrounds.
+- The pricing pages no longer mark one size as "Most chosen".
+- The game report PDF shows the rupee sign.
+
 ## 1.11.1 - 28 Dec 2026
 
 Not deployed by this change. No price, key, payment, mode or TEST_MODE change. No D1 migration.

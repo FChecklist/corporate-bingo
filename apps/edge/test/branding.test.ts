@@ -154,7 +154,7 @@ describe("claims register: customer-facing text never says what the build does n
     const h = read("apps/web/public/index.html"), site = read("apps/web/public/site.js");
     expect(h).toContain(`"priceCurrency":"INR","lowPrice":"2399","highPrice":"4699","offerCount":"3"`);
     const visible = h.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/&#8377;/g, "₹");
-    for (const s of ["₹2,399", "₹3,499", "₹4,699", "Most chosen"]) expect(visible).toContain(s);
+    for (const s of ["₹2,399", "₹3,499", "₹4,699"]) expect(visible).toContain(s);
     expect(`${h}${site}`).not.toMatch(/Festive offer|Regular price after the festive offer|50% off|Most popular|2nd most popular/i);
   });
 });

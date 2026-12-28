@@ -46,7 +46,7 @@ def css(name):
 
 
 # The small mark १३९ at the very top centre of every page (owner order, 25 Nov 2026; reused from the open mark-139 PRs). Exact look: see apps/web/test/mark139.test.ts.
-MARK_CSS = '.mark139{position:absolute;top:0;left:0;right:0;margin:0;padding:1px 0 0;text-align:center;line-height:1;pointer-events:none;user-select:none;z-index:2147483647;font-family:"Noto Sans Devanagari","Mukta","Nirmala UI","Mangal","Kohinoor Devanagari","Devanagari Sangam MN",sans-serif;font-size:6px;font-weight:700;color:#0B2A6B}' + chr(10) + '.mark139 span{display:inline-block;border-bottom:.5px solid #7A1010;padding-bottom:.5px}'
+MARK_CSS = '.mark139{position:absolute;top:0;left:0;right:0;margin:0;padding:1px 0 0;text-align:center;line-height:1;pointer-events:none;user-select:none;z-index:2147483647;font-family:"Noto Sans Devanagari","Mukta","Nirmala UI","Mangal","Kohinoor Devanagari","Devanagari Sangam MN",sans-serif;font-size:6px;font-weight:700;color:#0B2A6B}' + chr(10) + '.mark139 span{display:inline-block;border-bottom:.5px solid #7A1010;padding-bottom:.5px;padding-left:3px;padding-right:3px;background:#FFFAF2;border-radius:2px}'
 MARK_STYLE = "<style>" + MARK_CSS + "</style>"
 MARK_DIV = '<div class="mark139 notranslate" lang="hi" translate="no" aria-hidden="true"><span>१३९</span></div>'
 
