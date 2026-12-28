@@ -13,8 +13,8 @@ describe("US voice for new Bingo games", () => {
     expect(usVoiceOn({ created_ms: US_VOICE_FROM_MS })).toBe(true);
     expect(usVoiceOn(null)).toBe(false);
   });
-  test("the release time is the one in version.json", () => {
-    expect(new Date(JSON.parse(read("version.json")).releasedAtIST).getTime()).toBeGreaterThanOrEqual(US_VOICE_FROM_MS);
+  test("the gate is its own constant, 29 Dec 2026 00:15 IST (not the release time in version.json)", () => {
+    expect(US_VOICE_FROM_MS).toBe(Date.parse("2026-12-29T00:15:00+05:30"));
   });
   test("the phone and the room screen follow what the server says", () => {
     expect(read("apps/web/public/audio.js")).toContain('A.us ? "en-US" : "en-IN"');
