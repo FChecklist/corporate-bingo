@@ -60,7 +60,7 @@ describe("OD-3: a new game starts three days ahead at 4 pm, in the device's time
     expect(Q.usualStart(now, "Asia/Kolkata", ids)).toMatchObject({ date: "2026-12-27", time: "16:00", zone: "Asia/Kolkata", zoneOther: "" }); // 01:30 on 24 Dec in India: three days later is 27 Dec
     expect(Q.usualStart(now, "America/New_York", ids)).toMatchObject({ date: "2026-12-26", zone: "America/New_York" }); // still 23 Dec in New York
     expect(Q.usualStart(now, "Asia/Tokyo", ids)).toMatchObject({ date: "2026-12-27", zone: "other", zoneOther: "Asia/Tokyo" });
-    expect(Q.usualStart(now, "Not/AZone", ids)).toMatchObject({ zone: "Asia/Kolkata" }); // an unreadable zone falls back to India time
+    expect(Q.usualStart(now, "Not/AZone", ids)).toMatchObject({ zone: "America/New_York" }); // an unreadable zone falls back to US Eastern time (REG-S0515)
   });
   test("Step by step shows the filled day and time in step 1; an existing game keeps what it holds (nothing is filled over it)", async () => {
     const { $, F } = flow(); await settle();

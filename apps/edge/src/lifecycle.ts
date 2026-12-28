@@ -9,7 +9,7 @@
 import { BRIDGE_SCHEMA } from "./console-bridge/schema";
 import { tzOfRow } from "./tz";
 import { checkinRequired, deviceMatches, keepWinnerEvidence, prefixEnd } from "./checkin";
-import { restoreCreditUses } from "./credit";
+import { restoreCreditUses, teamEmails } from "./credit";
 import { transientDb } from "./transient";
 import { keepLegalParty } from "./legal";
 import { ensureGameRecordTable, keepGameRecord } from "./gamerecord";
@@ -305,7 +305,7 @@ async function reportStep(env: LifeEnv, e: any, life: { end_ms: number }, now: n
     const ok = await sendReportMail(env, email, `Your Corporate Bingo game report ${eid}: open it before ${istFull(reportLinkUntil(endMs), cfg.tz)}`, bodyFor(eid, base, link), []);
     if (!ok) return false; // try again at the next call
     // the Hosts get the same link (never Co-hosts); one address is mailed once
-    for (const to of new Set((await teamEmails(env as any, e.org, eid)).hosts)) if (to && emailKey(to) !== emailKey(email)) await sendReportMail(env, to, `Your Corporate Bingo game report ${eid}: open it before ${istFull(reportLinkUntil(endMs), cfg.tz)}`, bodyFor(eid, { ...base, organizerEmail: to }, link), []);
+    for (const to of new Set(await teamEmails(env as any, e.org, eid).then((t) => t.hosts, () => [] as string[]))) if (to && emailKey(to) !== emailKey(email)) await sendReportMail(env, to, `Your Corporate Bingo game report ${eid}: open it before ${istFull(reportLinkUntil(endMs), cfg.tz)}`, bodyFor(eid, { ...base, organizerEmail: to }, link), []);
     st.stage = "done"; await save(); return true;
   }
   return st.stage === "done";

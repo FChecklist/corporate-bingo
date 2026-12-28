@@ -15,7 +15,7 @@
       A: "I agree that my name (and my mobile number, only if this game asks for it) is used for this game only and deleted within 24 hours after it ends. I know who invited me is recorded until then. If I win, my name (and my mobile number, if I gave one) and prize record are kept for 365 days so the prize can be handed over. Billing data is kept for audit and tax reasons. This notice is available in Hindi on request.",
       B: "I am 18 or older.",
     },
-    K4ID: { A: "I agree that my ID (and, if my ID is not on the list, my name and location) is used for this game only and deleted within 24 hours after it ends. I know who invited me is recorded until then. If I win, my ID and prize record (with my name and location if I gave them) are kept for 365 days so the prize can be handed over. Billing data is kept for audit and tax reasons.", B: "I am 18 or older." },
+    K4ID: { A: "My ID (and, if my ID is not on the list, my name and location) is used for this game only and deleted within 24 hours after it ends. I know who invited me is recorded until then. If I win, my ID and prize record (with my name and location if I gave them) are kept for 365 days so the prize can be handed over. Billing data is kept for audit and tax reasons.", B: "I am 18 or older." },
     K5: { A: "I will not charge any participant. I will hand over prizes as the organizer decides. I follow the Terms." },
     K6: { A: "I am allowed to use these names and numbers for this game. The people have been told." },
   };
