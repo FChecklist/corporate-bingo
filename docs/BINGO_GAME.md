@@ -35,6 +35,9 @@ Default set for a new game: Line, Four Corners, X, Blackout. Each prize line has
 ## Who decides a winner
 Software only. Each phone runs the same engine (`prize-engine.ts`, proven equal to the whole-log `settleAll` in `game.ts` by `houses.test.ts` for every pattern) and reports what it worked out; the store accepts a result when enough different phones agree (`quorumFor`). No person can add, change or remove a winner.
 
+## Press Claim (version 1.10.0, games created from CLAIM_PRESS_FROM_MS)
+In these games a prize is won only by pressing the gold Claim button before the next number is announced. The server's clock decides, and after the last number the window is one gap. The server checks each claim against the public numbers and fills the prize lines itself (`apps/edge/src/claimpress.ts`): earliest number first, same number in the fixed public order. Phone reports (`vote`) settle lucky draws only. Claims are stored whatever the size of the game. Games created earlier behave as described above. Tests: `packages/beacon/test/claim-press-1-10-0.test.ts`, `apps/web/test/claim-press-page-1-10-0.test.ts`.
+
 ## Marking
 `mark: "auto"` (default) lights called squares. `mark: "tap"` is tap-to-daub: only a feeling; a missed tap never loses a prize.
 

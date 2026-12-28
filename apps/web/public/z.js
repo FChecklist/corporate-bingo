@@ -35,6 +35,7 @@
   const noteInfo = (r, fromJoin) => {
     if (!r || typeof r !== "object") return;
     if ("brand" in r && !(fromJoin && INFO.brand)) { INFO.brand = cleanBrand(r.brand); if (!DEMO && EID && INFO.brand && INFO.brand.logo !== undefined) { try { store.set("cbz:" + EID + ":brand", JSON.stringify(INFO.brand)); } catch { /* storage full or blocked: the strip just is not kept */ } } } // a join answer carries the brand without its logo: never let it replace the full one read from info
+    if ("claimPress" in r) INFO.claimPress = r.claimPress === true; else if ("rewards" in r) INFO.claimPress = false; // games made under the press-Claim rules
     if ("joinPhone" in r) INFO.joinPhone = r.joinPhone === true;
     if ("roomMode" in r) { INFO.quiet = r.roomMode === true; if (INFO.quiet && store.get("cbz-sound") === null) { sound = false; if (window.TBAudio) TBAudio.enabled = false; } } // B14: everyone is in one room and the big screen says the numbers: phones start silent unless the person turned sound on
     if ("idOnly" in r || "verify" in r) INFO.idOnly = r.idOnly === true; // ID-only joining: name, location and an ID; no mobile number anywhere
@@ -92,7 +93,7 @@
   // With the Claim button on, a prize this phone has already worked out is held back from the "You won" card until Claim is pressed, or for at most 10 seconds (the auto-claim has sent it meanwhile). Same card, same result; never lost.
   const CLAIM_HOLD_MS = 10000, heldSince = {}, revealedWin = new Set();
   const wid = (w) => w.round + ":" + w.pattern + ":" + w.ordinal;
-  const isHeld = (w) => { if (!CLAIM_BTN || revealedWin.has(wid(w))) return false; const t = heldSince[wid(w)] || (heldSince[wid(w)] = Date.now()); if (Date.now() - t >= CLAIM_HOLD_MS) { revealedWin.add(wid(w)); return false; } return true; };
+  const isHeld = (w) => { if (!CLAIM_BTN || INFO.claimPress || revealedWin.has(wid(w))) return false; const t = heldSince[wid(w)] || (heldSince[wid(w)] = Date.now()); if (Date.now() - t >= CLAIM_HOLD_MS) { revealedWin.add(wid(w)); return false; } return true; };
   const rt = new ZG.PhoneRuntime(EID, DEMO ? { api, getPublic, beacon: DEMO.beacon, verify: DEMO.verify, mono: DEMO.mono, store } : { api, getPublic, beacon: {}, mono: () => performance.now(), store });
   let lastLen = 0, firstPaint = true, sound = store.get("cbz-sound") !== "off", timer = null;
   if (window.TBAudio) TBAudio.enabled = sound;
@@ -145,7 +146,7 @@
     return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div>
     <div class="zcard zform zjoin"><h2>Join the game</h2>
     <ol class="zsteps" aria-label="How to join"><li><b>1</b><span>${personal ? "Press the button" : (INFO.verify || "mobile") === "id" ? "Type your ID" : "Type your name"}</span></li><li><b>2</b><span>${personal ? "Watch your card" : "Get your card"}</span></li></ol>
-    <p class="zgoalline" style="margin:0 0 6px">A card fills up as numbers are called. Complete a pattern to win a prize. No need to shout Bingo: the software checks every card.</p>${INVITE_FROM ? `<div class="zbanner ok" style="margin:0 0 8px">A colleague invited you. Join with your name to get your own card.</div>` : ""}
+    <p class="zgoalline" style="margin:0 0 6px">A card fills up as numbers are called. Complete a pattern to win a prize. ${INFO.claimPress ? "When your card completes a pattern, press the gold Claim button before the next number is called." : "No need to shout Bingo: the software checks every card."}</p>${INVITE_FROM ? `<div class="zbanner ok" style="margin:0 0 8px">A colleague invited you. Join with your name to get your own card.</div>` : ""}
     ${J.mode === "needPhone" ? `<div class="zbanner info" role="status" style="margin:0 0 8px">${J.note ? esc(J.note) : "This link is already open on another phone. If this is you, ask the Organizer to confirm. If not, type your own mobile number."}</div>` : ""}
     ${DEMO ? "" : CBConsent.html("K4")}
     ${personal ? `<p class="zsmall" style="margin:0 0 6px">Your personal link is ready. Press the button to get your card.</p>` : ""}
@@ -284,7 +285,7 @@
     return `<div class="zcard zwait">${top}
       <div class="zdo"><b>What to do:</b> nothing yet. Keep this page open. ${TAP() ? "When a number is called, tap it on your card." : "Your card marks every number for you."}<br>Tip: switch on Do Not Disturb so calls and chats do not interrupt your game.</div>
       ${prizes ? `<h3>What you can win</h3><ul class="zlist">${prizes}</ul>` : ""}
-      <h3>How it works</h3><ol class="zlist"><li>Your card is below: 5 x 5 with the letters B I N G O, and FREE in the middle. Numbers are called one by one as a letter and a number, like G 52.</li><li>When your card completes a prize pattern you will see it. The software checks every card, so you do not need to shout Bingo.</li><li>The organizer hands over the rewards.</li></ol>
+      <h3>How it works</h3><ol class="zlist"><li>Your card is below: 5 x 5 with the letters B I N G O, and FREE in the middle. Numbers are called one by one as a letter and a number, like G 52.</li><li>${v.claim ? "When your card completes a prize pattern, press the gold Claim button before the next number is called. The software checks your card." : "When your card completes a prize pattern you will see it. The software checks every card, so you do not need to shout Bingo."}</li><li>The organizer hands over the rewards.</li></ol>
       <button class="zbtn s alt" id="soundtest">Check my sound</button><a class="zbtn s alt" id="addcal" download="game.ics" href="${icsFor(v)}">Add to my calendar</a></div>`;
   }
 
@@ -657,13 +658,29 @@
   function callCard(v, last, recent, sub) {
     const secs = v.nextCallInSec, running = v.phase === "play" && !v.locked && !v.paused && !v.brk && !v.intermission && v.log.length > 0;
     const tone = v.phase === "ended" ? "end" : v.paused || v.locked ? "pause" : running ? (secs !== null && secs <= 3 ? "go" : "soon") : "wait";
-    const chip = v.phase === "ended" ? "Game over" : v.claimHold ? "Claim being checked" : v.paused ? "Paused" : v.locked ? "Waiting to start" : !v.log.length ? "Get ready" : running && secs !== null ? "Next number in " + secs + "s" : "Numbers coming";
+    const due = claimDue(v); // the player with a claim sees their own countdown instead of the next-number one
+    const chip = due ? due : v.phase === "ended" ? "Game over" : v.claimHold ? "Claim being checked" : v.paused ? "Paused" : v.locked ? "Waiting to start" : !v.log.length ? "Get ready" : running && secs !== null ? "Next number in " + secs + "s" : "Numbers coming";
     const what = v.phase === "ended" ? "" : TAP() ? "Tap a number on your card when it is called." : "Your card marks every number for you.";
     const total = v.late ? "since you joined" : "of 75";
     return `<div class="zcard zcall"><div class="zchiprow"><span class="zchip2 ${tone}">${esc(chip)}</span><span class="zchip2 plain"><b data-count="${v.log.length}" data-ck="called">${v.log.length}</b>&nbsp;${total} called</span></div>
         <div class="zball"><div class="zbig ${last ? "l" + colOf(last) : "none"}${NEWCALL && NEWCALL === last ? " pop" : ""}" id="big" role="status" aria-live="assertive" aria-label="${last ? "Number " + lblOf(last) : "No number yet"}">${last ? `<small>${LET[colOf(last)]}</small><span>${last}</span>` : "–"}</div></div>
-        <div class="zsub">${sub}</div>${what ? `<p class="zsmall zwhat">${esc(what)}</p>` : ""}
+        <div class="zsub">${due || sub}</div>${what ? `<p class="zsmall zwhat">${esc(what)}</p>` : ""}
         <div class="zlast" aria-label="Last numbers called">${recent.map((n, i) => `<span class="l${colOf(n)}${NEWCALL && i === 0 ? " pop" : ""}" aria-label="${lblOf(n)}"><i>${LET[colOf(n)]}</i>${n}</span>`).join("")}</div></div>`;
+  }
+  /** Press-Claim games: the words of the claim countdown, or "" when this player has nothing to claim right now. */
+  function claimDue(v) {
+    if (!v.claim || !v.claim.open.length) return "";
+    return v.paused || v.claim.secondsLeft === null ? "Claim now" : "Claim now in " + v.claim.secondsLeft + (v.claim.secondsLeft === 1 ? " second" : " seconds");
+  }
+  /** Press-Claim games: the gold Claim button, and what happened to a press. Fixed at the bottom of the screen so it is never off the page. */
+  function claimBlock(v) {
+    const c = v.claim;
+    if (!c) return "";
+    const names = (l) => l.map((k) => NAMES[k] || k).join(" and ");
+    const btn = c.open.length ? `<p class="zsmall" style="margin:0 0 4px"><b>You completed ${esc(names(c.open))}.</b></p><button type="button" class="zbtn zgold" id="zclaim">Claim</button><p class="zsmall" style="margin:4px 0 0"><b>${esc(claimDue(v))}</b></p>` : "";
+    const said = c.sending.length ? `<p class="zsmall" style="margin:0">Sending your claim for ${esc(names(c.sending))}. Keep this page open.</p>` : c.checking.length ? `<p class="zsmall" style="margin:0">Claim sent for ${esc(names(c.checking))}. Checking.</p>` : "";
+    const note = c.note ? `<div class="zbanner warn" role="alert">${esc(c.note)}</div>` : "";
+    return btn || said || note ? `<div class="zcard zclaimbar" id="claimbar" role="status" style="position:sticky;bottom:8px;z-index:30;text-align:center">${btn}${said}${note}</div>` : "";
   }
   function playView(v) {
     const called = new Set(v.log);
@@ -686,7 +703,7 @@
     const ribbon = curWins.length ? `<div class="zwin" role="status">&#127881; Congratulations! You won ${curWins.map((w) => esc(lineName(v.cfg, w.pattern, w.ordinal))).join(", ")}${curWins.some((w) => w.text) ? " &middot; " + curWins.filter((w) => w.text).map((w) => esc(w.text)).join(", ") : ""}</div>` : "";
     // golden Claim button (off unless the page has ?claim=1): a mirror, same word as the common engine (Claim); auto-claim still works without it
     const wonKeys = new Set(v.won.filter((w) => w.round === v.round).map((w) => w.pattern));
-    const claimBtn = CLAIM_BTN && v.phase !== "ended" && (v.won.some((w) => w.round === v.round && isHeld(w)) || Object.keys(v.myIdx || {}).some((k) => v.myIdx[k] >= 0 && !wonKeys.has(k))) ? `<p><button class="zbtn zgold" id="zclaim">${v.claimHold ? "Claim being checked" : v.nextCallInSec !== null && v.nextCallInSec > 0 && !v.paused ? "Claim now in " + v.nextCallInSec + " seconds" : "Claim"}</button></p>` : "";
+    const claimBtn = !v.claim && CLAIM_BTN && v.phase !== "ended" && (v.won.some((w) => w.round === v.round && isHeld(w)) || Object.keys(v.myIdx || {}).some((k) => v.myIdx[k] >= 0 && !wonKeys.has(k))) ? `<p><button class="zbtn zgold" id="zclaim">${v.claimHold ? "Claim being checked" : v.nextCallInSec !== null && v.nextCallInSec > 0 && !v.paused ? "Claim now in " + v.nextCallInSec + " seconds" : "Claim"}</button></p>` : "";
     const tix = v.tickets.map((t, i) => (v.tickets.length > 1 ? `<div class="zsmall" style="margin:${i ? 12 : 0}px 0 4px"><b>Card ${"AB"[i]}</b></div>` : "") + cardHtml(t, called, v.tickets.length > 1 ? "Card " + "AB"[i] : DEMO ? "Video card" : "Your card", winSet, v.round, i)).join("");
     const recent = v.log.slice(-6, -1).reverse(), nudge = TAP() ? missedNudge(v, called) : "";
     const sndBtn = `<button class="zsnd zsndin" id="snd" aria-pressed="${sound}">${sound ? "&#128266; Sound on" : "&#128263; Sound off"}</button>`;
@@ -700,10 +717,11 @@
       ${v.brk ? breakCard(v.brk) : ""}
       ${rankCard(v)}
       ${callCard(v, last, recent, sub)}
-      <div class="zcard${curWins.length ? " zwon" : ""}"><h2>${DEMO ? 'Video card <span class="zdemotag">VIDEO</span>' : v.tickets.length > 1 ? "Your cards" : "Your card"}${TAP() ? ' <span class="zmode">tap to mark</span>' : ""}</h2>${ribbon}${claimBtn}${nudge}${tix}<ol class="zsmall zrules" aria-label="How this game works" style="margin:10px 0 0;padding-left:20px"><li>${TAP() ? "When a number is called, tap it on your card." : "Your card marks every number for you."}</li><li>The software checks every card. You do not shout Bingo or press anything.</li><li>Complete a prize pattern and the prize is yours. Your organizer hands it over.</li></ol></div>
+      <div class="zcard${curWins.length ? " zwon" : ""}"><h2>${DEMO ? 'Video card <span class="zdemotag">VIDEO</span>' : v.tickets.length > 1 ? "Your cards" : "Your card"}${TAP() ? ' <span class="zmode">tap to mark</span>' : ""}</h2>${ribbon}${claimBtn}${nudge}${tix}<ol class="zsmall zrules" aria-label="How this game works" style="margin:10px 0 0;padding-left:20px"><li>${TAP() ? "When a number is called, tap it on your card." : "Your card marks every number for you."}</li><li>${v.claim ? "Complete a prize pattern, then press the gold Claim button before the next number is called." : "The software checks every card. You do not shout Bingo or press anything."}</li><li>${v.claim ? "The software checks your claim. The first correct claim wins. Your organizer hands it over." : "Complete a prize pattern and the prize is yours. Your organizer hands it over."}</li></ol></div>
       ${v.phase === "ended" ? "" : prizesCard()}
       ${mineCard(v)}${inviteCard(v)}
       <div class="zcard"><h2>Still to win</h2>${still}${chk}</div>
+      ${claimBlock(v)}
       ${luckyCard(v)}
       <div class="zcard"><h2>${v.rounds > 1 ? "Round " + v.round + " of " + v.rounds + " · " : ""}${v.late ? "Numbers since you joined · " + v.log.length : "Numbers called · " + v.log.length + " of 75"} called</h2><div class="zboard" role="group" aria-label="Numbers called, 75 numbers">${LET.map((l, c) => `<div class="bl l${c}" aria-hidden="true">${l}</div>` + Array.from({ length: 15 }, (_, i) => { const n = c * 15 + i + 1; return `<div class="${called.has(n) ? "c" : ""}" aria-label="${lblOf(n)}${called.has(n) ? ", called" : ""}">${n}</div>`; }).join("")).join("")}</div></div>`;
   }

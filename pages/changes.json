@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.10.0",
+    "date": "28 Dec 2026",
+    "changes": [
+      "In games created from 31 December 2026, a prize is won by pressing the gold Claim button before the next number is called.",
+      "The participant with a claim sees their own countdown.",
+      "A claim pressed after the next number is refused.",
+      "Games created earlier work as before."
+    ]
+  },
+  {
     "version": "1.9.13",
     "date": "28 Dec 2026",
     "changes": [

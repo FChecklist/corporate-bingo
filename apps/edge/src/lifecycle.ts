@@ -15,6 +15,7 @@ import { keepLegalParty } from "./legal";
 import { ensureGameRecordTable, keepGameRecord } from "./gamerecord";
 import { ensureGameLog, writeGameLog } from "./gamelog";
 import { sweepVisits } from "./visits";
+import { claimPressOn, settlePressed } from "./claimpress";
 import { closeAuditFor, isHeld, shredParticipantAudit } from "./audit";
 import { GRACE_ROUNDS, INVITE_CATEGORIES, PRIZE_HOUSES, validateCfg, keysInPlay, linesFor, type EngagementCfg, type PatternKey } from "../../../packages/beacon/src/config";
 import { callRoundR, luckyRound } from "../../../packages/beacon/src/game";
@@ -452,6 +453,7 @@ export async function lifecycleTick(env: LifeEnv, now: number): Promise<{ checke
         if (now >= life.end_ms) await recordFun(env as any, e.org, "game_completed", e.id, now, { size: e.cap });
       }
       if (!life || now < life.end_ms + REPORT_AFTER_MS) continue; // still being played
+      if (claimPressOn(e)) await settlePressed(env as any, e, now); // a last claim nobody looked at again is settled before the log and the report
       await keepGameLog(env, e, life, now); // B26: the game log is saved the moment the game is over, before and apart from the report e-mail
       if (!e.npart) { // a game that was played with nobody joined (only a people list): no report to make; the list goes 23 hours after the end like everyone's data
         if (now >= personalDeleteAt(life.end_ms) && !(await isHeld(env.DB, e.id))) { await erasePersonal(env, e.id, now, "auto"); out.purged++; await mailDataDeleted(env as any, e, now); }

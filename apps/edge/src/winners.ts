@@ -11,6 +11,7 @@ import { idOnlyNow } from "./idonly";
 import { openPii, openText, sealPii, sealText, type PiiEnv } from "./pii";
 import { cfgOfRow, recordWinners } from "./lifecycle";
 import { transientDb } from "./transient";
+import { claimPressOn } from "./claimpress";
 import { checkinRequired, deviceMatches } from "./checkin";
 import type { D1, Env } from "./worker";
 import { cleanPhone, keptFromClean, keptPhone } from "./phonekit";
@@ -43,6 +44,7 @@ export async function acceptVotes(env: Env & PiiEnv, e: any, eid: string, b: any
   let accepted = 0, counted = 0; const done: string[] = [];
   for (const x of b.results) {
     const lucky = x?.pattern === "lucky";
+    if (!lucky && claimPressOn(e)) { done.push(`${x?.round}:${x?.pattern}:${x?.ordinal}`); continue; } // press-Claim games: pattern prizes come from the claims, never from phone reports
     if ((!lucky && !valid.has(x?.pattern)) || (lucky && (!Number.isInteger(x?.ordinal) || x.ordinal < 1 || x.ordinal > luckyCount)) || !Number.isInteger(x?.ordinal) || x.ordinal < 1 || (!lucky && !linesFor(cfg.rewards, x.pattern).some((l) => l.ordinal === x.ordinal))
       || !Number.isInteger(x?.round) || x.round < 1 || x.round > cfg.rounds || (lucky && x.round !== 1) || !Number.isInteger(x?.idx) || x.idx < 0 || x.idx > 74
       || !Array.isArray(x?.pids) || x.pids.length < 1 || x.pids.length > (lucky ? 10 : 500) || x.pids.some((p: unknown) => typeof p !== "string" || !PID.test(p))) continue;
@@ -68,7 +70,7 @@ export async function acceptVotes(env: Env & PiiEnv, e: any, eid: string, b: any
 }
 
 /** One record per winning seat, holding the sealed name and number the person joined with (they are asked to confirm it after the game). */
-async function makePrizeRows(env: Env, eid: string, round: number, pattern: string, ordinal: number, pids: string[], strict = false) {
+export async function makePrizeRows(env: Env, eid: string, round: number, pattern: string, ordinal: number, pids: string[], strict = false) {
   try {
     for (const pid of pids) {
       const seat = seatOfPid(pid);

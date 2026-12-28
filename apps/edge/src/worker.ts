@@ -65,8 +65,9 @@ import { PAUSE_MAX_PARTICIPANTS, safetyForCap, publishControl, readPublished, re
 import { QUICKNET, roundAt as beaconRoundAt } from "../../../packages/beacon/src/index";
 import { countFromOf } from "../../../packages/beacon/src/prize-engine";
 import { judgeClaims } from "./claim-check";
-import { claimSchedule, drandRandomnessMany } from "./lifecycle";
+import { claimSchedule, drandRandomnessMany, schedule as lifeSchedule } from "./lifecycle";
 import { claimHolds, startClaimHold } from "./claimhold";
+import { CLAIM_LATE_MSG, CLAIM_TAKEN_MSG, claimClosesMs, claimPressOn, prizeTaken, settlePressed } from "./claimpress";
 import { cleanPlace, idOnlyNow, NEW_GAME_VERIFY, setIdOnly } from "./idonly";
 
 export interface D1Result<T = any> { results?: T[]; meta?: { changes?: number } }
@@ -114,7 +115,7 @@ const tracks = (e: { cap: number }) => e.cap <= CLAIM_TRACKING_MAX_CAP;
 const brandOut = (c: EngagementCfg, withLogo: boolean) => (c.brand ? { brand: withLogo ? c.brand : { name: c.brand.name, color: c.brand.color, ...(c.brand.logo ? { hasLogo: true } : {}) } } : {});
 /** When the game really ended: the phones' confirmed end, or the scheduled end RECOMPUTED now from the current schedule and only once it has passed (never a future time, never a stale stored value). A cancelled game has none; an erase is not an end. */
 const endedAtOf = async (env: Env, e: any, now: number): Promise<{ endedAtMs?: number }> => { try { if (e.cancelled_ms) return {}; const l = await env.DB.prepare("SELECT end_ms, end_src FROM life WHERE eid=?").bind(e.id).first<{ end_ms: number | null; end_src: string | null }>(); if (l && l.end_src === "phones" && Number(l.end_ms) > 0) return { endedAtMs: Number(l.end_ms) }; const bound = await endBoundMs(env, e); return Number.isFinite(bound) && bound > 0 && now >= bound ? { endedAtMs: bound } : {}; } catch { return {}; } };
-const pub = (e: any, withLogo = false) => { const c = cfgOf(e); return { ...(c.mark ? { mark: c.mark } : {}), joinPhone: c.join === "phone", tickets: c.tickets, rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), verify: idOnlyNow() ? "id" : c.verify ?? "mobile", employeesOnly: idOnlyNow() || !!c.employeesOnly, ...(idOnlyNow() ? { idOnly: true } : {}), idKind: c.idKind === "email" ? "email" : "emp", idClean: Number(e.created_ms) >= EMP_CLEAN_FROM_MS, roomMode: !!c.roomMode, ...brandOut(c, withLogo) }; };
+const pub = (e: any, withLogo = false) => { const c = cfgOf(e); return { ...(claimPressOn(e) ? { claimPress: true } : {}), ...(c.mark ? { mark: c.mark } : {}), joinPhone: c.join === "phone", tickets: c.tickets, rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), verify: idOnlyNow() ? "id" : c.verify ?? "mobile", employeesOnly: idOnlyNow() || !!c.employeesOnly, ...(idOnlyNow() ? { idOnly: true } : {}), idKind: c.idKind === "email" ? "email" : "emp", idClean: Number(e.created_ms) >= EMP_CLEAN_FROM_MS, roomMode: !!c.roomMode, ...brandOut(c, withLogo) }; };
 const cfgJson = (c: EngagementCfg) => JSON.stringify({ rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), ...(c.brand ? { brand: c.brand } : {}), ...(c.mark ? { mark: c.mark } : {}), ...(c.join ? { join: c.join } : {}), ...(c.tz ? { tz: c.tz } : {}), ...(c.verify ? { verify: c.verify } : {}), ...(c.employeesOnly ? { employeesOnly: true } : {}), ...(c.idKind === "email" ? { idKind: "email" } : {}), ...(c.roomMode ? { roomMode: true } : {}), ...(c.winnerCap ? { winnerCap: c.winnerCap } : {}) });
 
 /** Privacy and lifecycle: sealed personal data, the role / inviter / invite kind / source of a seat, when each game ended, the winners record that outlives the personal data, and the votes that tell us a game is over. */
@@ -1953,7 +1954,9 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     } // the participant id is public: only the card's own phone may act for it
     // D2: charged only now, after the card and its device passed their checks, so junk posts never use an office's allowance (a paid game raises the cap to pack x 45)
     // only a person who checked in can win
-    if (!tracks(e)) return json({ ok: true, stored: 0, tracked: false }); // large engagement: winners are worked out from the public numbers, nothing is stored per claim
+    const press = claimPressOn(e); // press-Claim game: the claim decides the winner, so it is stored whatever the size
+    if (press && b.press !== true) return json({ ok: true, stored: 0 }); // an older saved page sends claims by itself: not a press. The new page asks the player to press Claim
+    if (!press && !tracks(e)) return json({ ok: true, stored: 0, tracked: false }); // large engagement: winners are worked out from the public numbers, nothing is stored per claim
     if (await writeOverFull(env, req, now, "claims", (e.pack ?? 0) * 45)) return json({ error: "Busy day. Your claim is kept on your phone and will be sent again.", code: "busy" }, 429); // read only: charged below, once a claim is really stored
     let stored = 0;
     const maxRound = cfgOf(e).rounds;
@@ -1962,9 +1965,25 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     // so the phone keeps its claims and sends them again (the same behaviour as a busy day).
     const shaped = list.filter((c: any) => { const round = c?.round === undefined ? 1 : c.round; return PATTERNS.has(c?.pattern) && Number.isInteger(c?.idx) && c.idx >= 0 && c.idx <= 74 && Number.isInteger(round) && round >= 1 && round <= maxRound; });
     if (!shaped.length) return json({ ok: true, stored: 0, rejected: 0 });
+    let usable = shaped;
+    if (press) {
+      await settlePressed(env as any, e, now).catch(() => 0); // lines whose time has passed are filled first
+      const sch = await lifeSchedule(env as any, e);
+      let late = 0, taken = 0; usable = [];
+      for (const c of shaped) {
+        const round = c?.round === undefined ? 1 : c.round, closes = await claimClosesMs(env as any, e, round, c.idx, sch);
+        const stored = !!(await env.DB.prepare("SELECT 1 AS x FROM claim WHERE eid=? AND pid=? AND pattern=? AND round=?").bind(eid, b.pid, c.pattern, round).first());
+        if (stored) continue; // a repeat of a stored claim changes nothing
+        if (closes !== null && now >= closes) late++; // after the next number: refused (the server's clock decides)
+        else if (await prizeTaken(env, eid!, sch.cfg.rewards, c.pattern, round)) taken++;
+        else usable.push(c);
+      }
+      if (!usable.length && (late || taken)) return json({ error: late ? CLAIM_LATE_MSG : CLAIM_TAKEN_MSG, code: late ? "claim-late" : "claim-taken", stored: 0 }, 409);
+      if (!usable.length) return json({ ok: true, stored: 0, rejected: 0 });
+    }
     const judged = await judgeClaims({
       eid: eid!, cfg: cfgOf(e), nowRound: beaconRoundAt(now),
-      claims: shaped.map((c: any) => ({ pid: b.pid, pattern: c.pattern, idx: c.idx, round: c?.round === undefined ? 1 : c.round })),
+      claims: usable.map((c: any) => ({ pid: b.pid, pattern: c.pattern, idx: c.idx, round: c?.round === undefined ? 1 : c.round })),
       schedule: await claimSchedule(env, e), randomnessOf: (rs) => drandRandomnessMany(env.DB, rs), countFromOf: () => countFromOf(who.jr),
     });
     if (!judged) return json({ error: "The public numbers are not available right now. Your claim is kept on your phone and will be sent again.", stored: 0 }, 503);
@@ -1978,6 +1997,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ ok: true, stored, rejected: judged.bad.length });
   }
   if (action === "results" && req.method === "GET") {
+    if (claimPressOn(e)) await settlePressed(env as any, e, now).catch(() => 0); // a passing fault is tried again at the next look
     const r = await env.DB.prepare("SELECT pattern,ordinal,round,idx,pids FROM settled WHERE eid=? ORDER BY round, pattern, ordinal").bind(eid).all<any>();
     // public: counts only, no ids. The exceptions are a lucky draw and Unlucky, whose winners are shown by their opaque card ids so each phone can tell whether it won
     return json({ results: (r.results ?? []).map((x: any) => ({ pattern: x.pattern, ordinal: x.ordinal, round: x.round, idx: x.idx, count: JSON.parse(x.pids).length, ...(JSON.parse(x.pids).length ? { winners: JSON.parse(x.pids) } : {}) })) });

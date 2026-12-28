@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.10.0",
+    "date": "2026-12-28",
+    "commit": "unverified",
+    "title": "Press Claim to win, in games created from 31 December 2026",
+    "changes": [
+      "In games created from 31 December 2026, a prize is won by pressing the gold Claim button before the next number is called.",
+      "The participant with a claim sees their own countdown.",
+      "A claim pressed after the next number is refused.",
+      "Games created earlier work as before.",
+      "For the team: Phase 1 batch 3 (REG-S1298, S1434, S1436)."
+    ]
+  },
+  {
     "version": "1.9.13",
     "date": "2026-12-28",
     "commit": "unverified",

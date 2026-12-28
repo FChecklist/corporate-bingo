@@ -2,6 +2,16 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.10.0 - 28 Dec 2026
+
+Not deployed by this change. No switch, price, key or payment setting change. No D1 migration.
+
+- In games created from 31 December 2026, a prize is won by pressing the gold Claim button before the next number is called.
+- The participant with a claim sees their own countdown.
+- A claim pressed after the next number is refused.
+- Games created earlier work as before.
+- For the team: Phase 1 batch 3 (REG-S1298, S1434, S1436). The release session sets CLAIM_PRESS_FROM_MS (apps/edge/src/claimpress.ts) to the deploy instant.
+
 ## 1.9.13 - 28 Dec 2026
 
 Not deployed by this change. No switch, price, key or payment setting change. No D1 migration.

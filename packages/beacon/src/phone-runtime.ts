@@ -58,6 +58,21 @@ export interface RuntimeView {
   late: { countFromRound: number; secondsUntil: number; hidden: number } | null;
   /** The winners were worked out on this phone from the public seat list (true), or taken from the organizer's published results (false). */
   localWinners: boolean;
+  /** Press-Claim games only (null otherwise): a prize is won only by pressing Claim before the next number is called. */
+  claim: ClaimView | null;
+}
+
+export interface ClaimView {
+  /** Prizes this card completed on the latest number and has not yet claimed: show the gold Claim button for these. */
+  open: PatternKey[];
+  /** Seconds left to press, or null when the clock is not known. Shown only when `open` is not empty. */
+  secondsLeft: number | null;
+  /** Pressed, not yet taken by the game's store (tried again every second). */
+  sending: PatternKey[];
+  /** Taken by the store, the result is not out yet. */
+  checking: PatternKey[];
+  /** What the store said about a press it could not accept (too late, or already won), or null. */
+  note: string | null;
 }
 
 export class PhoneRuntime {
@@ -82,6 +97,12 @@ export class PhoneRuntime {
   results: RuntimeView["results"] = [];
   /** Claims already sent (or not needed), as "round:house". */
   private claimedAll = new Set<string>();
+  /** Press-Claim games: true when the store says a prize needs a press. */
+  private press = false;
+  /** Press-Claim games: "round:house" for every Claim the player pressed, with the completing call. Kept on the phone until the store has answered. */
+  private pressed = new Map<string, number>();
+  private claimNote: { round: number; text: string } | null = null;
+  private sendingNow = false;
   private cur = 1;
   private logs: number[][] = [[]];
   private ticketMemo = new Map<number, Ticket[]>();
@@ -126,7 +147,7 @@ export class PhoneRuntime {
   async boot(): Promise<void> {
     try {
       const info = await this.deps.api("GET", `/api/z/${this.eid}/info`);
-      this.cap = Number(info.cap) || 0; this.scheduledRound = info.startRound; this.startRound = info.startRound + GRACE_ROUNDS; this.callSeconds = info.callSeconds; this.trackClaims = info.trackClaims !== false; this.controlUrl = typeof info.controlUrl === "string" ? info.controlUrl : null; this.locked = !!info.locked; this.gated = info.locked !== undefined; this.readCfg(info);
+      this.cap = Number(info.cap) || 0; this.scheduledRound = info.startRound; this.startRound = info.startRound + GRACE_ROUNDS; this.callSeconds = info.callSeconds; this.trackClaims = info.trackClaims !== false; this.controlUrl = typeof info.controlUrl === "string" ? info.controlUrl : null; this.press = info.claimPress === true; this.locked = !!info.locked; this.gated = info.locked !== undefined; this.readCfg(info);
     } catch (e: any) {
       const st = e?.status; // the real reason: a wrong link, a game that is not open, or the connection / the service
       this.phase = st === 404 || st === 403 || st === 410 ? "missing" : "boot";
@@ -136,6 +157,7 @@ export class PhoneRuntime {
     const pid = this.deps.store.get(this.key("pid"));
     this.myJr = Number(this.deps.store.get(this.key("jr")) ?? 0) || 0;
     try { for (const p of JSON.parse(this.deps.store.get(this.key("claimed")) ?? "[]")) this.claimedAll.add(String(p).includes(":") ? String(p) : `1:${p}`); } catch { /* fresh start */ }
+    try { for (const [k, i] of JSON.parse(this.deps.store.get(this.key("pressed")) ?? "[]")) this.pressed.set(String(k), Number(i)); } catch { /* fresh start */ }
     if (pid) this.adopt(pid); else this.phase = "join";
     this.error = null;
   }
@@ -234,7 +256,7 @@ export class PhoneRuntime {
 
   /** One pass of the loop. Call about once a second. Safe to call while offline (it simply makes no progress). */
   async tick(): Promise<RuntimeView> {
-    if (this.phase === "ended") { await this.autoClaim(); await this.pollResults(); await this.castVotes(); return this.view(); } // a claim that failed to send keeps being retried after the last call // the engagement is over, but the outcome is still worth fetching
+    if (this.phase === "ended") { await this.sendClaims(); await this.pollResults(); await this.castVotes(); return this.view(); } // a claim that failed to send keeps being retried after the last call // the engagement is over, but the outcome is still worth fetching
     if (this.phase !== "play") return this.view();
     if (!(await this.syncClock())) { this.error = "Waiting for the clock. Check your connection."; return this.view(); }
     this.error = null;
@@ -258,9 +280,10 @@ export class PhoneRuntime {
     this.store.verifySome(2);
     if (live) for (let r = 1; r <= Math.max(1, started); r++) this.buildLog(now, r); // on hold we keep showing what we had, and reveal nothing new
     this.setCurrent(Math.max(1, started));
-    if (m !== "blind") await this.autoClaim(); // never claim from a log that might be missing a pause we could not hear about
+    if (this.press) await this.sendClaims(); // the player already pressed: only the sending is retried here
+    else if (m !== "blind") await this.autoClaim(); // never claim from a log that might be missing a pause we could not hear about
     await this.pollSeats(now);
-    this.syncEngines(Math.max(1, started));
+    if (!this.press) this.syncEngines(Math.max(1, started)); // press-Claim games take the winners from the store
     await this.pollResults();
     await this.castVotes();
     const stopped = this.tracker?.state.stopRound != null && now >= this.tracker.state.stopRound;
@@ -325,7 +348,64 @@ export class PhoneRuntime {
   private serverResults: NonNullable<RuntimeView["results"]> = [];
   private claimLens: number[] = [];
   /** The golden Claim button: a visible mirror. Sends the claims and asks for the result now; it changes no result (auto-claim still runs on its own). */
-  claimNow(): void { this.claimLens = []; this.wantSeats = true; this.lastResultPoll = -Infinity; void this.autoClaim(); }
+  claimNow(): Promise<void> {
+    if (!this.press) { this.claimLens = []; this.wantSeats = true; this.lastResultPoll = -Infinity; return this.autoClaim(); }
+    const idxs = this.myIdx();
+    for (const k of this.openClaims()) this.pressed.set(`${this.cur}:${k}`, idxs[k]!);
+    this.savePressed(); this.claimNote = null; this.lastResultPoll = -Infinity;
+    return this.sendClaims();
+  }
+  private savePressed() { this.deps.store.set(this.key("pressed"), JSON.stringify([...this.pressed])); }
+  /** The last moment to press for call `idx` of the current round is when the next number is announced; after the last number it is one gap later. */
+  private claimClosesMs(idx: number): number | null {
+    const next = idx < NUMBERS - 1 ? this.roundFor(idx + 1) : null;
+    if (next !== null) return roundTimeMs(next);
+    const own = this.roundFor(idx);
+    return own === null ? null : roundTimeMs(own) + this.callSeconds * 1000;
+  }
+  private openClaims(): PatternKey[] {
+    if (!this.press || !this.pid || this.offsetMs === null) return [];
+    const last = this.logCache.length - 1;
+    if (last < 0) return [];
+    const closes = this.claimClosesMs(last), now = this.deps.mono() + this.offsetMs;
+    if (closes === null || now >= closes) return [];
+    const idx = this.myIdx();
+    return keysInPlay(this.cfg.rewards).filter((k) => idx[k] === last && !this.pressed.has(`${this.cur}:${k}`) && !this.claimedAll.has(`${this.cur}:${k}`)
+      && !linesFor(this.cfg.rewards, k).every((l) => this.allResults.some((x) => x.pattern === k && x.ordinal === l.ordinal && (x.round ?? 1) === this.cur)));
+  }
+  private claimView(): RuntimeView["claim"] {
+    if (!this.press) return null;
+    const open = this.openClaims(), sending: PatternKey[] = [], checking: PatternKey[] = [];
+    for (const id of this.pressed.keys()) {
+      const [r, k] = id.split(":") as [string, PatternKey];
+      if (Number(r) !== this.cur || this.allResults.some((x) => x.pattern === k && (x.round ?? 1) === this.cur && (x.winners ?? []).includes(this.pid ?? ""))) continue;
+      if (!this.claimedAll.has(id)) sending.push(k);
+      else if (!linesFor(this.cfg.rewards, k).every((l) => this.allResults.some((x) => x.pattern === k && x.ordinal === l.ordinal && (x.round ?? 1) === this.cur))) checking.push(k);
+    }
+    const closes = open.length ? this.claimClosesMs(this.logCache.length - 1) : null;
+    return { open, secondsLeft: closes === null || this.offsetMs === null ? null : Math.max(0, Math.ceil((closes - (this.deps.mono() + this.offsetMs)) / 1000)), sending, checking: this.claimNote?.round === this.cur ? [] : checking, note: this.claimNote?.round === this.cur ? this.claimNote.text : null };
+  }
+  /** Sends every pressed claim the store has not answered yet. The store's clock decides whether it was in time. */
+  private async sendClaims(): Promise<void> {
+    if (!this.press) return this.autoClaim();
+    if (!this.pid || this.sendingNow) return;
+    this.sendingNow = true;
+    let unsent = 0;
+    try {
+      for (const [id, idx] of this.pressed) {
+        if (this.claimedAll.has(id)) continue;
+        const [r, p] = id.split(":") as [string, PatternKey];
+        const done = () => { this.claimedAll.add(id); this.deps.store.set(this.key("claimed"), JSON.stringify([...this.claimedAll])); };
+        try {
+          await this.deps.api("POST", `/api/z/${this.eid}/claims`, { pid: this.pid, device: this.device(), press: true, claims: [{ pattern: p, idx, ...(Number(r) > 1 ? { round: Number(r) } : {}) }] });
+          done();
+        } catch (e: any) {
+          if (e?.status === 409) { this.claimNote = { round: Number(r), text: String(e.message || "This claim could not be accepted.") }; done(); } // too late, or already won: final
+          else unsent++; // offline or busy: kept, sent again on the next tick
+        }
+      }
+    } finally { this.unsent = unsent; this.sendingNow = false; }
+  }
   private async autoClaim() {
     if (!this.pid) return;
     const lens = this.logs.map((l) => l.length);
@@ -370,6 +450,7 @@ export class PhoneRuntime {
   private seatEveryMs(): number { const c = this.cap; return c <= 250 ? 15_000 : c <= 1000 ? 25_000 : c <= 2500 ? 40_000 : 50_000; }
   private async pollSeats(now: number) {
     const m = this.deps.mono();
+    if (this.press && !this.cfg.breaks.some((b) => b.kind === "lucky")) return; // only a lucky draw needs the seat list in a press-Claim game
     if (now < this.startRound || (!this.wantSeats && m - this.lastSeatPoll < (this.seatsFetched ? this.seatEveryMs() : 5_000) + (Math.floor(m) % 2000))) return;
     this.lastSeatPoll = m; this.wantSeats = false;
     const askedAt = this.nowRound ?? 0;
@@ -403,7 +484,7 @@ export class PhoneRuntime {
     const m = this.deps.mono();
     const nowR = this.nowRound;
     if (nowR !== null) await this.computeLucky(nowR);
-    const local = this.localOk;
+    const local = !this.press && this.localOk;
     if (local) {
       const mine: NonNullable<RuntimeView["results"]> = [];
       for (const [r, e] of this.engines) for (const x of e.results()) mine.push({ pattern: x.pattern, ordinal: x.ordinal, idx: x.idx, count: x.pids.length, round: r, winners: x.pids, ...(x.tied ? { tied: x.tied } : {}) });
@@ -413,11 +494,13 @@ export class PhoneRuntime {
     // (lucky draws: only once a draw's break has been reached and its winners are not out yet, and then every 10 s)
     const luckyDue = this.cur === 1 && this.luckyView().some((l, i) => !l.published && this.logCache.length >= (this.cfg.breaks.filter((b) => b.kind === "lucky")[i]?.after ?? Infinity));
     const needServer = !local || luckyDue;
-    if (!needServer || m - this.lastResultPoll < (local ? 10_000 : this.waitingForResult() ? 4_000 : 15_000) || !this.logs.some((l) => l.length > 0)) return;
+    // press-Claim games: ask often while this phone's own claim is waiting, otherwise at the pace the seat list is asked for in other games, so the load stays the same
+    const every = local ? 10_000 : this.press ? (this.pressed.size && this.claimView()!.sending.length + this.claimView()!.checking.length ? 4_000 : this.seatEveryMs()) : this.waitingForResult() ? 4_000 : 15_000;
+    if (!needServer || m - this.lastResultPoll < every || !this.logs.some((l) => l.length > 0)) return;
     this.lastResultPoll = m;
     try {
       this.serverResults = (await this.deps.api("GET", `/api/z/${this.eid}/results`)).results ?? this.serverResults;
-      this.allResults = this.localOk ? [...this.allResults.filter((x) => x.pattern !== "lucky"), ...this.luckyResults(), ...this.serverResults.filter((x) => x.pattern === "lucky" && !this.luckyLocal.some((l) => l.ordinal === x.ordinal))] : this.serverResults;
+      this.allResults = this.press ? [...this.serverResults.filter((x) => x.pattern !== "lucky"), ...this.luckyResults(), ...this.serverResults.filter((x) => x.pattern === "lucky" && !this.luckyLocal.some((l) => l.ordinal === x.ordinal))] : this.localOk ? [...this.allResults.filter((x) => x.pattern !== "lucky"), ...this.luckyResults(), ...this.serverResults.filter((x) => x.pattern === "lucky" && !this.luckyLocal.some((l) => l.ordinal === x.ordinal))] : this.serverResults;
     } catch { /* shown next time */ }
   }
   private luckyResults(): NonNullable<RuntimeView["results"]> { return this.luckyLocal.map((l) => ({ pattern: "lucky" as const, ordinal: l.ordinal, idx: l.idx, count: l.winners.length, round: 1, winners: l.winners })); }
@@ -449,7 +532,7 @@ export class PhoneRuntime {
   /** Reports this phone's own result for every prize to the store. Only a share of the phones speak up at first (so a big game stays inside the free request allowance); the rest join in, wave by wave, if no result appears. */
   private async castVotes() {
     const m = this.deps.mono();
-    if (!this.pid || !this.localOk || m - this.lastVote < 4_000) return;
+    if (!this.pid || !(this.press ? this.seatsFetched : this.localOk) || m - this.lastVote < 4_000) return; // press-Claim games report lucky draws only
     const seat = seatOfPid(this.pid);
     if (seat === null) return;
     this.lastVote = m;
@@ -552,7 +635,7 @@ export class PhoneRuntime {
       nextCallInSec: nextRound !== null && now !== null ? secsTo(nextRound) : null,
       tickets: this.tickets, cfg: this.cfg, brk: this.currentBreak(now), myIdx: this.myIdx(), lucky: this.luckyView(),
       round: this.cur, rounds: this.cfg.rounds, intermission: inter ? { round: this.cur + 1, secondsLeft: secsTo(inter.endsAtRound) ?? 0 } : null, past: this.pastView(),
-      won: this.wonView(), allAwarded: this.prizesAwarded(this.cur), endedByPrizes: this.prizesEnded, late: this.lateView(now), localWinners: this.localOk,
+      won: this.wonView(), allAwarded: this.prizesAwarded(this.cur), endedByPrizes: this.prizesEnded, late: this.lateView(now), localWinners: !this.press && this.localOk, claim: this.claimView(),
     };
   }
 }
