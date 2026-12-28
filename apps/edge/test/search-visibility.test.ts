@@ -4,6 +4,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PUBLIC_PAGES, PUBLIC_PATHS, isSearchable, withSearchHeaders } from "../src/search-visibility";
+// @ts-ignore -- plain build script without type declarations
 import { applySearchVisibility } from "../../../pages/private-site.mjs";
 import { onRequest } from "../../../pages/functions/_middleware";
 import { BRAND } from "../src/brand";
