@@ -604,7 +604,7 @@
     const P = S.pp;
     if (!raw.length) { P.sum = idGame() ? "Add at least one ID first." : "Add a name and a number first."; return redraw(); }
     if (!CBConsent.all($app, "K6")) { P.sum = "Please press the button again to go on."; return redraw(); }
-    const consent = CBConsent.payload($app, "K6");
+    const consent = CBConsent.payload($app, idGame() && CBConsent.text.K6ID ? "K6ID" : "K6"); // an ID list carries the ID sentence the form shows
     const { good, dups, wrong, same } = cleanBatch(raw); let added = good.length, serverDup = 0, sameId = same.slice(), dupNames = [], got = 0, counted = false; const bad = wrong.slice();
     try {
       for (let i = 0; i < good.length; i += 200) {
@@ -650,7 +650,7 @@
       const ipdf = `<ol class="zc-small zc-steps"><li>Put one ID on each line of your Excel sheet.</li><li>In Excel choose <b>File, Save as, PDF</b>.</li><li>Upload the PDF here. You will see the list before anyone is added.</li></ol>${lbl("gpdf", "Choose your PDF")}<input id="gpdf" class="zc-in" type="file" accept=".pdf,application/pdf" data-needs="K6" disabled aria-disabled="true"><p class="zc-small" id="pdfnote" role="status">${esc(S.pdfNote || "")}</p>${S.pdfRows ? `<div class="zc-box" id="pdfprev"><b class="zc-bt">${pl(S.pdfRows.length, "ID", "IDs")} found in your PDF</b>${S.pdfRows.slice(0, 5).map((r) => `<div class="zc-small zc-nomargin">${esc(r.empId || "")}</div>`).join("")}${S.pdfRows.length > 5 ? `<div class="zc-small zc-nomargin">and ${S.pdfRows.length - 5} more</div>` : ""}<div class="zc-chips zc-gap"><button type="button" class="zc-btn zc-btn-s" id="pdfgo">Add them</button><button type="button" class="zc-mini" id="pdfno">Not these</button></div></div>` : ""}`;
       const iform = mm === "pdf" ? ipdf : mm === "paste" ? `${lbl("rosterTxt", "Paste one ID on each line")}<textarea id="rosterTxt" class="zc-in zc-ta" rows="5" placeholder="A-1101" autocomplete="off"></textarea><div class="zc-foot"><button type="button" class="zc-btn zc-btn-s" id="rosterGo" data-needs="K6" disabled aria-disabled="true">Add them</button></div>`
         : `${lbl("gfile", "Choose a CSV file with one ID on each line")}<input id="gfile" class="zc-in" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" data-needs="K6" disabled aria-disabled="true">${small("In Excel, choose Save as CSV first. Any other column (a name, an e-mail address, a mobile number) is ignored and never leaves your screen.")}`;
-      return `<div class="zc-chips" role="group" aria-label="How to add IDs">${ichips}</div>${CBConsent.html("K6")}${iform}${small(window.ZIdList.HINT)}`;
+      return `<div class="zc-chips" role="group" aria-label="How to add IDs">${ichips}</div>${CBConsent.html(CBConsent.text.K6ID ? "K6ID" : "K6")}${iform}${small(window.ZIdList.HINT)}`;
     }
     const modes = (canContacts() ? [["contacts", "From your contacts"]] : []).concat([["pdf", "Upload a PDF"], ["type", "Add a name and number"], ["paste", "Paste from Excel"], ["file", "Upload a CSV"]]);
     const m = modes.some((x) => x[0] === S.mode) ? S.mode : "type";

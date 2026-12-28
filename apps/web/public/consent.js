@@ -4,6 +4,7 @@
   const C = (window.CBConsent = {});
   C.version = "2026-12-27";
   C.idVersion = "2026-12-28-id"; // the wording shown for joining with an ID (K4ID)
+  C.listVersion = "2026-12-29-id"; // the wording shown for adding a list of IDs (K6ID)
   C.text = {
     K1: {
       A: "I have read and agree to the Terms & Conditions, the Privacy Policy and the Refund Policy.",
@@ -18,6 +19,7 @@
     K4ID: { A: "My ID (and, if my ID is not on the list, my name and location) is used for this game only and deleted within 24 hours after it ends. I know who invited me is recorded until then. If I win, my ID and prize record (with my name and location if I gave them) are kept for 365 days so the prize can be handed over. Billing data is kept for audit and tax reasons.", B: "I am 18 or older." },
     K5: { A: "I will not charge any participant. I will hand over prizes as the organizer decides. I follow the Terms." },
     K6: { A: "I am allowed to use these names and numbers for this game. The people have been told." },
+    K6ID: { A: "I am allowed to use these IDs for this game. The people have been told." },
   };
   const DOC = "https://bingo.corporatetambola.com"; // Bingo's own legal addresses (they redirect to the one document on the home site, so they keep working)
   C.notice = "By continuing, you agree to the Terms and Conditions, Privacy and Data, and Game rules.";
@@ -33,14 +35,14 @@
     style();
     // Plain-English note: at the payment step (K3) the approved sentence itself is shown above the usual line, so the
     // proof the server keeps (the hash of this exact sentence, apps/edge/src/consent.ts) is of words the buyer really saw.
-    const agreed = kind === "K3" || kind === "K4ID" ? `<p class="cbc-agree" data-cbc-text="${kind}">${esc(C.text[kind].A)}</p>` : "";
+    const agreed = kind === "K3" || kind === "K4ID" || kind === "K6ID" ? `<p class="cbc-agree" data-cbc-text="${kind}">${esc(C.text[kind].A)}</p>` : "";
     return `<div class="cbc" data-cbc="${esc(kind)}" role="note">${agreed}<p class="cbc-note">By continuing, you agree to the <a href="${DOC}/terms#terms" target="_blank" rel="noopener">Terms and Conditions</a>, <a href="${DOC}/privacy#privacy" target="_blank" rel="noopener">Privacy and Data</a>, and <a href="${DOC}/terms#game-rules" target="_blank" rel="noopener">Game rules</a>.</p><p class="cbc-ver">Corporate Bingo Terms, Version ${esc(C.version)}</p></div>`;
   };
   /** Going ahead is the agreement: every point counts as agreed. */
   C.ticked = (root, kind) => Object.keys(C.text[kind] || {});
   C.all = () => true;
   /** What to send with the request (the version, and the points the notice covers). */
-  C.payload = (root, kind) => ({ v: kind === "K4ID" ? C.idVersion : C.version, boxes: C.ticked(root, kind), notice: true });
+  C.payload = (root, kind) => ({ v: kind === "K4ID" ? C.idVersion : kind === "K6ID" ? C.listVersion : C.version, boxes: C.ticked(root, kind), notice: true });
   /** Buttons of the point are never held back by a box; a button marked data-hold="1" stays disabled for another reason. Returns refresh(). */
   C.wire = (root, kind, store, btn) => {
     const targets = () => Array.from(root.querySelectorAll(`[data-needs="${kind}"]`)).concat(btn ? [btn] : []);

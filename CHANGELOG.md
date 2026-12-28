@@ -7,6 +7,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 Not deployed by this change. No price, key setting, payment, mode or TEST_MODE change. No new secret. No D1 migration. `zgame.js` and `control.js` are rebuilt.
 
 - In a game made from 29 Dec 2026, 12:00 noon IST, a Host can pause and resume with a key of their own. The Organizer approves it once in the console. A Host can never end the game.
+- When an Organizer adds a list of IDs, the screen now shows the sentence that is recorded: I am allowed to use these IDs for this game. The people have been told. (REG-S0429, consent version 2026-12-29-id.)
 - A Host key that has already been used in a game cannot be replaced.
 - A Host's pause or resume is accepted only when it is signed at the present moment. A removed Host is refused.
 - A Host whose browser holds the game's main key keeps every button, End the game included.
