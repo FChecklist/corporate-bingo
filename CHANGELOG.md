@@ -2,6 +2,17 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.11.1 - 28 Dec 2026
+
+Not deployed by this change. No price, key, payment, mode or TEST_MODE change. No D1 migration.
+
+- Games made from 29 Dec 2026, 12:15 am IST call the numbers in US English. Older games keep the voice they had.
+- The waiting list now says "Nobody is left out."
+- The ID question in set-up names all the kinds of ID: Employee, Associate, Vendor or Member ID, or Email ID.
+- Terms: the link to the game report goes to the Organizer and the Hosts.
+- The summary file for search and AI tools gives US dollar prices first.
+- An invoice now says "GST is not applicable".
+
 ## 1.11.0 - 29 Dec 2026
 
 Not deployed by this change. No price, key, payment or TEST_MODE change. No D1 migration (one kv record per game). The phone program bundle (`zgame.js`) is unchanged.

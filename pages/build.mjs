@@ -52,6 +52,7 @@ writeFileSync(join(OUT, "_redirects"), redirects);
 writeFileSync(join(OUT, "_headers"), rules);
 writeFileSync(join(OUT, "version.json"), JSON.stringify(STAMP) + "\n"); // what is live (P12): served at /version.json
 const REL = JSON.parse(readFileSync(join(import.meta.dir, "../version.json"), "utf8")); // the hand-written release date in India
-addFooters(OUT, () => footerLine(REL.version, new Date(REL.date + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })));
+const RELEASED = new Date(REL.date + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) + ", " + REL.releasedAtIST.slice(11, 16) + " IST"; // the real release time, as written in version.json
+addFooters(OUT, () => footerLine(REL.version, RELEASED));
 writeFileSync(join(OUT, "_routes.json"), JSON.stringify({ version: 1, include: ["/*"], exclude: ["/img/*", "/fonts/*", "/*.js", "/*.css", "/*.png", "/*.svg", "/*.webmanifest", "/*.txt", "/*.xml", "/*.pdf", "/*.mp4", "/*.ico", "/*.woff2"] }));
 console.log("pages/public ready");
