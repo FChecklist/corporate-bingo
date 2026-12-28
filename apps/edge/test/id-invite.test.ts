@@ -2,6 +2,7 @@
 // in every game (old or new). An ID that is not on the list waits; the organizer says yes or no; every step is in a log that shows only the ID. The list and the IDs are erased with the players' data
 // (within 24 hours after the game ends). Real Worker code against an in-memory D1.
 // FALSIFIED BY: idinvite-dash-differs, idinvite-space-differs, idinvite-slash-differs, idinvite-unlisted-joins-straight-in, idinvite-log-shows-name, idinvite-erase-keeps-ids, idinvite-legacy-locked-out
+import { INVITES_TEN_FROM_MS } from "../src/invitecap";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { HOUR, T, W, call, callRaw, create, dev, j, one, organizer, publish, q, reset, restore, uid } from "./param-harness";
 import { EMP_LEGACY_BEFORE_MS, cleanEmpId, legacyEmpFor, normEmpFor } from "../src/empid";
@@ -119,11 +120,14 @@ describe("the invite and approval log", () => {
   });
 });
 
-describe("family invite: each listed person may invite 1 to 4 (owner decision 1 Nov 2026), the default is 4", () => {
-  test("4 is the default and the most; 5 is refused", async () => {
+describe("family invite: each listed person may invite 1 to 10 (owner decision 28 Dec 2026), the default is 4; a game made earlier keeps 4", () => {
+  test("a new game takes 1 to 10; a game created before the release refuses 5", async () => {
     const g = await idGame();
     const set = async (per: number) => (await call("PATCH", `/api/z/${g.id}/settings`, { invites: { on: true, per, cats: ["family", "colleagues"] } }, kh(g.key))).status;
-    expect(await set(4)).toBe(200); expect(await set(1)).toBe(200); expect(await set(5)).toBeGreaterThanOrEqual(400);
+    W.raw.prepare("UPDATE engagement SET created_ms=? WHERE id=?").run(INVITES_TEN_FROM_MS, g.id);
+    expect(await set(10)).toBe(200); expect(await set(1)).toBe(200); expect(await set(5)).toBe(200); expect(await set(11)).toBe(400);
+    W.raw.prepare("UPDATE engagement SET created_ms=? WHERE id=?").run(INVITES_TEN_FROM_MS - 1, g.id);
+    expect(await set(4)).toBe(200); expect(await set(5)).toBe(400);
     const fresh = await idGame(); const s = await j(await call("PATCH", `/api/z/${fresh.id}/settings`, { invites: { on: true } }, kh(fresh.key)));
     expect((s.invites ?? s.cfg?.invites)?.per ?? 4).toBe(4);
   });

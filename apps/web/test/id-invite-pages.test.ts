@@ -5,6 +5,7 @@
 // FALSIFIED BY: idpage-name-box-returns, idpage-owner-text-reworded, idpage-three-ids-three-people
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { newWorld, openPage, roundAt, T, type Page } from "./harness";
+import { INVITES_TEN_FROM_MS } from "../../edge/src/invitecap";
 import { PRIZE_HOUSES } from "../../../packages/beacon/src/config";
 
 setDefaultTimeout(60_000);
@@ -78,13 +79,13 @@ describe("the people screen of an ID game", () => {
 });
 
 describe("Who is this game for? has no Anyone-with-the-link choice", () => {
-  test("step 2 carries the owner's text; the family switch is visible; with it on there are 1 to 4 with 4 as the default (D-26)", async () => {
-    const o = await idGame("IDP-4"); const p = await consolePage(o, "IDP-4");
+  test.each([[10, INVITES_TEN_FROM_MS], [4, INVITES_TEN_FROM_MS - 1]])("step 2 carries the owner's text; the family switch is visible; it offers 1 to %i with 4 as the default (REG-S1455; a game created before the release keeps 4)", async (max, made) => {
+    const o = await idGame("IDP-4"); o.world.raw.prepare("UPDATE engagement SET created_ms=? WHERE id=?").run(made, "IDP-4"); const p = await consolePage(o, "IDP-4");
     await openStep(p, 2, /Invite people with just an ID/);
     expect(/Anyone with the link/i.test(p.text())).toBe(false); expect(!!p.$("#familyswitch")).toBe(true);
     p.click("#familyswitch [data-bool]"); await wait(80);
     const per = Array.from(p.win.document.querySelectorAll('[data-ck="per"]')).map((e: any) => e.textContent.trim());
-    expect(per).toEqual(["1", "2", "3", "4"]);
+    expect(per).toEqual(Array.from({ length: max }, (_, i) => String(i + 1)));
     const on = Array.from(p.win.document.querySelectorAll('[data-ck="per"][aria-pressed="true"]')).map((e: any) => e.textContent.trim()); expect(on).toEqual(["4"]);
     expect(p.errors).toEqual([]);
   });

@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.10.1 - 28 Dec 2026
+
+Not deployed by this change. No switch, price, key or payment setting change. No D1 migration.
+
+- In games created from 28 December 2026, 11:15 am IST, each guest can invite 1 to 10 people. The number chosen at the start is still 4.
+- Games created earlier keep a maximum of 4.
+- Guests invited by a guest can play but cannot invite.
+- For the team: owner decision 28 Dec 2026, Bingo has the same invite rules as Housie (REG-S1455). INVITES_TEN_FROM_MS (apps/edge/src/invitecap.ts) is 28 Dec 2026 11:15 IST; it must not be earlier than the deploy.
+
 ## 1.10.0 - 28 Dec 2026
 
 Not deployed by this change. No switch, price, key or payment setting change. No D1 migration.
