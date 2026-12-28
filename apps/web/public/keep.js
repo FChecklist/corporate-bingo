@@ -27,6 +27,12 @@
     remove: function (k) { if (tabOnly(k)) { try { sessionStorage.removeItem(k); } catch (e) {} return; } try { localStorage.removeItem(k); } catch (e) {} try { sessionStorage.removeItem(k); } catch (e) {} },
     signOut: function () {
       if (inTab()) { try { sessionStorage.setItem("cbz-org", ""); sessionStorage.removeItem("cbz-alt"); } catch (e) {} return; } // Sign out of a console tab: this tab is signed out, the device's own sign-in stays
+      // Tell the server to end this sign-in too, so a copy of the key stops working. keepalive: the request goes on while the page moves to sign-in.
+      try {
+        var api = (new URLSearchParams(location.search).get("api") || "").replace(/\/$/, "");
+        (String(window.CTK.get("cbz-org") || "") + " " + String(window.CTK.get("cbz-alt") || "")).replace(/cb[a-z]_[0-9a-f]{20,}/g, function (key) {
+          fetch(api + "/api/signout", { method: "POST", headers: { "x-organizer": key }, keepalive: true }).catch(function () {}); return key; });
+      } catch (e) {}
       ["cbz-org", "cbz-alt"].forEach(function (k) { window.CTK.remove(k); }); try { localStorage.removeItem("tb_org_token"); } catch (e) {} }
   };
 })();

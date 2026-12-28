@@ -36,7 +36,7 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const newRefCode = (): string => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
 export const refCode = (raw: unknown): string | null => { const c = String(raw ?? "").trim().toUpperCase(); return /^[A-HJ-NP-Z2-9]{8}$/.test(c) ? c : null; };
 /** The 10 digits of a mobile number as typed (+91 98765 43210, 098765 43210, 9876543210 are one person). */
-export const partnerCode = (raw: unknown): string | null => { const d = String(raw ?? "").replace(/\D/g, ""); return d.length >= 10 && d.length <= 15 ? d.slice(-10) : null; };
+export const partnerCode = (raw: unknown): string | null => { const d = String(raw ?? "").replace(/\D/g, ""); return d.length >= 8 && d.length <= 15 ? d.slice(-10) : null; };
 export const phoneHashFor = (env: Env, code: string) => sha(`${env.PHONE_SALT ?? env.ORGANIZER_SECRET ?? "unset"}|${code}`); // same recipe the join route uses for participants
 
 /** A refunded purchase earns the partner nothing: pending and accrued commission on that payment is voided (one already paid out is left alone). Returns how many rows changed; safe to call twice. */

@@ -1,7 +1,7 @@
 /* Corporate Bingo public website: pricing, checkout, organizer login. Vanilla JS; needs common.js (window.TB). */
 (function () {
   const $ = TB.$, esc = TB.esc, ic = TB.ic;
-  const nf = (n) => Number(n).toLocaleString("en-IN");
+  const nf = (n) => Number(n).toLocaleString("en-US"); // counts of people (money keeps its own format)
   const S = { cur: TB.currency(), pack: 1000 }; // 1.8.4: IP-picked (cookie cb-ipcur), or the host's own remembered choice
   const DEMO = "demo"; // the first choice in both size lists: a demo game, a real game for 10 people at US$ 0; every other step is the same
   const isDemo = () => S.pack === DEMO;

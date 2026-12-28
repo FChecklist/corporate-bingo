@@ -5,6 +5,7 @@
 // The date and time are NEVER copied. Without `startRound` the draft is parked 30 days ahead and marked "start pending" (kv startpending/<id>): it cannot be published or paid
 // until the Organizer picks a time (the console opens on step 1 with the date empty). With `startRound` it is validated like any other time (future, at most 30 days ahead).
 // The people list is never copied (REG-S1303): people are added again under "Add your people" (the separate /reuse step). Host and Co-host roles are copied with new links.
+import { owner28On } from "./owner28";
 import { sealText } from "./pii";
 import { newToken, tokenHash, randHex } from "./people";
 import { MAX_AHEAD_MS } from "./lifecycle";
@@ -89,10 +90,13 @@ export async function cloneGame(env: Env, e: any, b: any, now: number, origin: s
   const pending = startRound === null;
   const sr = startRound ?? roundAt(now + MAX_AHEAD_MS - 60_000); // parked inside the 30-day window until a time is chosen
   const test = (await testFlag(env)) === 1 || (await orgIsTest(env, org)) ? 1 : 0;
+  // 28 Dec: a copy is a new game, so it follows the new rules even when the old game was open or used mobile numbers
+  let closed = e.closed ? 1 : 0, config = e.config;
+  if (owner28On({ created_ms: now })) { let c: any = {}; try { c = config ? JSON.parse(config) : {}; } catch { c = {}; } delete c.demo; c.verify = "id"; closed = 1; config = JSON.stringify(c); }
   for (let i = 0; i < 6 && !made; i++) {
     id = `${base}-${suffix()}`;
     const r = await db.prepare("INSERT OR IGNORE INTO engagement(id,start_round,call_seconds,cap,created_ms,org,closed,pack,tickets,config,is_test,cohost_limit) VALUES(?,?,?,?,?,?,?,0,?,?,?,?)")
-      .bind(id, sr, String((env as any)?.ONLY_12S ?? "") === "1" ? 12 : e.call_seconds, e.cap, now, org, e.closed ? 1 : 0, e.tickets, e.config, test, e.cohost_limit ?? null).run();
+      .bind(id, sr, String((env as any)?.ONLY_12S ?? "") === "1" ? 12 : e.call_seconds, e.cap, now, org, closed, e.tickets, config, test, e.cohost_limit ?? null).run();
     made = (r.meta?.changes ?? 0) > 0;
   }
   if (!made) return json({ error: "Could not make a new game code. Please try again." }, 503);

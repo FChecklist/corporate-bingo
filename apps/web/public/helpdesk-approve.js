@@ -35,7 +35,7 @@
     document.getElementById("pub").onclick = async (ev) => {
       const b = ev.target; form = { email: document.getElementById("em").value.trim(), phone: document.getElementById("ph").value.trim() };
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email)) { msg = "Please enter a valid e-mail."; return view(); }
-      if (form.phone.replace(/\D/g, "").length < 10) { msg = "Please enter your mobile number."; return view(); }
+      if (form.phone.replace(/\D/g, "").length < (/^\s*(\+|00)/.test(form.phone) ? 8 : 10)) { msg = "Please enter your mobile number."; return view(); }
       b.disabled = true; msg = "";
       const consent = C ? C.payload(app, "K1") : undefined;
       try {

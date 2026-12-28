@@ -1,6 +1,8 @@
 # Knowledge file: Corporate Bingo (read this first)
 
-Version **1.10.2** (28 Dec 2026, not deployed by this change; public pages can be found in search, mobile number only on the Contact page).
+Version **1.10.3** (28 Dec 2026, not deployed by this change; games made from 28 Dec 2026 8 pm IST are by invitation with an ID only, winners cannot be changed, Sign out ends the sign-in on the server).
+
+Earlier: Version **1.10.2** (28 Dec 2026, not deployed by this change; public pages can be found in search, mobile number only on the Contact page).
 
 **Live now (read from /version.json on 25 Dec 2026):** 1.9.10, commit `26bd35d55dd9`.
 

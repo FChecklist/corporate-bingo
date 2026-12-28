@@ -47,7 +47,7 @@
   /** OD-3: the day and time a new game starts with: three days ahead at 4 pm, in the device's zone. A zone the step 1 list does not name goes in "Other" with its own name. */
   function usualStart(now, zone, listed) {
     var ok = false; try { new Intl.DateTimeFormat("en", { timeZone: zone }); ok = !!zone; } catch (e) { ok = false; }
-    var z = ok ? zone : "Asia/Kolkata", inList = (listed || []).indexOf(z) >= 0;
+    var z = ok ? zone : "America/New_York", inList = (listed || []).indexOf(z) >= 0;
     return { date: dayIn(now + DAYS_AHEAD * 86400000, z), time: USUAL_TIME, zone: inList ? z : "other", zoneOther: inList ? "" : z, tz: z };
   }
   /** The currency the budget starts in: the host's own choice (cb-cur), else the pick by IP (cb-ipcur), else rupees (the same rule as the pack's size list). */

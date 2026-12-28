@@ -12,3 +12,5 @@ class RunnerRequest extends Base {
   }
 }
 (globalThis as any).Request = RunnerRequest;
+// The rules of 28 Dec 2026 (apps/edge/src/owner28.ts) apply to games made from their release time. The older tests make open and mobile games, so they run with the rules off; owner28.test.ts turns them on.
+(globalThis as any).__OWNER28_OFF = true;

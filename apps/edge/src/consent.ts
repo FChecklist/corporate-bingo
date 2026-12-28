@@ -10,6 +10,7 @@ import TEXT from "./consent-text.json";
 import { NOTICE_TEXT } from "../../../vendor/game-core/packages/wording/src/consent";
 import type { D1 } from "./worker";
 
+import { ID_CONSENT_VERSION } from "./owner28";
 export type ConsentKind = "K1" | "K2" | "K3" | "K4" | "K5" | "K6" | "K9";
 /** The current Terms version (one constant: brand.ts). */
 export const CONSENT_VERSION = TERMS_VERSION;
@@ -33,27 +34,30 @@ export const shownText = (kind: ConsentKind): string => (kind === "K3" ? wording
 /** The proof of what was shown: sha256 of shownText(kind) (no tick-boxes since 1 Nov 2026: going ahead is the agreement). Hashes the same string the buyer sees. */
 export const wordingHash = async (kind: ConsentKind): Promise<string> => hex(await crypto.subtle.digest("SHA-256", encoder.encode(shownText(kind))));
 
+/** The proof for ID joining: the sentence the join page shows (consent-text.json K4ID). */
+export const idWordingHash = async (): Promise<string> => hex(await crypto.subtle.digest("SHA-256", encoder.encode(wordingOf("K4ID" as ConsentKind)[0] ?? NOTICE_TEXT)));
+
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
 /** null when the request carries the current Terms version and every box of this point; otherwise the answer to send (HTTP 400, code consent-required). */
 export function consentMissing(b: any, kind: ConsentKind): Response | null {
   const c = b?.consent, need = boxesOf(kind);
   const given: unknown[] = Array.isArray(c?.boxes) ? c.boxes : [];
-  if (c && typeof c === "object" && (c.v === CONSENT_VERSION || c.v === "2026-12-12" /* a phone still holding the last consent.js */) && need.length > 0 && need.every((id) => given.includes(id))) return null;
+  if (c && typeof c === "object" && (c.v === CONSENT_VERSION || (kind === "K4" && c.v === ID_CONSENT_VERSION) || c.v === "2026-12-12" /* a phone still holding the last consent.js */) && need.length > 0 && need.every((id) => given.includes(id))) return null;
   return json({ error: "Please press the button again to go on.", code: "consent-required", kind, version: CONSENT_VERSION }, 400);
 }
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
 /** Stores one acceptance. `subject` is an opaque id (the organizer, or the participant's seat), `ref` the game or payment it is about. */
-export async function recordConsent(db: D1, o: { subject: string; kind: ConsentKind; ref: string | null; now: number }): Promise<void> {
+export async function recordConsent(db: D1, o: { subject: string; kind: ConsentKind; ref: string | null; now: number; idJoin?: boolean }): Promise<void> {
   await db.prepare("INSERT INTO consent_log(id,subject,kind,ref,version,boxes,text_hash,at_ms) VALUES(?,?,?,?,?,?,?,?)")
-    .bind(newId(), o.subject, o.kind, o.ref, CONSENT_VERSION, boxesOf(o.kind).join(","), await wordingHash(o.kind), o.now).run();
+    .bind(newId(), o.subject, o.kind, o.ref, o.idJoin ? ID_CONSENT_VERSION : CONSENT_VERSION, boxesOf(o.kind).join(","), o.idJoin ? await idWordingHash() : await wordingHash(o.kind), o.now).run();
 }
 
 /** Has this subject ticked this point under the current Terms version (or an earlier one still honoured, PREVIOUS_TERMS_VERSIONS)? (Pass `anyVersion` to ask only whether they ever did.) */
 export async function hasConsent(db: D1, subject: string, kind: ConsentKind, anyVersion = false): Promise<boolean> {
   const r = anyVersion
     ? await db.prepare("SELECT 1 AS x FROM consent_log WHERE subject=? AND kind=? LIMIT 1").bind(subject, kind).first()
-    : await db.prepare(`SELECT 1 AS x FROM consent_log WHERE subject=? AND kind=? AND version IN (${[CONSENT_VERSION, ...PREVIOUS_TERMS_VERSIONS].map(() => "?").join(",")}) LIMIT 1`).bind(subject, kind, ...[CONSENT_VERSION, ...PREVIOUS_TERMS_VERSIONS]).first();
+    : await db.prepare(`SELECT 1 AS x FROM consent_log WHERE subject=? AND kind=? AND version IN (${[CONSENT_VERSION, ID_CONSENT_VERSION, ...PREVIOUS_TERMS_VERSIONS].map(() => "?").join(",")}) LIMIT 1`).bind(subject, kind, ...[CONSENT_VERSION, ID_CONSENT_VERSION, ...PREVIOUS_TERMS_VERSIONS]).first();
   return !!r;
 }
