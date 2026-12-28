@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.10.3",
+    "date": "2026-12-28",
+    "commit": "unverified",
+    "title": "ID-only invitations, fixed winners, Sign out on the server",
+    "changes": [
+      "A new game is by invitation and people join with an ID only. A person whose ID is not on the list types a name and a location and waits for a yes.",
+      "In a new game nobody can change or take away a winner, and removing a person does not stop a prize already won from being handed over. The console warns when a prize cannot be given.",
+      "Sign out now also ends that sign-in on the server.",
+      "The game report link also goes to Hosts, and no more report e-mails are tried once the link has closed.",
+      "Mobile numbers from any country are accepted; messages no longer mention one country's number only.",
+      "Counts of people use US grouping. A new game with no time zone given by anyone uses US Eastern time.",
+      "These rules apply to games made from 28 Dec 2026, 5:45 pm IST. Older games stay as they were."
+    ]
+  },
+  {
     "version": "1.10.2",
     "date": "2026-12-28",
     "commit": "unverified",

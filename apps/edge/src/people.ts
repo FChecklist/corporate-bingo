@@ -43,8 +43,8 @@ export const WAITING_MAX = 500;
 /** Most requests ONE network (an IPv6 /64 counts as one, see ipkey.ts) may put in one game's waiting room in any 30 minutes (a counting window of the same length as the waiting period; it does not matter whether the game uses the 30-minute lapse yet). A whole office sits behind one address, so this is generous (100 of the 500 places); five networks are needed to fill the room, not one. It replaces the old "wrong ID" limit, which counted honest people who were simply waiting for a yes (security audit 23 Nov 2026, Medium 3). */
 export const WAITING_PER_NETWORK = 100;
 /** Counts one new waiting request against this network for this game. ONE database statement, so parallel requests cannot all read the same old number. True = over the cap. The key lives under `idmiss/<game>/`, so it is erased with the game's data (lifecycle.ts); it holds only a hash of the network group, never the address or the typed ID. */
-async function waitingNetworkOver(env: Env, eid: string, now: number, ip: string | null | undefined): Promise<boolean> {
-  const ipk = (await sha("jip|" + ipGroup(ip))).slice(0, 16), bucket = Math.floor(now / WAIT_LIMIT_MS), k = `idmiss/${eid}/wait/${bucket}/${ipk}`;
+export async function waitingNetworkOver(env: Env, eid: string, now: number, ip: string | null | undefined, kind = ""): Promise<boolean> {
+  const ipk = (await sha("jip|" + ipGroup(ip))).slice(0, 16), bucket = Math.floor(now / WAIT_LIMIT_MS), k = `${kind}idmiss/${eid}/wait/${bucket}/${ipk}`;
   const r = await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,'1') ON CONFLICT(k) DO UPDATE SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) RETURNING v").bind(k).first<{ v: string }>();
   return Number(r?.v ?? 0) > WAITING_PER_NETWORK;
 }

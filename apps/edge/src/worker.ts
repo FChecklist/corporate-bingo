@@ -42,7 +42,7 @@ import { PACKS, price } from "../../../packages/shared/src/pricing";
 import { PARTNER_SCHEMA, partnerRoute } from "./partners";
 import { HELPDESK_SCHEMA, HELPER_MANUAL_NOTE, helpdeskCloseStatements, helpdeskRoute, helpdeskSweep, isDeskKeyId, isHelperKey, noteHelperGame } from "./helpdesk";
 import { legacyEmpFor } from "./empid";
-import { anyoneHoldsIdHash, EMP_CLEAN_FROM_MS, normEmp, normId, badIdMessage, empHashOf, verifyOf, keptPhone, phoneDigits, cleanName as cleanPersonName, PEOPLE_SCHEMA, COHOST_FROM, HOST_FROM, ORG_FROM, COHOST_LIMIT_DEFAULT, COHOST_LIMIT_MIN, COHOST_LIMIT_MAX, WAITING_MAX, addWaiting, chainOf, cleanPhone, fromCodeOf, inviterOf, joinLinkPage, limitOfInviter, listCount, parseFrom, peopleRoute, personByEmpId, personByPhone, personByToken, srcOf, waitingWho, type PersonRow } from "./people";
+import { waitingNetworkOver, anyoneHoldsIdHash, EMP_CLEAN_FROM_MS, normEmp, normId, badIdMessage, empHashOf, verifyOf, keptPhone, phoneDigits, cleanName as cleanPersonName, PEOPLE_SCHEMA, COHOST_FROM, HOST_FROM, ORG_FROM, COHOST_LIMIT_DEFAULT, COHOST_LIMIT_MIN, COHOST_LIMIT_MAX, WAITING_MAX, addWaiting, chainOf, cleanPhone, fromCodeOf, inviterOf, joinLinkPage, limitOfInviter, listCount, parseFrom, peopleRoute, personByEmpId, personByPhone, personByToken, srcOf, waitingWho, type PersonRow } from "./people";
 import { consolePaidRoute, consolePayInfoRoute, consoleBridgeRoute, consoleOrigin, homeOrigin, legacyPayGate, oldPayLinkRedirect, loginGate, openGamesAllowed, LIST_ONLY_MSG, type ConsoleEnv } from "./console-pay";
 import { CONSOLE_KEY_LABEL, REPORT_KEY_LABEL, consoleMade, keyGameEnded, reportUntil, reportKeyMayCall, scopedKeyMayCall } from "./console-adapter";
 import { PAYLINK_SCHEMA, packFor } from "./paylink";
@@ -70,6 +70,7 @@ import { claimHolds, startClaimHold } from "./claimhold";
 import { CLAIM_LATE_MSG, CLAIM_TAKEN_MSG, claimClosesMs, claimPressOn, clearPending, markPending, pendingSince, prizeTaken, settlePressed, warmRandomness } from "./claimpress";
 import { maxInvitesFor } from "./invitecap";
 import { cleanPlace, idOnlyNow, NEW_GAME_VERIFY, setIdOnly } from "./idonly";
+import { ID_CONSENT_VERSION, idGate, inviteOnlyError, NAME_PLACE_MSG, owner28On, WINNER_FIXED_MSG } from "./owner28";
 
 export interface D1Result<T = any> { results?: T[]; meta?: { changes?: number } }
 export interface D1Stmt { bind(...v: unknown[]): D1Stmt; run(): Promise<D1Result>; all<T = any>(): Promise<D1Result<T>>; first<T = any>(): Promise<T | null> }
@@ -116,7 +117,7 @@ const tracks = (e: { cap: number }) => e.cap <= CLAIM_TRACKING_MAX_CAP;
 const brandOut = (c: EngagementCfg, withLogo: boolean) => (c.brand ? { brand: withLogo ? c.brand : { name: c.brand.name, color: c.brand.color, ...(c.brand.logo ? { hasLogo: true } : {}) } } : {});
 /** When the game really ended: the phones' confirmed end, or the scheduled end RECOMPUTED now from the current schedule and only once it has passed (never a future time, never a stale stored value). A cancelled game has none; an erase is not an end. */
 const endedAtOf = async (env: Env, e: any, now: number): Promise<{ endedAtMs?: number }> => { try { if (e.cancelled_ms) return {}; const l = await env.DB.prepare("SELECT end_ms, end_src FROM life WHERE eid=?").bind(e.id).first<{ end_ms: number | null; end_src: string | null }>(); if (l && l.end_src === "phones" && Number(l.end_ms) > 0) return { endedAtMs: Number(l.end_ms) }; const bound = await endBoundMs(env, e); return Number.isFinite(bound) && bound > 0 && now >= bound ? { endedAtMs: bound } : {}; } catch { return {}; } };
-const pub = (e: any, withLogo = false) => { const c = cfgOf(e); return { ...(claimPressOn(e) ? { claimPress: true } : {}), ...(c.mark ? { mark: c.mark } : {}), joinPhone: c.join === "phone", tickets: c.tickets, rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), verify: idOnlyNow() ? "id" : c.verify ?? "mobile", employeesOnly: idOnlyNow() || !!c.employeesOnly, ...(idOnlyNow() ? { idOnly: true } : {}), idKind: c.idKind === "email" ? "email" : "emp", idClean: Number(e.created_ms) >= EMP_CLEAN_FROM_MS, roomMode: !!c.roomMode, ...brandOut(c, withLogo) }; };
+const pub = (e: any, withLogo = false) => { const c = cfgOf(e); return { ...(idGate(e) ? { idJoin: true } : {}), ...(owner28On(e) ? { winnersFixed: true } : {}), ...(claimPressOn(e) ? { claimPress: true } : {}), ...(c.mark ? { mark: c.mark } : {}), joinPhone: c.join === "phone", tickets: c.tickets, rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), verify: idOnlyNow() ? "id" : c.verify ?? "mobile", employeesOnly: idOnlyNow() || !!c.employeesOnly, ...(idOnlyNow() ? { idOnly: true } : {}), idKind: c.idKind === "email" ? "email" : "emp", idClean: Number(e.created_ms) >= EMP_CLEAN_FROM_MS, roomMode: !!c.roomMode, ...brandOut(c, withLogo) }; };
 const cfgJson = (c: EngagementCfg) => JSON.stringify({ rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), ...(c.brand ? { brand: c.brand } : {}), ...(c.mark ? { mark: c.mark } : {}), ...(c.join ? { join: c.join } : {}), ...(c.tz ? { tz: c.tz } : {}), ...(c.verify ? { verify: c.verify } : {}), ...(c.employeesOnly ? { employeesOnly: true } : {}), ...(c.idKind === "email" ? { idKind: "email" } : {}), ...(c.roomMode ? { roomMode: true } : {}), ...(c.winnerCap ? { winnerCap: c.winnerCap } : {}) });
 
 /** Privacy and lifecycle: sealed personal data, the role / inviter / invite kind / source of a seat, when each game ended, the winners record that outlives the personal data, and the votes that tell us a game is over. */
@@ -905,7 +906,23 @@ export const AI_MANIFEST = {
 };
 
 /** Every call made with an organizer's AI key is written to an audit trail (when, which key, what was asked, the answer, and where it came from). */
+/** Sign out: the one key presented stops working on the server too. Only keys a person can get again by signing in with e-mail are ended: an Organizer's key (when the account has an e-mail) and a Host's device key.
+ *  Never the Host's own identity row, a Co-host's link, an AI key, a key made for one game or by the console (the console ends its own), or the platform secret. */
+async function signOutKey(env: Env, req: Request): Promise<boolean> {
+  const presented = req.headers.get("x-organizer") || "";
+  if (!presented || presented === env.ORGANIZER_SECRET) return false;
+  const kh = await sha("key|" + presented);
+  const row = await env.DB.prepare("SELECT * FROM organizer_key WHERE hash=? AND revoked=0") /* * : the newer columns are added lazily */.bind(kh).first<{ org: string | null; kind: string; host_id: string | null; scope_eid: string | null; created_by: string | null }>();
+  if (!row || row.scope_eid || /^[cr]:/.test(row.created_by ?? "")) return false;
+  const can = row.kind === "host" ? !!row.host_id && row.host_id !== kh
+    : row.kind === "master" && !!(await env.DB.prepare("SELECT 1 AS x FROM organizer_email WHERE org=?").bind(row.org).first());
+  if (!can) return false;
+  await env.DB.prepare("UPDATE organizer_key SET revoked=1 WHERE hash=?").bind(kh).run();
+  return true;
+}
+
 async function route(req: Request, env: Env, now: number): Promise<Response> {
+  if (req.method === "POST" && new URL(req.url).pathname === "/api/signout") return json({ ok: true, cancelled: await signOutKey(env, req) });
   const a = await authOf(req, env, now);
   if (a.console && a.eid && !a.reportOnly && !scopedKeyMayCall(a.eid, req.method, new URL(req.url).pathname)) return json({ error: "This sign-in is for one game only. Open the console to see your other games." }, 403);
   if (a.reportOnly && !reportKeyMayCall(a.eid as string, req.method, new URL(req.url).pathname)) return json({ error: "This game is over: this sign-in only shows its results.", code: "results-only" }, 403);
@@ -1305,7 +1322,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const cb = await body(req);
     const cName = cleanLabel(cb?.label), cDigits = String(cb?.phone ?? "").replace(/\D/g, "").replace(/^0+/, "");
     if (cName.length < 2) return json({ error: "Please give the Co-host's name." }, 400);
-    if (cDigits.length < 10 || cDigits.length > 15) return json({ error: "Please give a valid mobile number for the Co-host." }, 400);
+    if (cDigits.length < 8 || cDigits.length > 15 || !cleanPhone(cb?.phone).ok) return json({ error: "Please give a valid mobile number for the Co-host." }, 400);
     const cEid = typeof cb?.e === "string" ? cb.e : typeof cb?.eid === "string" ? cb.eid : "";
     const cg = ID.test(cEid) ? await env.DB.prepare("SELECT id, org, cancelled_ms FROM engagement WHERE id=?").bind(cEid).first<{ id: string; org: string | null; cancelled_ms: number | null }>() : null;
     if (!cg || cg.org !== a.org) return json({ error: "Choose which game this Co-host is for." }, 400);
@@ -1535,11 +1552,15 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!Number.isInteger(b.cap) || b.cap < 1 || b.cap > 100000) return json({ error: "The number of people must be a whole number from 1 up. Please check it." }, 400);
     if (b.whoCanJoin !== undefined && b.whoCanJoin !== "list" && b.whoCanJoin !== "anyone") return json({ error: "Who can join: choose \"list\" (only people on a list) or \"anyone\" (anyone with the link)." }, 400);
     if (!openGamesAllowed(env as ConsoleEnv) && (b.whoCanJoin === "anyone" || b.closed === false || b.closed === 0)) return json({ error: LIST_ONLY_MSG, code: "list-only" }, 400); // the server itself refuses an open game
+    // 28 Dec: a new real game is by invitation and ID only. A demo game keeps its own settings.
+    const newRules = owner28On({ created_ms: now }) && b.demo !== true;
+    if (newRules) { const no = inviteOnlyError(b); if (no) return json(no, 400); }
     const wantDemo = b.demo === true; // the free demo game (demo.ts): flag DEMO_GAME, up to 10 people, "Demo" on every screen, 3 a day
     if (wantDemo) { if (!DEMO_GAME) return json({ error: DEMO_OFF_MSG, code: "demo-off" }, 403); if (b.cap > DEMO_MAX) return json({ error: DEMO_CAP_MSG, code: "demo-cap" }, 400); b.name = demoName(b.name); }
     let createCap = now + MAX_AHEAD_MS; // with a pack already bought (an entitlement) the engagement is paid for by the organizer: up to 365 days from that payment
     if (!a.plat && a.org && !wantDemo) { const en = await env.DB.prepare("SELECT id FROM entitlement WHERE org=? AND eid IS NULL AND pack>=? ORDER BY pack, created_ms LIMIT 1").bind(a.org, b.cap).first<{ id: string }>(); const end = en ? await entitlementWindowEndMs(env.DB, en.id) : null; if (end) createCap = end - 1; }
     if (roundMs(b.startRound) > createCap) return json({ error: createCap > now + MAX_AHEAD_MS ? AFTER_PAID_WINDOW(createCap + 1) : TOO_FAR, code: createCap > now + MAX_AHEAD_MS ? "after-paid-window" : "too-far" }, 400);
+    if (owner28On({ created_ms: now }) && !b.tz) b.tz = "America/New_York"; // only when neither the organizer nor their device gave a zone; any zone given is kept
     const vc = validateCfg({ tickets: b.tickets, rewards: b.rewards, breaks: b.breaks, rounds: b.rounds, opening: b.opening, closing: b.closing, name: b.name, brand: b.brand, mark: b.mark, join: b.join, tz: b.tz, verify: b.verify === undefined ? NEW_GAME_VERIFY : b.verify, employeesOnly: b.employeesOnly, idKind: b.idKind, roomMode: b.roomMode, winnerCap: b.winnerCap }); // REG-S0424 / D-25 (WO-14, 1.9.4): a new game that does not say how people get in is an ID game (no mobile number, no name); the console already sends "id"
     if (!vc.ok) return json({ error: vc.error }, 400);
     const have = await env.DB.prepare("SELECT org FROM engagement WHERE id=?").bind(b.id).first<{ org: string | null }>();
@@ -1557,7 +1578,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!(await spend(env, now, 2))) return BUSY();
     if (wantDemo && !(await takeDemoPlace(env, a.org ?? "platform", req, now))) return json({ error: DEMO_LIMIT_MSG, code: "demo-limit" }, 429);
     const isTestEng = (await testFlag(env)) === 1 || (await orgIsTest(env, a.org)) ? 1 : 0; // made in TEST mode, or by a test account
-    await env.DB.prepare("INSERT OR IGNORE INTO engagement(id,start_round,call_seconds,cap,created_ms,org,closed,pack,tickets,config,is_test) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind(b.id, b.startRound, b.callSeconds, b.cap, now, a.org, b.whoCanJoin === "list" || (b.whoCanJoin === undefined && b.closed) || vc.cfg.employeesOnly || !openGamesAllowed(env as ConsoleEnv) ? 1 : 0, draft ? 0 : ent?.pack ?? b.cap, vc.cfg.tickets, cfgJson(vc.cfg), isTestEng).run(); // the console sends whoCanJoin "list"; the API default stays "anyone"
+    await env.DB.prepare("INSERT OR IGNORE INTO engagement(id,start_round,call_seconds,cap,created_ms,org,closed,pack,tickets,config,is_test) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind(b.id, b.startRound, b.callSeconds, b.cap, now, a.org, newRules || b.whoCanJoin === "list" || (b.whoCanJoin === undefined && b.closed) || vc.cfg.employeesOnly || !openGamesAllowed(env as ConsoleEnv) ? 1 : 0, draft ? 0 : ent?.pack ?? b.cap, vc.cfg.tickets, cfgJson(vc.cfg), isTestEng).run(); // the console sends whoCanJoin "list"; the API default stays "anyone"
     if (ent) await env.DB.prepare("UPDATE entitlement SET eid=? WHERE id=? AND eid IS NULL").bind(b.id, ent.id).run();
     if (wantDemo) await env.DB.prepare("INSERT OR IGNORE INTO kv(k,v) VALUES(?,?)").bind(demoKey(b.id), String(now)).run();
     if (a.kind === "ai" && a.org) await noteHelperGame(env.DB, req.headers.get("x-organizer") || (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""), a.org, b.id, now); // a game made with a Help Desk helper's key is recorded as theirs
@@ -1747,14 +1768,16 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       if (!tok || tok.status === "removed") return json({ error: "This link is not valid any more. Please ask the person who invited you to send it again.", code: "link-gone" }, 404);
       tokPii = await openPii(env, tok.pii);
     }
-    const typedGiven = !idOnlyNow() && (typeof b?.phone === "string" ? b.phone.trim() !== "" : b?.phone != null); // ID-only joining: a mobile number is never read, taken or kept
-    let typedDigits = idOnlyNow() ? null : digitsOf(b?.phone), typedPh = idOnlyNow() ? null : await phoneHash(b?.phone);
+    // 28 Dec: in a new ID game a mobile number is never read, taken or kept, and a listed person is asked for the ID and nothing else.
+    const gate = idGate(e), idOnly1 = !gate && idOnlyNow(), noPhone = gate || idOnly1;
+    const typedGiven = !noPhone && (typeof b?.phone === "string" ? b.phone.trim() !== "" : b?.phone != null); // ID-only joining: a mobile number is never read, taken or kept
+    let typedDigits = noPhone ? null : digitsOf(b?.phone), typedPh = noPhone ? null : await phoneHash(b?.phone);
     if (typedDigits) typedDigits = keptPhone(b?.phone); // kept with its country: 91 + 10 digits for India, +<code><number> for any other country
     if (typedGiven && !typedPh) return json({ error: "Enter a valid mobile number." }, 400);
     // What the organizer asked people to give: a mobile number (default), an Employee, Associate, Vendor or Member ID, or both. An outsider (a vendor, a customer, a family member) has no ID and gives what a guest gives.
-    const idOnly1 = idOnlyNow(), vf = idOnly1 ? { mode: "id" as const, employeesOnly: true, idKind: "emp" as const } : verifyOf(e), empNorm = normId(b?.empId, vf.idKind, (e as any)?.created_ms);
+    const vf = idOnly1 ? { mode: "id" as const, employeesOnly: true, idKind: "emp" as const } : verifyOf(e), empNorm = normId(b?.empId, vf.idKind, (e as any)?.created_ms);
     if (idOnly1 && !tok && !empNorm) return json({ error: "Please type your Employee, Associate, Vendor or Member ID.", code: "need-id" }, 400);
-    const place = idOnly1 ? cleanPlace(b?.location) : null; // REG-S0424 / D-25 (WO-14, 1.9.4): no name is asked for with ID-only joining (it was "Please type your name." before)
+    const place = noPhone ? cleanPlace(b?.location) : null; // REG-S0424 / D-25 (WO-14, 1.9.4): no name is asked for with ID-only joining (it was "Please type your name." before)
     if (idOnly1 && !tok && !place) return json({ error: "Please type your location.", code: "need-location" }, 400);
     if (empNorm === null) return json({ error: badIdMessage(b?.empId, vf.idKind, (e as any)?.created_ms), code: "bad-id" }, 400);
     const dev = typeof b?.device === "string" && /^[0-9a-f]{16,64}$/.test(b.device) ? (await sha(`dev|${eid}|${b.device}`)).slice(0, 32) : null; // one card, one device: the phone's own random id, only its hash is kept
@@ -1779,7 +1802,9 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     }
     if (!ph || (!digits && !idOnly && !nameOnly && !((vf.mode === "id" || vf.mode === "either") && tokPii))) return json({ error: vf.mode === "id" ? "Please type your ID." : vf.mode === "either" ? "Enter your mobile number or your Employee, Associate, Vendor or Member ID." : "Enter a valid mobile number." }, 400);
     const ck = consentMissing(b, "K4"); // K4: both boxes, checked on the server before any name or number is kept
-    const k4 = (subject: string) => recordConsent(env.DB, { subject, kind: "K4", ref: eid!, now });
+    // A person who was shown the ID-joining wording is recorded under its own version; a phone still holding the older page is recorded as before.
+    const idWording = idGate(e) && b?.consent?.v === ID_CONSENT_VERSION;
+    const k4 = (subject: string) => recordConsent(env.DB, { subject, kind: "K4", ref: eid!, now, ...(idWording ? { idJoin: true } : {}) });
     const otherNumber = !!(tok && typedPh && typedPh !== tok.ph); // somebody else opened this person's link
     const reply = (pid: string, extra: object = {}) => json({ pid, startRound: e.start_round, callSeconds: e.call_seconds, trackClaims: tracks(e), ...pub(e), ...extra });
     const lateRound = lateNow();
@@ -1842,6 +1867,10 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const lateName = idOnly1 ? "" : cleanName(b?.name); // ID-only joining (D-25): a name sent anyway is not kept
     const wait = async (overlimit: boolean, limit: number | null) => { // the waiting room: no place is used while someone waits
       if (await joinOverLimit(env, req, now, 0, runnerTestGame(env, req, e))) return json({ error: "It is busy right now. Please try again in a few minutes.", code: "busy" }, 429);
+      if (gate && !((lateName || tokPii?.name) && place)) { // not on the list: the approver needs a name and a location. Counted per network so IDs cannot be tried without limit.
+        if (await waitingNetworkOver(env, eid!, now, req.headers.get("cf-connecting-ip"), "ask")) return json({ error: "Many people are asking to join from this network right now. Please ask your organizer for help.", code: "waiting-network-full" }, 429);
+        return json({ error: NAME_PLACE_MSG, code: "need-name-location" }, 400);
+      }
       if (!(await spend(env, now, 2))) return json({ error: "It is very busy right now. Please try again in a few minutes.", code: "busy" }, 503);
       if (!ck) await k4(await pidOf(ph)); // the person ticked to ask to come in; the row goes with the rest of their data
       const w = await addWaiting({ env, eid: eid!, e, now }, { ph, digits: digits ?? "", empId: empNorm || null, loc: place, name: lateName || tokPii?.name || null, via, inviter: target, overlimit, ip: req.headers.get("cf-connecting-ip") });
@@ -1854,7 +1883,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
         : json({ error: `This game is by invitation. ${msg}`, code: "waiting", waiting: true, wid: w.id, with: who }, 403);
     };
     let inviter: string | null = null, role: string | null = null, guardId: string | null = null, guardLimit: number | null = null, pii: string;
-    if (pr) { inviter = pr.inviter; role = pr.role; const pp = await openPii(env, pr.pii); digits = pp?.phone || digits; const addName = !!(lateName && pp && !pp.name), addPhone = !!(extraDigits && pp && !pp.phone); const addLoc = !!(place && pp && !pp.loc); pii = addName || addPhone || addLoc ? await sealPii(env, { phone: addPhone ? extraDigits! : pp!.phone, name: addName ? lateName : pp!.name, ...(pp!.empId ? { empId: pp!.empId } : {}), ...(addLoc ? { loc: place } : pp!.loc ? { loc: pp!.loc } : {}) }) : pr.pii; }
+    if (pr) { inviter = pr.inviter; role = pr.role; const pp = await openPii(env, pr.pii); digits = pp?.phone || digits; const addName = !!(!gate && lateName && pp && !pp.name), addPhone = !!(extraDigits && pp && !pp.phone); const addLoc = !!(place && pp && !pp.loc); pii = addName || addPhone || addLoc ? await sealPii(env, { phone: addPhone ? extraDigits! : pp!.phone, name: addName ? lateName : pp!.name, ...(pp!.empId ? { empId: pp!.empId } : {}), ...(addLoc ? { loc: place } : pp!.loc ? { loc: pp!.loc } : {}) }) : pr.pii; }
     else {
       if (e.closed || idMiss) return wait(false, null); // "Only people on a list" (or an Employee, Associate, Vendor or Member ID not on the list): the person waits for an answer
       const limit = await limitOfInviter({ env, eid: eid!, e, invites: inviteCfg ?? { on: false, per: 4 } }, target);
@@ -2072,7 +2101,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!can(a, e, true)) return deny(a);
     if (!isDraft) { // already published (for example the game was paid for first): the organizer's confirmed e-mail and mobile number are still kept if they have none on file, because the end-of-game report is sent to that e-mail
       const pb0 = await body(req); const ce = typeof pb0?.email === "string" ? refusedMail(pb0.email) ?? "" : "", cp = String(pb0?.phone ?? "").replace(/\D/g, "");
-      if (pb0 && !consentMissing(pb0, "K1") && /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(ce) && cp.length >= 10 && cp.length <= 15 && cleanPhone(pb0.phone).ok && !(await env.DB.prepare("SELECT 1 AS x FROM kv WHERE k=?").bind(`contact/${eid}`).first())) {
+      if (pb0 && !consentMissing(pb0, "K1") && /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(ce) && cp.length >= 8 && cp.length <= 15 && cleanPhone(pb0.phone).ok && !(await env.DB.prepare("SELECT 1 AS x FROM kv WHERE k=?").bind(`contact/${eid}`).first())) {
         await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO NOTHING").bind(`contact/${eid}`, JSON.stringify({ email: ce, phone: cp.slice(-10) })).run();
       }
       { // a Publish whose confirmation e-mail was lost to a passing database hiccup: the e-mail is still owed (recorded in the same step as the publish), so it goes out now, once
@@ -2086,7 +2115,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     { const cm = consentMissing(pb, "K1"); if (cm) return cm; } // K1: the Terms box and the organizer's promise, checked here on the server
     const cEmail = typeof pb?.email === "string" ? refusedMail(pb.email) ?? "" : "", cPhone = String(pb?.phone ?? "").replace(/\D/g, "");
     if (!/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(cEmail)) return json({ error: "Please confirm a valid email address." }, 400);
-    if (cPhone.length < 10 || cPhone.length > 15 || !cleanPhone(pb?.phone).ok) return json({ error: "Please confirm a valid mobile number. " + (cleanPhone(pb?.phone) as any).why }, 400);
+    if (cPhone.length < 8 || cPhone.length > 15 || !cleanPhone(pb?.phone).ok) return json({ error: "Please confirm a valid mobile number. " + (cleanPhone(pb?.phone) as any).why }, 400);
     if (roundMs(e.start_round) <= now || (await env.DB.prepare("SELECT 1 AS x FROM kv WHERE k=?").bind(`startpending/${eid}`).first())) return json({ error: "The start time has passed or has not been chosen. Please choose a new start time first.", code: "start-pending" }, 400);
     const demoGame = await isDemo(env.DB, eid!);
     const ent = demoGame ? null : await env.DB.prepare("SELECT id, pack FROM entitlement WHERE org=? AND eid IS NULL AND pack>=? ORDER BY pack, created_ms LIMIT 1").bind(e.org, e.cap).first<{ id: string; pack: number }>(); // a demo never uses a bought pack
@@ -2192,9 +2221,9 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   }
   if (action === "confirm" && req.method === "POST") return confirmPrize(env as any, eid!, await body(req), now, json, spend);
   if (action === "myprizes" && req.method === "GET") return myPrizes(env as any, eid!, url, json);
-  if (action === "prizes" && req.method === "GET") { if (!can(a, e)) return deny(a); const outside = a.kind === "ai" || (a.kind === "host" && req.headers.get("x-cb-link") === "1"); return listPrizes(env as any, eid!, json, outside, !outside && (a.plat || a.kind === "master" || a.kind === "host")); } // an AI (or a co-host's AI link) sees card numbers only
-  if (action === "override" && req.method === "POST") { if (!can(a, e) || !(a.plat || a.kind === "master" || a.kind === "host")) return deny(a); return overridePrize(env as any, eid!, await body(req), a.kind, now, json, spend); } // the organizer (or a Host) has the final say on who receives a prize
-  if (action === "prizegiven" && req.method === "POST") { if (!can(a, e)) return deny(a); return markGiven(env, eid!, await body(req), a.kind, now, json, spend); }
+  if (action === "prizes" && req.method === "GET") { if (!can(a, e)) return deny(a); const outside = a.kind === "ai" || (a.kind === "host" && req.headers.get("x-cb-link") === "1"); return listPrizes(env as any, eid!, json, outside, !outside && !owner28On(e) && (a.plat || a.kind === "master" || a.kind === "host"), owner28On(e)); } // an AI (or a co-host's AI link) sees card numbers only
+  if (action === "override" && req.method === "POST") { if (!can(a, e) || !(a.plat || a.kind === "master" || a.kind === "host")) return deny(a); if (owner28On(e)) return json({ error: WINNER_FIXED_MSG, code: "winner-fixed" }, 403); return overridePrize(env as any, eid!, await body(req), a.kind, now, json, spend); } // the organizer (or a Host) has the final say on who receives a prize
+  if (action === "prizegiven" && req.method === "POST") { if (!can(a, e)) return deny(a); return markGiven(env, eid!, await body(req), a.kind, now, json, spend, owner28On(e)); }
   if (action === "erase" && req.method === "POST") { // right to erasure: every name, number, seat and invite of this engagement's people. The winners record and the organizer's own details stay, as the report says.
     if (!can(a, e, true)) return deny(a);
     if (now >= roundMs(e.start_round) && now < (await endBoundMs(env as any, e)) && !e.cancelled_ms) return json({ error: "The game is being played right now. You can delete the participants' data as soon as it ends.", code: "game-running" }, 409); // erasing mid-game would wipe every card and the Co-host keys under the players' feet
@@ -2259,9 +2288,11 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (b.whoCanJoin !== undefined && b.whoCanJoin !== "list" && b.whoCanJoin !== "anyone") return json({ error: "Who can join: choose \"list\" (only people on a list) or \"anyone\" (anyone with the link)." }, 400);
     if (!openGamesAllowed(env as ConsoleEnv) && (b.whoCanJoin === "anyone" || (b.closed !== undefined && b.closed !== true))) return json({ error: LIST_ONLY_MSG, code: "list-only" }, 400); // the server itself refuses an open game: `closed` is accepted only when absent or true; false, 0, null, "" and anything else count as "open" and are refused (audit 23 Nov 2026, Medium 1)
     if (b.coHostLimit !== undefined && (!Number.isInteger(b.coHostLimit) || b.coHostLimit < COHOST_LIMIT_MIN || b.coHostLimit > COHOST_LIMIT_MAX)) return json({ error: `A Co-host can list ${COHOST_LIMIT_MIN} to ${COHOST_LIMIT_MAX} people.` }, 400);
+    const newRules = owner28On(e) && !(await isDemo(env.DB, eid!));
+    if (newRules) { const no = inviteOnlyError(b); if (no) return json(no, 400); }
     const vc = validateCfg({ tickets: b.tickets, rewards: b.rewards, breaks: b.breaks, rounds: b.rounds, invites: b.invites !== undefined ? b.invites : b.guestInvites, opening: b.opening, closing: b.closing, name: b.name, brand: b.brand, mark: b.mark, join: b.join, tz: b.tz, verify: b.verify, employeesOnly: b.employeesOnly, idKind: b.idKind, roomMode: b.roomMode, winnerCap: b.winnerCap }, cfgOf(e), { maxInvites: maxInvitesFor(e) }); // guestInvites is the console's name for invites
     if (!vc.ok) return json({ error: vc.error }, 400);
-    const next = { start_round: b.startRound ?? e.start_round, call_seconds: b.callSeconds ?? e.call_seconds, cap: e.rehearsal_of ? e.cap : (b.cap ?? e.cap), closed: vc.cfg.employeesOnly ? 1 : b.whoCanJoin !== undefined ? (b.whoCanJoin === "list" ? 1 : 0) : b.closed === undefined ? e.closed : b.closed ? 1 : 0, cohost_limit: b.coHostLimit ?? e.cohost_limit ?? null }; // whoCanJoin "list" is the same switch as the older `closed`
+    const next = { start_round: b.startRound ?? e.start_round, call_seconds: b.callSeconds ?? e.call_seconds, cap: e.rehearsal_of ? e.cap : (b.cap ?? e.cap), closed: newRules || vc.cfg.employeesOnly ? 1 : b.whoCanJoin !== undefined ? (b.whoCanJoin === "list" ? 1 : 0) : b.closed === undefined ? e.closed : b.closed ? 1 : 0, cohost_limit: b.coHostLimit ?? e.cohost_limit ?? null }; // whoCanJoin "list" is the same switch as the older `closed`
     if (Number.isInteger(next.call_seconds) && !GAPS.includes(next.call_seconds)) return json({ error: GAP_MSG }, 400);
     if (only12(env) && next.call_seconds !== 12 && next.call_seconds !== e.call_seconds) return json({ error: ONLY_12S_MSG }, 400); // an older game keeps its own speed; nothing new may pick another
     if (!Number.isInteger(next.start_round)) return json({ error: "Pick the day and time the game starts." }, 400);

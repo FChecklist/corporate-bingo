@@ -142,10 +142,10 @@
   const both = (p, f = 1) => (usView ? usd(p[2] * f) : money(p[1] * f) + " / " + usd(p[2] * f));
   const table = document.getElementById("earn-table");
   if (table && packs.length) {
-    table.innerHTML = `<div class="rrow rh" role="row"><span>Pack</span><span>Software price</span><span>You earn, first purchase (50%)</span></div>` + packs.map((p, i) => `<div class="rrow${i === 2 ? " hot" : ""}" role="row"><span>Up to <b>${p[0].toLocaleString("en-IN")}</b> people</span><span>${both(p)}</span><span><b class="e">${both(p, RATE)}</b> per sale</span></div>`).join("");
+    table.innerHTML = `<div class="rrow rh" role="row"><span>Pack</span><span>Software price</span><span>You earn, first purchase (50%)</span></div>` + packs.map((p, i) => `<div class="rrow${i === 2 ? " hot" : ""}" role="row"><span>Up to <b>${p[0].toLocaleString("en-US")}</b> people</span><span>${both(p)}</span><span><b class="e">${both(p, RATE)}</b> per sale</span></div>`).join("");
     const top = document.getElementById("top-earn"); if (top) top.textContent = (usView ? "" : money(Math.floor(packs[packs.length - 1][1] * RATE)) + " / ") + usd(Math.floor(packs[packs.length - 1][2] * RATE));
     const sel = document.getElementById("calc-pack"), n = document.getElementById("calc-n"), out = document.getElementById("calc-out"), nv = document.getElementById("calc-nv");
-    sel.innerHTML = packs.map((p, i) => `<option value="${i}"${i === 2 ? " selected" : ""}>Up to ${p[0].toLocaleString("en-IN")} people (${both(p)})</option>`).join("");
+    sel.innerHTML = packs.map((p, i) => `<option value="${i}"${i === 2 ? " selected" : ""}>Up to ${p[0].toLocaleString("en-US")} people (${both(p)})</option>`).join("");
     const calc = () => { nv.textContent = n.value; const k = Number(n.value) * RATE, pk = packs[Number(sel.value)]; out.textContent = (usView ? "" : money(k * pk[1]) + " / ") + usd(k * pk[2]); };
     sel.onchange = calc; n.oninput = calc; calc();
     // outside India: the page's own example (the Small cup, 50% on the first purchase, 20% on a repeat, as the page says) and "0 to join", in US dollars

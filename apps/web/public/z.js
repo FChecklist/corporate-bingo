@@ -38,7 +38,7 @@
     if ("claimPress" in r) INFO.claimPress = r.claimPress === true; else if ("rewards" in r) INFO.claimPress = false; // games made under the press-Claim rules
     if ("joinPhone" in r) INFO.joinPhone = r.joinPhone === true;
     if ("roomMode" in r) { INFO.quiet = r.roomMode === true; if (INFO.quiet && store.get("cbz-sound") === null) { sound = false; if (window.TBAudio) TBAudio.enabled = false; } } // B14: everyone is in one room and the big screen says the numbers: phones start silent unless the person turned sound on
-    if ("idOnly" in r || "verify" in r) INFO.idOnly = r.idOnly === true; // ID-only joining: name, location and an ID; no mobile number anywhere
+    if ("idOnly" in r || "verify" in r) INFO.idOnly = r.idOnly === true; if ("idJoin" in r || "verify" in r) INFO.idJoin = r.idJoin === true; // ID-only joining: name, location and an ID; no mobile number anywhere
     if ("verify" in r) { INFO.verify = r.verify === "id" || r.verify === "both" ? r.verify : "mobile"; INFO.empOnly = r.employeesOnly === true; INFO.idKind = r.idKind === "email" ? "email" : "emp"; INFO.idClean = r.idClean === true; }
     if ("rehearsal" in r) INFO.rehearsal = r.rehearsal && typeof r.rehearsal === "object" ? r.rehearsal : null; // a rehearsal: its pages carry the REHEARSAL block and, once it is over, the calm "over" page
     if (r.didNotStart === true) INFO.dns = true; else if ("startRound" in r && !fromJoin) INFO.dns = false;
@@ -142,16 +142,17 @@
     <p class="zsmall">No name, mobile number or e-mail address is needed. What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record.</p>
     <p class="zsmall"><a href="/fair.html" target="_blank" rel="noopener">How the game is kept fair</a></p>
     ${DEMO ? "" : CBConsent.html("K4")}</div>`;
-    const needPhone = J.mode === "needPhone" || INFO.joinPhone; // the organizer asked guests to give a mobile number, or the link was already opened elsewhere
+    const needPhone = !INFO.idJoin && (J.mode === "needPhone" || INFO.joinPhone); // the organizer asked guests to give a mobile number, or the link was already opened elsewhere
     return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div>
     <div class="zcard zform zjoin"><h2>Join the game</h2>
     <ol class="zsteps" aria-label="How to join"><li><b>1</b><span>${personal ? "Press the button" : (INFO.verify || "mobile") === "id" ? "Type your ID" : "Type your name"}</span></li><li><b>2</b><span>${personal ? "Watch your card" : "Get your card"}</span></li></ol>
     <p class="zgoalline" style="margin:0 0 6px">A card fills up as numbers are called. Complete a pattern to win a prize. ${INFO.claimPress ? "When your card completes a pattern, press the gold Claim button before the next number is called." : "No need to shout Bingo: the software checks every card."}</p>${INVITE_FROM ? `<div class="zbanner ok" style="margin:0 0 8px">A colleague invited you. Join with your name to get your own card.</div>` : ""}
     ${J.mode === "needPhone" ? `<div class="zbanner info" role="status" style="margin:0 0 8px">${J.note ? esc(J.note) : "This link is already open on another phone. If this is you, ask the Organizer to confirm. If not, type your own mobile number."}</div>` : ""}
-    ${DEMO ? "" : CBConsent.html("K4")}
+    ${DEMO ? "" : CBConsent.html(INFO.idJoin ? "K4ID" : "K4")}
     ${personal ? `<p class="zsmall" style="margin:0 0 6px">Your personal link is ready. Press the button to get your card.</p>` : ""}
     ${personal || (INFO.verify || "mobile") === "id" ? "" : `<label for="nm">Your name</label><input id="nm" autocomplete="name" maxlength="60" value="${esc(J.name)}">`}
     ${joinWho(personal, needPhone)}
+    ${INFO.idJoin && J.askName && !personal ? `<label for="nm">Your name</label><input id="nm" autocomplete="name" maxlength="60" value="${esc(J.name)}"><label for="loc">Your location</label><input id="loc" autocomplete="off" maxlength="60" value="${esc(J.loc)}">` : ""}
     ${msg ? `<div class="zbanner bad" role="alert">${esc(msg)}</div>` : ""}
     <button class="zbtn" id="go" ${DEMO ? "" : 'data-needs="K4" disabled aria-disabled="true"'}>${(INFO.verify || "mobile") === "id" && !personal ? "Join the game" : "Get my card"}</button>
     <p class="zsmall">${(INFO.verify || "mobile") === "id" ? "What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record. Your organizer sees it. Other participants do not." : "Your name is used for your card and, if you win, to hand over your prize. Your organizer sees it. Other participants do not."}</p>
@@ -202,7 +203,7 @@
   }
   /** Joins with what is typed (or just the token). Shows a card, or the calm screen that fits the answer. */
   async function doJoin() {
-    const ok = await rt.join(INFO.idOnly ? "" : J.phone, J.name, inviteOf(), J.emp, INFO.idOnly ? J.loc : undefined);
+    const ok = await rt.join(INFO.idOnly || INFO.idJoin ? "" : J.phone, J.name, inviteOf(), J.emp, INFO.idOnly || INFO.idJoin ? J.loc : undefined);
     if (ok) {
       J.mode = ""; clearInterval(J.timer); clearWait();
       if (TOKEN) { try { const u = new URLSearchParams(location.search); u.delete("t"); history.replaceState(null, "", location.pathname + (u.toString() ? "?" + u : "")); } catch {} } // the personal token leaves the address bar once it has done its job
@@ -212,6 +213,7 @@
     if (code === "did-not-start" || b.didNotStart) { INFO.dns = true; rt.error = null; clearInterval(J.timer); }
     else if (code === "removed") { J.mode = "removed"; rt.error = null; clearInterval(J.timer); }
     else if (code === "waiting" || b.waiting) { J.mode = "waiting"; J.wid = String(b.wid || J.wid || ""); J.who = String(b.with || J.who || "").slice(0, 60); J.note = String(b.error || l.message || "").slice(0, 300) || (code === "invite-full" ? "The person who invited you has used all their invitations, so your request has gone to the organizer." : ""); rt.error = null; saveWait(); waitPoll(); }
+    else if (code === "need-name-location") { J.askName = true; J.mode = ""; }
     else if (code === "declined" || b.declined) { J.mode = "declined"; rt.error = null; clearInterval(J.timer); }
     else if (code === "link-used" || b.needPhone) { J.mode = "needPhone"; J.note = ""; rt.error = null; }
     else if (code === "link-gone" || /link-gone/.test(l.message || "")) { J.mode = "gone"; rt.error = null; }
@@ -556,7 +558,7 @@
       if (!CBConsent.all(document, "K6")) { MI.bad = true; MI.note = "Please press the button again to go on."; return paint(); }
       const consent = CBConsent.payload(document, "K6");
       if (name.length < 2) { MI.bad = true; MI.note = "Please type their name."; return paint(); }
-      if (!INFO.idOnly && phone.replace(/\D/g, "").length < 10) { MI.bad = true; MI.note = "Please type their mobile number."; return paint(); }
+      if (!INFO.idOnly && phone.replace(/\D/g, "").length < (/^\s*(\+|00)/.test(phone) ? 8 : 10)) { MI.bad = true; MI.note = "Please type their mobile number."; return paint(); }
       act(async () => {
         const r = await api("POST", `/api/z/${EID}/people${miQ(v)}`, { people: [INFO.idOnly ? { name } : { name, phone }], me: v.pid, consent });
         if (r.invalid && r.invalid.length) throw new Error("That number does not look right. Please check it.");
@@ -773,7 +775,7 @@
     if (!DEMO) CBConsent.wire(document, "K4", J.k4); // never ticked in advance; the button stays off until both boxes are ticked
     go.onclick = async () => {
       if (!DEMO && !CBConsent.all(document, "K4")) return;
-      J.consent = DEMO ? null : CBConsent.payload(document, "K4");
+      J.consent = DEMO ? null : CBConsent.payload(document, INFO.idJoin ? "K4ID" : "K4");
       go.disabled = true;
       if (window.TBAudio) TBAudio.unlock();
       const ph = document.getElementById("ph"), nm = document.getElementById("nm"), em = document.getElementById("emp");

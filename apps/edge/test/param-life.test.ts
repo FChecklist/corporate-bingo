@@ -168,7 +168,7 @@ describe("the lazy tick: any /api request runs the housekeeping when the last ti
 describe("the lifecycle tick can be repeated safely", () => {
   test("the same tick ten times sends one report, one deletion mail, and changes nothing after the first", async () => {
     const g = await played(3);
-    for (let i = 0; i < 10; i++) { await tick(g.end + 10 * MIN); await tick(g.end + 21 * HOUR); }
+    for (let i = 0; i < 10; i++) { await tick(g.end + 10 * MIN); await tick(g.end + 11 * MIN); await tick(g.end + 21 * HOUR); } // the report goes while its link is open (no mail is tried once it has closed)
     expect(sentReports.length).toBe(1); expect(mails("boss@acme.com").filter((m) => /deleted|auto-deleted/i.test(m.subject)).length).toBe(1);
     expect(one("SELECT COUNT(*) c FROM life WHERE eid=?", g.id).c).toBe(1); expect(left(g.id).participant).toBe(0);
   });

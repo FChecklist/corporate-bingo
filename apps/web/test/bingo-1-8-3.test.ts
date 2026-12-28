@@ -51,13 +51,13 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
   });
 });
 
-describe("1.10.2 version pin (strict)", () => {
-  test("version.json ships exactly 1.10.2, dated 2026-12-28, with its release time", () => {
+describe("1.10.3 version pin (strict)", () => {
+  test("version.json ships exactly 1.10.3, dated 2026-12-28, with its release time", () => {
     // Plain words: these are exact matches on the version number, the release date and the release time, not a check that two files agree with each other.
     // If someone changes the release number, date or time, these lines must be changed on purpose, so a silent drift cannot pass.
     const vj = JSON.parse(readFileSync(ROOT_VERSION_JSON, "utf8"));
-    expect(vj.version).toBe("1.10.2");
+    expect(vj.version).toBe("1.10.3");
     expect(vj.date).toBe("2026-12-28");
-    expect(vj.releasedAtIST).toBe("2026-12-28T12:00:00+05:30");
+    expect(vj.releasedAtIST).toBe("2026-12-28T17:45:00+05:30");
   });
 });

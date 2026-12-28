@@ -23,6 +23,7 @@ import { fetchRound } from "../../../packages/beacon/src/index";
 import { storedHolds } from "./claimhold";
 import { cfgOf as controlCfg, readPublished, resolveControl, type KV } from "../../../packages/beacon/src/control";
 import { seatOfPid } from "../../../packages/beacon/src/unique-ticket";
+import { emailKey } from "./emailkey";
 import { openText, sealText, type PiiEnv } from "./pii";
 import { layoutReport, layoutPeoplePart, istDate, istFull, emptyAgg, type Agg, type ReportData, type ReportPerson, type ReportPrize, type ReportWinner } from "./report-layout";
 import { purgeOutbox, retryOutbox, sendReportMail, type PayEnv } from "./pay";
@@ -295,10 +296,16 @@ async function reportStep(env: LifeEnv, e: any, life: { end_ms: number }, now: n
   if (st.stage === "send") {
     // The PDF is not made here: the e-mail carries a link, the organizer's own browser fetches the data in small pieces and lays the PDF out on their device.
     const cfg = sch.cfg, endMs = life.end_ms, first = roundMs(sch.start);
+    if (now >= reportLinkUntil(endMs)) { // the link has closed: a mail now would carry a dead link, so no more tries
+      await env.DB.prepare("UPDATE life SET report_state='link-closed' WHERE eid=?").bind(eid).run();
+      st.stage = "done"; await save(); return true;
+    }
     const base = await baseData(env, e, cfg, sch, st, email, now, endMs, first);
     const link = await reportLink(env, eid);
     const ok = await sendReportMail(env, email, `Your Corporate Bingo game report ${eid}: open it before ${istFull(reportLinkUntil(endMs), cfg.tz)}`, bodyFor(eid, base, link), []);
     if (!ok) return false; // try again at the next call
+    // the Hosts get the same link (never Co-hosts); one address is mailed once
+    for (const to of new Set((await teamEmails(env as any, e.org, eid)).hosts)) if (to && emailKey(to) !== emailKey(email)) await sendReportMail(env, to, `Your Corporate Bingo game report ${eid}: open it before ${istFull(reportLinkUntil(endMs), cfg.tz)}`, bodyFor(eid, { ...base, organizerEmail: to }, link), []);
     st.stage = "done"; await save(); return true;
   }
   return st.stage === "done";
