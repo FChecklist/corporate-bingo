@@ -3,6 +3,7 @@
     "version": "1.10.2",
     "date": "28 Dec 2026",
     "changes": [
+      "Cancelled payments: our pages now say they come back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full. Wording only; no change to how payments work.",
       "Search engines can now find the public pages of this site. Game links, participant, organizer and payment pages stay hidden.",
       "The mobile number is now shown only on the Contact page.",
       "The ID is called Employee, Associate, Vendor or Member ID on the organizer screens.",

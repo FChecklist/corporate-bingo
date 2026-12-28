@@ -139,6 +139,6 @@ describe("WO-15 brochure.pdf is rebuilt from its source (D-21 A)", () => {
     const doc = await lib.getDocument({ data: new Uint8Array(readFileSync(join(ROOT, "apps/web/public/brochure.pdf"))), useSystemFonts: true }).promise;
     const text = (await (await doc.getPage(1)).getTextContent()).items.map((x: any) => x.str).join(" ").replace(/\s+/g, " ").replace(/\s+([,.;?])/g, "$1");
     expect(text).not.toContain("Refunds are not given");
-    expect(text).toContain("A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.");
+    expect(text).toContain("A cancelled payment comes back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full.");
   });
 });

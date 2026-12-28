@@ -10,6 +10,7 @@ Not deployed by this change. No switch, price, key or payment setting change. No
 - The mobile number is now shown only on the Contact page.
 - The ID is called Employee, Associate, Vendor or Member ID on the organizer screens.
 - At Publish, the warning turns red when the start time has already passed.
+- Cancelled payments: our pages now say they come back as Moneypenny Credits, valid for 365 days; a wrong or double charge is refunded in full. Wording only; no change to how payments work.
 - For the team: REG-S1389, S1360, S1316, S1421. The list of pages that may be found is in `apps/edge/src/search-visibility.ts`; every other page stays noindex (test: `apps/edge/test/search-visibility.test.ts`). Owner answer of 28 Dec 2026 ("Let them be found") replaces the private-site order of 1 Nov 2026.
 
 ## 1.10.0 - 28 Dec 2026
