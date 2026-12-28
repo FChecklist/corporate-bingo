@@ -1407,7 +1407,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!sub && req.method === "GET") return sharedRead(req, 1, async () => { // the pause file every phone asks for every few seconds: one answer per place per second is shared by all of them (far fewer database reads); a pause reaches phones at most a second later
       const f0 = await readPublished(kv, cid!);
       const holds = f0 ? await claimHolds(env, cid!, now) : []; /* claim holds ride in the file phones already poll */ const f = f0 && holds.length ? { ...f0, holds } : f0;
-      const ge = await env.DB.prepare("SELECT id, pack, cap, created_ms, rehearsal_of, start_round, cancelled_ms, unplayed_ms FROM engagement WHERE id=?").bind(cid).first<StartRow>();
+      const ge = await env.DB.prepare("SELECT id, pack, start_round, cancelled_ms, unplayed_ms, cap, created_ms, rehearsal_of FROM engagement WHERE id=?").bind(cid).first<StartRow>();
       const mst = ge ? await startState(env.DB, ge, now) : null; // manual start: brings the waiting game's time up to date
       if (ge?.cancelled_ms) return new Response(JSON.stringify({ ...(f ?? {}), cancelled: true }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); // phones and the big screen: "This game was cancelled by the organizer"
       if (ge?.unplayed_ms) return new Response(JSON.stringify({ ...(f ?? {}), didNotStart: true }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); // "This game did not start. Your details have been erased."
