@@ -57,7 +57,7 @@ describe("1.11.2 version pin (strict)", () => {
     // If someone changes the release number, date or time, these lines must be changed on purpose, so a silent drift cannot pass.
     const vj = JSON.parse(readFileSync(ROOT_VERSION_JSON, "utf8"));
     expect(vj.version).toBe("1.11.2");
-    expect(vj.date).toBe("2026-12-28");
+    expect(vj.date).toBe("2026-12-29");
     expect(vj.releasedAtIST).toBe("2026-12-29T00:20:00+05:30");
   });
 });

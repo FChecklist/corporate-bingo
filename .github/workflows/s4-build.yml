@@ -1,0 +1,23 @@
+name: s4-build-generated (temporary)
+on:
+  push:
+    branches: [fix/s4-live]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: bun install --frozen-lockfile
+      - run: bun run build:report
+      - shell: bash
+        run: |
+          "C:\Users\Dell\AppData\Local\snip\bin\snip.exe" run -- git config user.name "github-actions[bot]"
+          "C:\Users\Dell\AppData\Local\snip\bin\snip.exe" run -- git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          "C:\Users\Dell\AppData\Local\snip\bin\snip.exe" run -- git add apps/web/public/reportgen.js
+          "C:\Users\Dell\AppData\Local\snip\bin\snip.exe" run -- git rm -q .github/workflows/s4-build.yml
+          "C:\Users\Dell\AppData\Local\snip\bin\snip.exe" run -- git commit -q -m "build(CORP_TAMBOLA): rebuild generated files" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
+          "C:\Users\Dell\AppData\Local\snip\bin\snip.exe" run -- git push -q origin HEAD:fix/s4-live

@@ -84,7 +84,7 @@ describe("fix 7: one version everywhere (read from version.json)", () => {
     // Strict pins (plain words): each value is written out here, so a silent drift cannot pass. Change them on purpose when the release changes.
     const vj = JSON.parse(rd("version.json"));
     expect(vj.version).toBe("1.11.2");
-    expect(vj.date).toBe("2026-12-28");
+    expect(vj.date).toBe("2026-12-29");
     expect(vj.releasedAtIST).toBe("2026-12-29T00:20:00+05:30");
     expect(JSON.parse(rd("package.json")).version).toBe("1.11.2");
     expect(JSON.parse(rd("apps/edge/package.json")).version).toBe("1.11.2");
