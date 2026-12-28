@@ -34,7 +34,7 @@ describe("WO-12 refund: the owner's one sentence, and no blunt no-refund line (D
   test("the server's sentence (e-mails, cancel answers) is the cancel rule plus the owner's sentence, word for word", () => {
     expect(MONEYPENNY_CREDIT_LINE).toBe(LINE);
     expect(NO_REFUND_LINE).toBe("A paid game can be cancelled until its start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."); // 28 Dec 2026: mails about credit the game itself holds
-    expect(INVOICE_TERMS.some((t) => t.includes(OWNER))).toBe(true); // the invoice says the same
+    expect(INVOICE_TERMS.some((t) => t.includes("A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full."))).toBe(true); // invoices come only from the old checkout, where the game holds the credit
   });
   test("the old wording and the blunt lines are gone from every customer source", () => {
     const BAD = ["Moneypenny Credits for a new game of the same kind", "Refunds are not given", "refunds are not given", "instead of a refund", "3 such games in 24 hours"];
