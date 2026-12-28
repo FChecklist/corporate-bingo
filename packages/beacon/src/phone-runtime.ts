@@ -2,8 +2,8 @@
 // It talks to exactly two things: the public beacon (through BeaconOpts) and our one small store (through deps.api).
 import { generateTicket, type Ticket } from "../../shared/src/ticket";
 import { winningNumbers } from "./house-rules";
-import { ALL_SAFETIES, ControlTracker, SAFETY_FAST, SAFETY_STANDARD, pausedAt, type ControlConfig } from "./control";
-import { GRACE_ROUNDS, LATE_LAG_ROUNDS, defaultCfg, keysInPlay, linesFor, roundEid, validateCfg, votersFor, type BreakCfg, type EngagementCfg, type PatternKey } from "./config";
+import { ALL_SAFETIES, ControlTracker, SAFETY_FAST, SAFETY_STANDARD, emptyHostState, pausedAt, type ControlConfig, type ControlState } from "./control";
+import { GRACE_ROUNDS, HOST_CLAIM_MAX_MS, LATE_LAG_ROUNDS, defaultCfg, keysInPlay, linesFor, roundEid, validateCfg, votersFor, type BreakCfg, type EngagementCfg, type PatternKey } from "./config";
 import { PrizeEngine, countFromOf } from "./prize-engine";
 import { RoundStore, activeBreak, activeIntermission, callRoundR, completionIndexKey, luckyRound, luckyWinners, ticketsFor } from "./game";
 import { seatOfPid } from "./unique-ticket";
@@ -60,6 +60,10 @@ export interface RuntimeView {
   localWinners: boolean;
   /** Press-Claim games only (null otherwise): a prize is won only by pressing Claim before the next number is called. */
   claim: ClaimView | null;
+  /** Who calls the numbers. */
+  callMode: "auto" | "host";
+  /** Host-called game, running: the last number has reached this phone and nobody has pressed for the next one. */
+  waitingForHost: boolean;
 }
 
 export interface ClaimView {
@@ -164,9 +168,13 @@ export class PhoneRuntime {
 
   /** Tickets, rewards and brand breaks come from the engagement's public settings; anything malformed falls back to the plain engagement. */
   private readCfg(info: any) {
-    const v = validateCfg({ mark: info?.mark, tickets: info?.tickets, rewards: info?.rewards, breaks: info?.breaks, rounds: info?.rounds, invites: info?.invites, opening: info?.opening, closing: info?.closing }, undefined, { stored: true });
+    const v = validateCfg({ callMode: info?.callMode, mark: info?.mark, tickets: info?.tickets, rewards: info?.rewards, breaks: info?.breaks, rounds: info?.rounds, invites: info?.invites, opening: info?.opening, closing: info?.closing }, undefined, { stored: true });
     this.cfg = v.ok ? v.cfg : defaultCfg();
+    if (info?.callMode === "host") this.cfg.callMode = "host";
   }
+  private get hostMode() { return this.cfg.callMode === "host"; }
+  /** The verified control state. In a host-called game nothing at all is called until a verified press is in the log. */
+  private st(): ControlState | null { return this.tracker ? this.tracker.state : this.hostMode ? emptyHostState() : null; }
   private adopt(pid: string) {
     this.pid = pid; this.ticketMemo.clear(); this.setCurrent(1); this.phase = "play";
   }
@@ -191,9 +199,9 @@ export class PhoneRuntime {
   /** Joins with a mobile number. The same number again returns the same participant (and the same ticket). */
   async join(phone: string, name?: string, invite?: { from?: number; cat?: string }, empId?: string, location?: string): Promise<boolean> {
     try {
-      const r = await this.deps.api("POST", `/api/z/${this.eid}/join`, { phone, name, ...(empId ? { empId } : {}), ...(location ? { location } : {}), device: this.device(), ...(invite && Number.isInteger(invite.from) ? { from: invite.from, cat: invite.cat } : {}) });
+      const r = await this.deps.api("POST", `/api/z/${this.eid}/join?hc=1`, { phone, name, ...(empId ? { empId } : {}), ...(location ? { location } : {}), device: this.device(), ...(invite && Number.isInteger(invite.from) ? { from: invite.from, cat: invite.cat } : {}) });
       this.scheduledRound = r.startRound; this.startRound = r.startRound + GRACE_ROUNDS; this.callSeconds = r.callSeconds; this.trackClaims = r.trackClaims !== false;
-      if (r.tickets !== undefined || r.rewards !== undefined || r.breaks !== undefined || r.rounds !== undefined || r.opening !== undefined || r.closing !== undefined) this.readCfg(r);
+      if (r.tickets !== undefined || r.rewards !== undefined || r.breaks !== undefined || r.rounds !== undefined || r.opening !== undefined || r.closing !== undefined) this.readCfg(this.hostMode && r.callMode === undefined ? { ...r, callMode: "host" } : r);
       this.deps.store.set(this.key("pid"), r.pid);
       this.myJr = Number(r.jr) > 0 ? Number(r.jr) : 0; this.deps.store.set(this.key("jr"), String(this.myJr));
       this.adopt(r.pid); this.error = null;
@@ -206,32 +214,38 @@ export class PhoneRuntime {
 
   private async pollControl(now: number) {
     const m = this.deps.mono();
-    if (this.controlState === "none" && !this.locked) {
+    if (this.controlState === "none" && !this.locked && !this.hostMode) {
       // nothing can be paused here (no key was registered, and none can be after the start), so there is almost nothing to ask:
       // once the start has passed a hold can no longer begin, and before it we ask rarely, or every few seconds close to the start if it can be held
       const toStart = this.scheduledRound - now; // a hold can only begin around the time the organizer gave
       if (toStart < -20) return;
       if (m - this.lastControlPoll < (this.gated && toStart < 40 ? 9_000 : 60_000) + (Math.floor(m) % 3000)) return;
-    } else if (m - this.lastControlPoll < this.pollBaseMs + (Math.floor(m) % this.pollJitterMs)) return; // the profile's interval plus a little jitter so phones do not all poll together
+    } else if (m - this.lastControlPoll < (this.hostMode ? 5_000 + (Math.floor(m) % 2_000) : this.pollBaseMs + (Math.floor(m) % this.pollJitterMs))) return; // the profile's interval plus a little jitter so phones do not all poll together
     this.lastControlPoll = m;
     let body: any = null;
-    try { body = this.controlUrl && this.deps.getPublic ? await this.deps.getPublic(this.controlUrl) : await this.deps.api("GET", `/api/z/${this.eid}/control`); } catch (e: any) {
-      if (e?.status === 404) { if (this.locked) { this.locked = false; await this.reloadSchedule(); } this.tracker = null; this.controlState = "none"; return; } // no key registered: this engagement cannot be paused
+    try { body = this.controlUrl && this.deps.getPublic ? await this.deps.getPublic(this.controlUrl) : await this.deps.api("GET", `/api/z/${this.eid}/control?hc=1`); } catch (e: any) {
+      if (e?.status === 404) { if (this.hostMode) delete this.cfg.callMode; if (this.locked) { this.locked = false; await this.reloadSchedule(); } this.tracker = null; this.controlState = "none"; return; } // no key registered: this engagement cannot be paused
       this.tracker?.failed(now); return;
     }
     this.announcement = body && body.ann && typeof body.ann.id === "string" && typeof body.ann.text === "string" ? { id: body.ann.id, text: body.ann.text.slice(0, 200) } : null;
     this.rxMode = body && (body.rx === "off" || body.rx === "reduced" || body.rx === "full") ? body.rx : null;
     const wasLocked = this.locked; this.locked = !!body?.locked;
     if (wasLocked && !this.locked) await this.reloadSchedule(); // paid at last: the start time has moved, read it again
-    if (!body?.pubKey) { this.tracker?.failed(now); return; }
+    if (!body?.pubKey) {
+      if (body?.callMode === "host") { this.cfg.callMode = "host"; this.tracker = null; this.controlState = "none"; return; } // host-called, no key yet: nothing is called
+      this.tracker?.failed(now); return;
+    }
+    if (body.callMode === "host") this.cfg.callMode = "host"; else delete this.cfg.callMode;
+    const hostCfg: Pick<ControlConfig, "callMode" | "hostGaps" | "maxNexts"> = body.callMode === "host" ? { callMode: "host", hostGaps: Array.isArray(body.hostGaps) ? body.hostGaps : [], maxNexts: body.maxNexts } : {};
     if (!this.tracker) {
-      const cfg: ControlConfig = { pubKey: body.pubKey, ...(typeof body.hostKey === "string" ? { hostKey: body.hostKey } : {}), maxPauseRounds: body.maxPauseRounds, leadRounds: body.leadRounds };
+      const cfg: ControlConfig = { pubKey: body.pubKey, ...(typeof body.hostKey === "string" ? { hostKey: body.hostKey } : {}), maxPauseRounds: body.maxPauseRounds, leadRounds: body.leadRounds, ...hostCfg };
       this.controlFast = body.leadRounds === SAFETY_FAST.leadRounds;
       const safety = ALL_SAFETIES.find((s) => s.leadRounds === body.leadRounds) ?? SAFETY_STANDARD;
       if (safety !== SAFETY_FAST && safety !== SAFETY_STANDARD) { this.pollBaseMs = Math.round(safety.pollMaxSec * 750); this.pollJitterMs = Math.round(safety.pollMaxSec * 250); }
       else { this.pollBaseMs = this.controlFast ? 6_000 : 9_000; this.pollJitterMs = 3_000; }
       this.tracker = new ControlTracker(cfg, this.eid, safety, now);
     } else if (typeof body.hostKey === "string" && body.hostKey !== this.tracker.cfg.hostKey) this.tracker.cfg = { ...this.tracker.cfg, hostKey: body.hostKey }; // the Organizer approved the Host's key after this phone opened the game
+    this.tracker.setHostCall(hostCfg);
     if (await this.tracker.ingest(now, body)) this.controlState = "known";
   }
 
@@ -245,7 +259,7 @@ export class PhoneRuntime {
     return this.tracker!.mode(now);
   }
   private roundFor(k: number, round = this.cur): number | null {
-    return callRoundR(this.tracker ? this.tracker.state : null, this.startRound, this.stride, this.cfg.breaks, round, k);
+    return callRoundR(this.st(), this.startRound, this.stride, this.cfg.breaks, round, k);
   }
   /** The latest round whose first number is due. Rounds before it are played out (or being caught up). */
   private startedRounds(now: number): number {
@@ -304,7 +318,7 @@ export class PhoneRuntime {
   private builtMsgs = 0;
   /** Extends a round's call log with newly available rounds instead of recomputing all 75 calls every second. Rebuilds from scratch only if a provisional round was thrown away or an organizer message arrived. */
   private buildLog(now: number, round: number): number[] {
-    const msgs = (this.tracker?.log.length ?? 0) + (this.tracker?.holdsVer ?? 0) * 100_000;
+    const msgs = (this.tracker?.log.filter((x) => x.action !== "next").length ?? 0) + (this.tracker?.holdsVer ?? 0) * 100_000;
     if (this.store.discarded !== this.builtDiscards || msgs !== this.builtMsgs) { this.logs = this.logs.map(() => []); this.logResets++; this.builtDiscards = this.store.discarded; this.builtMsgs = msgs; } // a new organizer message can move later calls: re-derive
     while (this.logs.length < round) this.logs.push([]);
     const out = this.logs[round - 1]!;
@@ -359,9 +373,14 @@ export class PhoneRuntime {
   /** The last moment to press for call `idx` of the current round is when the next number is announced; after the last number it is one gap later. */
   private claimClosesMs(idx: number): number | null {
     const next = idx < NUMBERS - 1 ? this.roundFor(idx + 1) : null;
+    if (this.hostMode) { // closes at the next press, at the latest HOST_CLAIM_MAX_MS after this number
+      const at = this.roundFor(idx);
+      if (at !== null && at !== Infinity && idx < NUMBERS - 1 && next !== null) return Math.min(next === Infinity ? Infinity : roundTimeMs(next), roundTimeMs(at) + HOST_CLAIM_MAX_MS);
+    }
     if (next !== null) return roundTimeMs(next);
     const own = this.roundFor(idx);
-    return own === null ? null : roundTimeMs(own) + this.callSeconds * 1000;
+    if (own === null || own === Infinity) return null;
+    return roundTimeMs(own) + this.callSeconds * 1000;
   }
   private openClaims(): PatternKey[] {
     if (!this.press || !this.pid || this.offsetMs === null) return [];
@@ -383,7 +402,7 @@ export class PhoneRuntime {
       else if (!linesFor(this.cfg.rewards, k).every((l) => this.allResults.some((x) => x.pattern === k && x.ordinal === l.ordinal && (x.round ?? 1) === this.cur))) checking.push(k);
     }
     const closes = open.length ? this.claimClosesMs(this.logCache.length - 1) : null;
-    return { open, secondsLeft: closes === null || this.offsetMs === null ? null : Math.max(0, Math.ceil((closes - (this.deps.mono() + this.offsetMs)) / 1000)), sending, checking: this.claimNote?.round === this.cur ? [] : checking, note: this.claimNote?.round === this.cur ? this.claimNote.text : null };
+    return { open, secondsLeft: closes === null || this.offsetMs === null || (this.hostMode && this.roundFor(this.logCache.length) === Infinity) ? null : Math.max(0, Math.ceil((closes - (this.deps.mono() + this.offsetMs)) / 1000)), sending, checking: this.claimNote?.round === this.cur ? [] : checking, note: this.claimNote?.round === this.cur ? this.claimNote.text : null };
   }
   /** Sends every pressed claim the store has not answered yet. The store's clock decides whether it was in time. */
   private async sendClaims(): Promise<void> {
@@ -513,7 +532,7 @@ export class PhoneRuntime {
     try {
       for (let i = 0; i < L.length; i++) {
         if (this.luckyLocal.some((x) => x.ordinal === i + 1)) continue;
-        const round = luckyRound(this.tracker ? this.tracker.state : null, this.startRound, this.stride, this.cfg.breaks, L[i]!);
+        const round = luckyRound(this.st(), this.startRound, this.stride, this.cfg.breaks, L[i]!);
         if (round === null || round > now) continue;
         if (this.seatsFreshRound < round) { this.wantSeats = true; continue; } // the seat list must be at least as new as the draw
         const x = this.store.rounds.get(round) ?? (await fetchRound(round, { ...this.deps.beacon, ...(this.deps.verify ? { verify: this.deps.verify as any } : {}) }, 0));
@@ -556,7 +575,7 @@ export class PhoneRuntime {
 
   private currentBreak(now: number | null): RuntimeView["brk"] {
     if (now === null || this.phase !== "play" || !this.cfg.breaks.length || this.cur > 1) return null; // brand breaks belong to round 1
-    const a = activeBreak(this.tracker ? this.tracker.state : null, this.startRound, this.stride, this.cfg.breaks, now);
+    const a = activeBreak(this.st(), this.startRound, this.stride, this.cfg.breaks, now);
     if (!a || this.offsetMs === null) return null;
     return { title: a.brk.title, kind: a.brk.kind, ...(a.brk.mediaUrl ? { mediaUrl: a.brk.mediaUrl } : {}), ...(a.brk.winners ? { winners: a.brk.winners } : {}), seconds: a.brk.seconds, secondsLeft: Math.max(0, Math.round((roundTimeMs(a.endsAtRound) - (this.deps.mono() + this.offsetMs)) / 1000)) };
   }
@@ -619,11 +638,13 @@ export class PhoneRuntime {
 
   view(): RuntimeView {
     const now = this.nowRound;
-    const st = this.tracker?.state;
+    const st = this.st() ?? undefined;
     const done = this.logCache.length >= NUMBERS;
     const nextInRound = !done ? this.roundFor(this.logCache.length) : null;
     const nextRoundFirst = done && this.cur < this.cfg.rounds ? this.roundFor(0, this.cur + 1) : null;
-    const nextRound = nextInRound ?? nextRoundFirst;
+    const nextRound0 = nextInRound ?? nextRoundFirst;
+    // host-called: a number not pressed for has no time; before the start the countdown runs to the start itself
+    const nextRound = nextRound0 !== Infinity ? nextRound0 : now !== null && now < this.startRound ? this.startRound : null;
     const secsTo = (br: number) => (this.offsetMs === null ? null : Math.max(0, Math.round((roundTimeMs(br) - (this.deps.mono() + this.offsetMs)) / 1000)));
     const inter = now !== null && this.cur < this.cfg.rounds ? activeIntermission(st ?? null, this.startRound, this.stride, this.cfg.breaks, this.cur + 1, now) : null;
     const claimedNow = keysInPlay(this.cfg.rewards).filter((k) => this.claimedAll.has(`${this.cur}:${k}`));
@@ -636,6 +657,7 @@ export class PhoneRuntime {
       tickets: this.tickets, cfg: this.cfg, brk: this.currentBreak(now), myIdx: this.myIdx(), lucky: this.luckyView(),
       round: this.cur, rounds: this.cfg.rounds, intermission: inter ? { round: this.cur + 1, secondsLeft: secsTo(inter.endsAtRound) ?? 0 } : null, past: this.pastView(),
       won: this.wonView(), allAwarded: this.prizesAwarded(this.cur), endedByPrizes: this.prizesEnded, late: this.lateView(now), localWinners: !this.press && this.localOk, claim: this.claimView(),
+      callMode: this.hostMode ? "host" : "auto", waitingForHost: this.hostMode && this.phase === "play" && now !== null && now >= this.startRound && nextRound0 === Infinity,
     };
   }
 }

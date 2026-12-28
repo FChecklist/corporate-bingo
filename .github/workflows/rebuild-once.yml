@@ -1,0 +1,25 @@
+# One-time: rebuild the two committed browser bundles from source, then remove this workflow.
+name: rebuild-once
+on:
+  push:
+    branches: [fix/s4-hostcalls]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: bun install --frozen-lockfile
+      - run: bun run build:control && bun run build:zgame
+      - name: commit the rebuilt files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web/public/control.js apps/web/public/zgame.js
+          git diff --cached --quiet && exit 0
+          git commit -m "build(CORP_TAMBOLA): rebuild generated files" -m "Co-Authored-By: Claude Code <noreply@anthropic.com>"
+          git push

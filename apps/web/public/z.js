@@ -54,19 +54,19 @@
   const released = async () => { const i = await rawApi("GET", `/api/z/${EID}/info`); if (i && i.waitingStart) return false; waitStart = false; noteInfo(i); freshInfo = i; return true; };
   const api = async (method, path, body) => {
     if (method === "GET" && /\/info$/.test(path) && freshInfo) { const i = freshInfo; freshInfo = null; return i; }
-    const isJoin = method === "POST" && /\/join$/.test(path);
+    const isJoin = method === "POST" && /\/join(\?|$)/.test(path); // the runtime adds ?hc=1 (this page understands host-called games)
     const sent = isJoin && body && typeof body === "object" ? Object.assign({}, body, TOKEN && !body.token ? { token: TOKEN } : {}, J.consent ? { consent: J.consent } : {}) : body; // the join carries the ticked K4 boxes; the server refuses it without them
     try {
       const r = await rawApi(method, path, sent);
-      if (method === "GET" && /\/(info|control)$/.test(path)) {
+      if (method === "GET" && /\/(info|control)(\?|$)/.test(path)) {
         if (r && r.waitingStart) waitStart = true;
-        else if (waitStart && /\/control$/.test(path)) { if (!(await released())) return { locked: true, waitingStart: true }; }
+        else if (waitStart && /\/control(\?|$)/.test(path)) { if (!(await released())) return { locked: true, waitingStart: true }; }
         else if (/\/info$/.test(path)) waitStart = false;
       }
       if (isJoin) { lastJoin = null; noteInfo(r, true); } else if (method === "GET" && /\/info$/.test(path)) noteInfo(r);
       return r;
     } catch (e) {
-      if (waitStart && e && e.status === 404 && /\/control$/.test(path) && !(await released().catch(() => false))) throw new Error("The game could not be reached.");
+      if (waitStart && e && e.status === 404 && /\/control(\?|$)/.test(path) && !(await released().catch(() => false))) throw new Error("The game could not be reached.");
       if (isJoin) lastJoin = { status: e && e.status, code: (e && e.code) || (e && e.body && e.body.code) || "", body: (e && e.body) || {}, message: String((e && e.message) || "") }; throw e; }
   };
   const INVITE_FROM = Number(q.get("from")) || 0, INVITE_CAT = q.get("c") || "";
@@ -295,8 +295,8 @@
     const prizes = ZG.keysInPlay(v.cfg.rewards).map((key) => ZG.linesFor(v.cfg.rewards, key).map((line) => `<li>${esc((ZG.linesFor(v.cfg.rewards, key).length > 1 ? ordinalName(line.ordinal) + " " : "") + KEYNAME(key))}${line.text ? ": <b>" + esc(line.text) + "</b>" : ""}<br>${howLine(key)}</li>`).join("")).join("");
     const toFirst = v.nextCallInSec, setup = toFirst <= GRACE_SECS;
     const top = setup
-      ? `<h2>Your game is setting up</h2><div class="zsetup">The game waits 2 minutes more for everyone to join.</div><div class="zcount" aria-live="off" id="cd">${clock(toFirst)}</div><p class="zsmall" style="margin-top:0">until the first number. Keep this page open: the numbers appear on their own.</p>`
-      : `<h2>You are in. See you at ${esc(when)}</h2><div class="zsmall" style="margin:0">Starting in</div><div class="zcount" aria-live="off" id="cd">${clock(toFirst - GRACE_SECS)}</div><p class="zsmall" style="margin-top:0">hours : minutes : seconds. Keep this page open: the numbers appear on their own.</p>`;
+      ? `<h2>Your game is setting up</h2><div class="zsetup">The game waits 2 minutes more for everyone to join.</div><div class="zcount" aria-live="off" id="cd">${clock(toFirst)}</div><p class="zsmall" style="margin-top:0">until the first number. Keep this page open: ${v.callMode === "host" ? "each number appears when the Host or the Organizer presses for it" : "the numbers appear on their own"}.</p>`
+      : `<h2>You are in. See you at ${esc(when)}</h2><div class="zsmall" style="margin:0">Starting in</div><div class="zcount" aria-live="off" id="cd">${clock(toFirst - GRACE_SECS)}</div><p class="zsmall" style="margin-top:0">hours : minutes : seconds. Keep this page open: ${v.callMode === "host" ? "each number appears when the Host or the Organizer presses for it" : "the numbers appear on their own"}.</p>`;
     return `<div class="zcard zwait">${top}
       <div class="zdo"><b>What to do:</b> nothing yet. Keep this page open. ${TAP() ? "When a number is called, tap it on your card." : "Your card marks every number for you."}<br>Tip: switch on Do Not Disturb so calls and chats do not interrupt your game.</div>
       ${prizes ? `<h3>What you can win</h3><ul class="zlist">${prizes}</ul>` : ""}
@@ -674,7 +674,7 @@
     const secs = v.nextCallInSec, running = v.phase === "play" && !v.locked && !v.paused && !v.brk && !v.intermission && v.log.length > 0;
     const tone = v.phase === "ended" ? "end" : v.paused || v.locked ? "pause" : running ? (secs !== null && secs <= 3 ? "go" : "soon") : "wait";
     const due = claimDue(v); // the player with a claim sees their own countdown instead of the next-number one
-    const chip = due ? due : v.phase === "ended" ? "Game over" : v.claimHold ? "Claim being checked" : v.paused ? "Paused" : v.locked ? "Waiting to start" : !v.log.length ? "Get ready" : running && secs !== null ? "Next number in " + secs + "s" : "Numbers coming";
+    const chip = due ? due : v.phase === "ended" ? "Game over" : v.claimHold ? "Claim being checked" : v.paused ? "Paused" : v.locked ? "Waiting to start" : v.waitingForHost ? "Waiting for the host" : !v.log.length ? "Get ready" : running && secs !== null ? "Next number in " + secs + "s" : "Numbers coming";
     const what = v.phase === "ended" ? "" : TAP() ? "Tap a number on your card when it is called." : "Your card marks every number for you.";
     const total = v.late ? "since you joined" : "of 75";
     return `<div class="zcard zcall"><div class="zchiprow"><span class="zchip2 ${tone}">${esc(chip)}</span><span class="zchip2 plain"><b data-count="${v.log.length}" data-ck="called">${v.log.length}</b>&nbsp;${total} called</span></div>
@@ -711,7 +711,7 @@
     else if (v.mode === "hold" && v.nowRound !== null) banners.push(`<div class="zbanner warn" role="status">Your connection looks slow. Your card is safe. Numbers carry on as soon as it is back.</div>`); // B08: this is the phone's own network, not the organizer
     else if (v.mode === "blind") banners.push(`<div class="zbanner warn" role="status">Your phone cannot check for a pause right now (a slow connection?). Play continues; a pause may appear late. Your card is safe.</div>`);
     if (v.phase === "ended" && !v.stopped && !v.endedByPrizes) banners.push(`<div class="zbanner ok">${v.rounds > 1 ? "All " + v.rounds + " rounds are finished." : "All 75 numbers have been called."} Thank you for taking part.</div>`);
-    const sub = v.phase === "ended" || v.locked || v.brk || v.intermission || (DEMO && !DEMO.running) ? "" : v.late && v.late.secondsUntil > 0 ? "Your numbers start in " + clock(v.late.secondsUntil) : v.log.length === 0 ? (v.nextCallInSec !== null ? (v.nextCallInSec > GRACE_SECS ? "Starting in " + clock(v.nextCallInSec - GRACE_SECS) : "First number in " + clock(v.nextCallInSec)) : "Getting ready…") : v.paused || v.mode === "hold" ? "" : v.nextCallInSec !== null ? "Next number in " + v.nextCallInSec + "s" : "";
+    const sub = v.phase === "ended" || v.locked || v.brk || v.intermission || (DEMO && !DEMO.running) ? "" : v.late && v.late.secondsUntil > 0 ? "Your numbers start in " + clock(v.late.secondsUntil) : v.waitingForHost && !v.paused && v.mode !== "hold" ? "The Host or the Organizer presses for the next number" : v.log.length === 0 ? (v.nextCallInSec !== null ? (v.nextCallInSec > GRACE_SECS ? "Starting in " + clock(v.nextCallInSec - GRACE_SECS) : "First number in " + clock(v.nextCallInSec)) : "Getting ready…") : v.paused || v.mode === "hold" ? "" : v.nextCallInSec !== null ? "Next number in " + v.nextCallInSec + "s" : "";
     const still = v.tickets.length ? stillToWinRows(v) : "";
     const chk = v.pendingChecks > 0 ? `<p class="zsmall">Double-checking ${v.pendingChecks} earlier number${v.pendingChecks === 1 ? "" : "s"} in the background.</p>` : "";
     const curWins = v.won.filter((w) => w.round === v.round && !isHeld(w)), winSet = new Set(curWins.flatMap((w) => w.cells));

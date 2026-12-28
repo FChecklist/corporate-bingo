@@ -29,6 +29,7 @@ export async function startClaimHold(env: any, eid: string, nowMs: number): Prom
   if (!claimHoldOn(env)) return false;
   const f = await readPublished(kvOf(env), eid);
   if (!f) return false; // phones can hear a hold only through the control file
+  if (f.callMode === "host") return false; // host-called: the Host decides when the next number comes
   const rec = await load(env.DB, eid), r = roundAt(nowMs), lead = f.leadRounds || 10, open = rec.iv.find((h) => h.end === undefined);
   if (open) { open.k++; open.tLast = nowMs; open.cap = Math.min(Math.max(open.cap, r + lead + MAX_HOLD_ROUNDS - 1), open.start + MAX_HOLD_ROUNDS); } // queue: the hold waits for every claim, but never more than 60 s in all
   else if (rec.iv.length >= MAX_HOLDS) return false; // full: no new hold; the old ones all stay

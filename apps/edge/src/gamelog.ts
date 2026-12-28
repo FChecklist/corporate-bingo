@@ -33,6 +33,7 @@ export interface LogInput {
   pauses?: ControlState["intervals"]; // the organizer's own pauses, without claim holds (st has both, for the call times); absent = st.intervals
   endMs: number; endSrc: string; winners: { round: number; pattern: string; ordinal: number; seat: number; idx: number | null }[];
   signed?: readonly { action: string; atBeaconRound: number; by?: "organizer" | "host" }[]; // REG-S1292: the signed Pause and Resume presses, so the log can name the role (never a person)
+  hostCalled?: boolean;
   lines: Record<string, number>; // prize lines per house (to say "2nd Line" only when there are several)
 }
 const ORDER = ["start", "restart", "call", "win", "pause", "stop", "end"];
@@ -42,7 +43,7 @@ export function gameLogEvents(g: LogInput): LogEvent[] {
   const tz = g.tz ?? DEFAULT_TZ, T = (ms: number) => zoneFull(ms, tz);
   const start = g.startRound + GRACE_ROUNDS, stride = g.callSeconds / 3;
   const ev: LogEvent[] = [];
-  ev.push({ at: roundMs(g.startRound), kind: "start", text: `Game ${g.id}: first number due at ${T(roundMs(start))}. A number every ${g.callSeconds} seconds${g.rounds > 1 ? `, ${g.rounds} rounds` : ""}.` });
+  ev.push({ at: roundMs(g.startRound), kind: "start", text: `Game ${g.id}: first number due at ${T(roundMs(start))}. ${g.hostCalled ? "The Host or the Organizer presses for each number" : `A number every ${g.callSeconds} seconds`}${g.rounds > 1 ? `, ${g.rounds} rounds` : ""}.` });
   const lastCallAt = new Map<number, number>(), counts = new Map<number, number>();
   for (let r = 1; r <= g.rounds; r++) {
     for (let k = 0; k < 75; k++) {

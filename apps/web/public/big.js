@@ -19,10 +19,13 @@
     try {
       if (!S.info) S.info = await j(`/api/z/${EID}/info`);
       if (window.TBAudio) TBAudio.us = S.info.usVoice === true; // REG-S0432: the room screen uses the same voice as the phones
-      const cf0 = await fetch(`/api/z/${EID}/control`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => S.cf); S.cf = cf0 && cf0.pubKey ? cf0 : null; const wasLocked = S.locked; S.locked = !!(cf0 && cf0.locked); if (wasLocked && !S.locked) { S.info = await j(`/api/z/${EID}/info`).catch(() => null); if (!S.info) { S.locked = true; return; } S.logs = {}; } /* the start time may have moved: read it again before showing anything */ S.cancelled = !!(cf0 && cf0.cancelled); S.dns = !!(cf0 && cf0.didNotStart); S.ann = cf0 && cf0.ann && cf0.ann.text ? cf0.ann : null; // held for non-payment: nothing is shown
+      const cf0 = await fetch(`/api/z/${EID}/control?hc=1`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => S.cf); S.cf = cf0 && cf0.pubKey ? cf0 : null; const wasLocked = S.locked; S.locked = !!(cf0 && cf0.locked); if (wasLocked && !S.locked) { S.info = await j(`/api/z/${EID}/info`).catch(() => null); if (!S.info) { S.locked = true; return; } S.logs = {}; } /* the start time may have moved: read it again before showing anything */ S.cancelled = !!(cf0 && cf0.cancelled); S.dns = !!(cf0 && cf0.didNotStart); S.ann = cf0 && cf0.ann && cf0.ann.text ? cf0.ann : null; // held for non-payment: nothing is shown
       const l = await ZG.fetchRound("latest"); if (l) { S.now = l.round; S.nowAt = Date.now(); }
       if (S.now === null) { S.err = "Waiting for the clock…"; return; }
       S.st = S.cf ? ZG.resolveControl(ZG.cfgOf(S.cf), S.cf.messages, ZG.cleanHolds(S.cf.holds)) : null; // claim holds move the call times, as on every phone
+      // host-called game: nothing is called until a press is in the verified log
+      S.host = !!(cf0 && cf0.callMode === "host") || (!cf0 && S.info.callMode === "host");
+      if (S.host && (!S.cf || !S.cf.pubKey)) S.st = ZG.emptyHostState();
       const cfg = { tickets: S.info.tickets, rewards: S.info.rewards, breaks: S.info.breaks, rounds: S.info.rounds || 1 };
       S.cfg = cfg;
       const stride = S.info.callSeconds / 3;
@@ -57,13 +60,13 @@
     const bd = info.brand && typeof info.brand === "object" ? info.brand : null, bLogo = bd && typeof bd.logo === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(bd.logo) ? bd.logo : ""; // the organizer's own logo and name, or ours in writing
     const quiet = info.roomMode === true;
     const voiceBtn = window.TBAudio ? `<button type="button" class="bigvoice${VOICE.on ? " on" : ""}${quiet && !VOICE.on ? " ask" : ""}" id="bigvoice" aria-pressed="${VOICE.on}">${VOICE.on ? "Voice on" : quiet ? "Tap once: this screen will say the numbers" : "Turn on voice"}</button>` : "";
-    const head = `${lostBar}${annBar}<div class="top"><div class="brand">${bLogo ? `<img class="blogo" alt="" src="${esc(bLogo)}">` : ""}${esc(bd && bd.name ? bd.name : "Corporate Bingo")}</div><div class="meta">${cfg.rounds > 1 ? "Round " + S.round + " of " + cfg.rounds + " · " : ""}${log.length} of 75 numbers called</div>${voiceBtn}</div>`;
+    const head = `${lostBar}${annBar}<div class="top"><div class="brand">${bLogo ? `<img class="blogo" alt="" src="${esc(bLogo)}">` : ""}${esc(bd && bd.name ? bd.name : "Corporate Bingo")}</div><div class="meta">${cfg.rounds > 1 ? "Round " + S.round + " of " + cfg.rounds + " · " : ""}${log.length} of 75 numbers called${S.host && log.length && log.length < 75 && ZG.callRoundR(S.st, S.info.startRound + ZG.GRACE_ROUNDS, S.info.callSeconds / 3, S.info.breaks, S.round, log.length) === Infinity && !S.locked ? " · Waiting for the host" : ""}</div>${voiceBtn}</div>`;
     const sett = (S.results || []).filter((r) => (r.round === S.round || r.round === undefined) && r.pattern !== "lucky" && r.winners && r.winners.length).map((r) => ({ pattern: r.pattern, ordinal: r.ordinal, idx: r.idx, pids: r.winners, round: S.round, tied: r.tied }));
     const ranked = sett.length ? ZG.rankWinners(ZG.roundEid(EID, S.round), ZG.validateCfg({ tickets: info.tickets, rewards: info.rewards }, undefined, { stored: true }).cfg, sett, 10) : [];
     const wins = ranked.map((x) => `<span><b>${esc(ZG.rankName(x.rank))} ${esc(NAMES[x.pattern] || x.pattern)}</b> · card ${esc(String((/^(\d+)x/.exec(x.pid) || [0, "?"])[1]))}${x.note ? " · same number as another card" : ""}</span>`).join("");
     if (!log.length) {
       const sec = secsToStart;
-      return ($app.innerHTML = `${head}<div class="big">${sec !== null && sec > 120 ? `<p>The game starts in</p><div class="cd">${hms(sec - 120)}</div><p>Open the link on your phone and get your card.</p>` : sec !== null && sec > 0 ? `<h1>Your game is setting up</h1><p>The game waits 2 minutes more for everyone to join.</p><div class="cd">${mmss(sec)}</div><p>Open the link on your phone and get your card.</p>` : `<h1>Get ready</h1><p>The first number is about to be called…</p>`}</div><div class="foot">${esc(location.host)}</div>`);
+      return ($app.innerHTML = `${head}<div class="big">${sec !== null && sec > 120 ? `<p>The game starts in</p><div class="cd">${hms(sec - 120)}</div><p>Open the link on your phone and get your card.</p>` : sec !== null && sec > 0 ? `<h1>Your game is setting up</h1><p>The game waits 2 minutes more for everyone to join.</p><div class="cd">${mmss(sec)}</div><p>Open the link on your phone and get your card.</p>` : S.host ? `<h1>Waiting for the host</h1><p>The first number comes when the Host or the Organizer presses for it.</p>` : `<h1>Get ready</h1><p>The first number is about to be called…</p>`}</div><div class="foot">${esc(location.host)}</div>`);
     }
     const last = log[log.length - 1];
     const fresh = S.lastNum !== null && S.lastNum !== last; S.lastNum = last;
