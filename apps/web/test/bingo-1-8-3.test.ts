@@ -34,7 +34,7 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
   });
   test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps the current cb-game-v55 and other caches (v35 cleared since 1.8.4)", async () => {
     // Seeded with v38 (the current cache); v37 was the previous current cache, so the seed now holds the live name and the test can see it kept.
-    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v40", "cb-game-v41", "cb-game-v42", "cb-game-v43", "cb-game-v44", "cb-game-v45", "cb-game-v46", "cb-game-v47", "cb-game-v48", "cb-game-v50", "cb-game-v52", "cb-game-v55", "cb-game-v56", "ct-game-v1", "tb-app-v2", "other-cache"]);
+    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v40", "cb-game-v41", "cb-game-v42", "cb-game-v43", "cb-game-v44", "cb-game-v45", "cb-game-v46", "cb-game-v47", "cb-game-v48", "cb-game-v50", "cb-game-v52", "cb-game-v55", "cb-game-v56", "cb-game-v57", "ct-game-v1", "tb-app-v2", "other-cache"]);
     let reloaded = 0, calls = 0;
     const caches = { keys: async () => [...store], delete: async (k: string) => store.delete(k) };
     const fetch = async () => ({ ok: true, json: async () => ({ commit: "c" + ++calls, builtAt: "b", rev: "r" }) });

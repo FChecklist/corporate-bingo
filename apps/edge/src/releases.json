@@ -1,11 +1,14 @@
 [
   {
     "version": "1.10.1",
-    "date": "28 Dec 2026",
+    "date": "2026-12-28",
+    "commit": "unverified",
+    "title": "Guests can invite 1 to 10, in games created from 28 December 2026, 11:15 am IST",
     "changes": [
       "In games created from 28 December 2026, 11:15 am IST, each guest can invite 1 to 10 people. The number chosen at the start is still 4.",
       "Games created earlier keep a maximum of 4.",
-      "Guests invited by a guest can play but cannot invite."
+      "Guests invited by a guest can play but cannot invite.",
+      "For the team: REG-S1455."
     ]
   },
   {
