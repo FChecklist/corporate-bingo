@@ -82,7 +82,7 @@
   /* ---- Step 2: who is this game for (pure) ---- */
   const CARDS = [
     { id: "people", name: "Your people", line: "Everyone who works with you.", invites: false, cats: [] },
-    { id: "family", name: "Your people and their families", line: "Each person can bring up to 4 family members. Every ticket is one participant.", invites: true, cats: ["family"] },
+    { id: "family", name: "Your people and their families", line: "Each person can bring family members (you choose how many, up to 10). Every ticket is one participant.", invites: true, cats: ["family"] },
     { id: "extended", name: "Extended family", line: "Your people, their families and friends, wherever they are.", invites: true, cats: ["family", "colleagues"] },
   ];
   const FALLBACK_PACKS = [{ upTo: 100, inr: 2399, usd: 34 }, { upTo: 250, inr: 3499, usd: 51 }, { upTo: 500, inr: 4699, usd: 67 }, { upTo: 1000, inr: 7099, usd: 101 }];
@@ -92,10 +92,10 @@
   const sizePrice = (k) => (sizeCur() === "USD" ? (k.usd ? "US$" + Number(k.usd).toLocaleString("en-US") : "") : k.inr ? money(k.inr) : "");
   /** The size choices, from the game's real pack ladder (smallest first). */
   const packChoices = (packs) => (Array.isArray(packs) && packs.length ? packs : FALLBACK_PACKS).filter((k) => Number(k.upTo) > 0).map((k) => ({ upTo: Number(k.upTo), inr: Number(k.inr) || 0, usd: Number(k.usd) || 0, label: "Up to " + k.upTo + " participants" + (sizePrice(k) ? " · " + sizePrice(k) : "") })).sort((a, b) => a.upTo - b.upTo);
-  /** What the system saves for a card: only people the organizer lets in take part; family cards allow 4 more people each. */
-  function audienceSettings(cardId, upTo, idKind) {
+  /** What the system saves for a card: only people the organizer lets in take part; family cards allow 1 to 10 more people each (4 unless chosen). */
+  function audienceSettings(cardId, upTo, idKind, per) {
     const c = CARDS.find((x) => x.id === cardId) || CARDS[0];
-    const out = { cap: Number(upTo), whoCanJoin: "list", callMode: "auto", demo: false, invites: { on: c.invites, per: 4, cats: c.cats } };
+    const out = { cap: Number(upTo), whoCanJoin: "list", callMode: "auto", demo: false, invites: { on: c.invites, per: Math.min(10, Math.max(1, Math.floor(Number(per)) || 4)), cats: c.cats } };
     if (idKind !== undefined) out.idKind = idKindOf(idKind);
     return out;
   }
@@ -486,7 +486,7 @@
   };
 
   /* ---- Step 2 ---- */
-  const who = { card: "people", upTo: 0, how: "self", idKind: "emp" };
+  const who = { card: "people", upTo: 0, how: "self", idKind: "emp", per: 4 };
   api.who = who;
   registry[2] = (box) => {
     if (!state.packs) { fetch(BASE + "/api/z/ai-manifest").then((r) => r.json()).then((j) => { state.packs = j.packs || []; draw(); }).catch(() => { state.packs = []; draw(); }); box.append(el("p", { text: "Loading the sizes…" })); return; }
@@ -509,12 +509,19 @@
       for (const k of ["emp", "email"]) ids.append(el("button", { type: "button", role: "radio", class: "zf-chip" + (who.idKind === k ? " on" : ""), "aria-checked": String(who.idKind === k), "data-idkind": k, onclick: () => { who.idKind = k; draw(); } }, ID_WORDS[k].choice));
       box.append(ids, el("p", { class: "zf-small", id: "zf-idhint", text: ID_WORDS[who.idKind].hint }));
     }
+    if (who.card !== "people") { // how many each person may bring; a game created before 28 Dec 2026 11:15 am IST offers 1 to 4 only
+      const max = (state.raw && state.raw.maxInvites) || 10; if (who.per > max) who.per = max;
+      const ps = el("select", { id: "zf-per", "aria-label": "How many family members each person can bring", onchange: (e) => { who.per = Number(e.target.value); draw(); } });
+      for (let i = 1; i <= max; i++) ps.append(el("option", { value: String(i), ...(who.per === i ? { selected: "" } : {}) }, String(i)));
+      ps.value = String(who.per);
+      box.append(el("label", { for: "zf-per", text: "How many family members can each person bring? (1 to " + max + ")" }), ps);
+    }
     const go = el("button", { type: "button", class: "zf-go", id: "zf-save2", onclick: async () => {
       const bad = whoProblems(who, choices);
       if (bad.length) { msg.textContent = bad[0]; return; }
       if (!state.eid) { msg.textContent = "Please save step 1 first."; return; }
       go.disabled = true; msg.textContent = "Saving…";
-      try { await call("PATCH", `/api/z/${state.eid}/settings`, audienceSettings(who.card, who.upTo, G.idKind ? who.idKind : undefined)); done(2); }
+      try { await call("PATCH", `/api/z/${state.eid}/settings`, audienceSettings(who.card, who.upTo, G.idKind ? who.idKind : undefined, who.per)); done(2); }
       catch (e) { go.disabled = false; msg.textContent = e.message; }
     } }, "Save and continue");
     box.append(msg, go);
