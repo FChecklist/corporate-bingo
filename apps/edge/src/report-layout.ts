@@ -111,7 +111,7 @@ export function layoutReport(d: ReportData): Uint8Array {
     pdf.h2(`Lucky draw  -  ${l.title}`);
     pdf.table([{ head: "Card", width: 5, align: "r" }], l.winners.map((w) => [w.seat === null ? "-" : String(w.seat)]));
   }
-  pdf.para("Every winner here was worked out by the software from the public numbers, and was accepted only when several different phones reported exactly the same result ('Agreed by: phones'). Neither you nor anyone at Corporate Bingo can choose, change or remove a winner or a number.", { size: 8.5 });
+  pdf.para("The software, not any person, decides the winners. Numbers are drawn using public random numbers. When a player presses Claim, the server checks the claim against the numbers called and settles ties by a fixed public rule. The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a card. The system makes cheating very hard, not impossible.", { size: 8.5 });
 
   // ---- 4 statistics
   const total = d.prizes.length, won = d.prizes.filter((p) => p.winners.length).length;

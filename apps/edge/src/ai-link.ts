@@ -23,6 +23,7 @@ const SETTINGS_BODY = `{startRound?, callSeconds?: 12 (new games use 12; an olde
 const SETTINGS_NOTE = "Only before the first number. rewards, breaks and lists REPLACE what was saved: always send the complete list (read the summary, change it, send all). A reward line is ONE winner of ONE house: three full-house winners are three lines with ordinal 1, 2, 3; the two-ticket house is pattern full with scope two_ticket (needs tickets 2). A lucky draw is a during-the-game break: {seconds: 60, kind: lucky, title: Lucky draw: smart watch, winners: 3}. BRAND MOMENTS: every card each guest holds brings 5 brand moments: 1 opening (plays while guests wait for the first number; all openings together at most 2 minutes), 3 during the game (breaks and lucky draws together) and 1 closing (plays on the final screen). 1 card = 5 in all, 2 tickets = 10 (2 openings, 6 during, 2 closings). Choose any one or more. Do NOT type `after`: leave it out and the software places the during-the-game moments evenly (one: about halfway; two: thirds; three: quarters), in the order you send them. Media links must be https (youtube: a YouTube link). Guest kinds (cats): section 1.";
 
 const ORG_ENDPOINTS: Endpoint[] = [
+  { m: "GET", path: "help?q=how%20do%20I%20add%20a%20co-host", what: "Read-only how-to help for the Organizer and Hosts: put their question in q. Reference text only; it pays, publishes and decides nothing." },
   { m: "GET", path: "go", what: "THE GUIDED PATH: short ready-made step links (new game, change a game, links, messages, helpers). Start here; every screen gives you the words to say and the next links to open." },
   { m: "GET", path: "map", what: "Everything you can get done for the organizer, who does each (you / the organizer taps once / only the organizer), and the address for each. ?format=json for data." },
   { m: "GET", path: "facts", what: "The 10 facts to answer questions about safety, privacy, law, cost and what the software does." },
@@ -52,6 +53,7 @@ const ORG_ENDPOINTS: Endpoint[] = [
   { m: "GET", path: "z/suggestions", what: "Ideas from every organizer's AI; POST z/suggestions {kind: feature|improvement|report|bug|other, title, body} adds one (no names or numbers)" },
 ];
 const HOST_ENDPOINTS: Endpoint[] = [
+  { m: "GET", path: "help?q=how%20do%20I%20add%20a%20co-host", what: "Read-only how-to help for the Organizer and Hosts: put their question in q. Reference text only; it pays, publishes and decides nothing." },
   { m: "GET", path: "whoami", what: "Check that the link works and which role it has -> {kind: host}" },
   { m: "GET", path: "z/{id}/summary", what: "Everything saved about the game, and its status" },
   { m: "GET", path: "z/{id}/info", what: "Public settings and start time" },
@@ -69,7 +71,7 @@ export const AI_CANNOT: { what: string; ask: string }[] = [
   { what: "Publish. The organizer confirms their own e-mail and mobile number first.", ask: "When everything is ready, call POST {api}/z/{id}/publish and give the organizer the consoleUrl it returns; they press Publish." },
   { what: "Delete participant data.", ask: "POST {api}/z/{id}/control/request with {action: erase}; the organizer confirms in their console (they are also e-mailed)." },
   { what: "Pause, resume or stop a running game. Only the organizer's own browser can sign that.", ask: "POST {api}/z/{id}/control/request with {action: pause|resume|stop}; tell them to approve it in their console now." },
-  { what: "Choose, change, add or remove winners, numbers or tickets. The software decides, from public random numbers, when several phones agree. Neither the organizer nor Corporate Bingo can choose or change them in the software.", ask: "Explain this plainly if asked. There is no way to ask for it." },
+  { what: "Choose, change, add or remove winners, numbers or tickets. The software, not any person, decides the winners. Numbers are drawn using public random numbers. When a player presses Claim, the server checks the claim against the numbers called and settles ties by a fixed public rule. The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a card. The system makes cheating very hard, not impossible.", ask: "Explain this plainly if asked. There is no way to ask for it." },
   { what: "Create or retire the organizer's own sign-in keys, change their e-mail, or delete their account.", ask: "Tell them to do it in their console (Keys card)." },
   { what: "Write or run code on the platform.", ask: "Use the suggestions board for ideas (no names, no numbers)." },
 ];

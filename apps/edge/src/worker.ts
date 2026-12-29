@@ -59,9 +59,10 @@ import { MODE_SCHEMA, modeRoute, orgIsTest, testFlag } from "./mode";
 import { purgeTestData } from "./test-data";
 import { frontDoorText, nextHint, GET_BODY_MAX, LINK_KEY, CONVERSATION, aiPaste, manualJson, manualText, type LinkRole } from "./ai-link";
 import { factsText } from "./ai-facts";
+import { helpFor, helpText } from "./ai-help";
 import { mapJson, mapText } from "./ai-functions";
 import { goScreen, screenJson, screenText } from "./ai-go";
-import { AUDIT_SCHEMA, auditRequest, analyzeChain, loadRows, logAccess, setHold, toCsv, verifyChain, closeAuditFor, sweepAudit, type AuditEnv } from "./audit";
+import { AUDIT_SCHEMA, auditRequest, analyzeChain, loadRows, logAccess, setHold, isHeld, toCsv, verifyChain, closeAuditFor, sweepAudit, type AuditEnv } from "./audit";
 import { recordFun, funnelBeacon, funnelReport, funnelCsv, FUNNEL_ENABLED, CLIENT_EVENTS, optedOut } from "./funnel";
 import { DEMO_GAME, DEMO_CAP as DEMO_MAX, DEMO_OFF_MSG, DEMO_CAP_MSG, DEMO_LIMIT_MSG, demoName, demoKey, isDemo, takeDemoPlace } from "./demo";
 import { VISIT_SCHEMA, beaconRoute, linkVisitor, parseRange, recordFunnelForOrg, visitsJourney, visitsSummary, type VisitEnv } from "./visits";
@@ -487,6 +488,26 @@ async function replaceAiLink(env: Env, req: Request, org: string, now: number): 
   const t = await mailTempLink(env, req, org, "ai", "replace", now);
   return { aiKey: key, aiMessage: aiMessage(origin, key), mailed: t.mailed };
 }
+interface SeenRecord { c: string[]; p: string[]; u: string[]; at?: Record<string, number> }
+/** "Seen" records (country, network prefix, program) are deleted 365 days after they were last seen, also for keys still live. A value saved before dates were kept is dated to its key's creation. */
+async function pruneSeen(db: Env["DB"], now: number): Promise<void> {
+  const limit = now - 365 * 86_400_000;
+  const born = new Map(((await db.prepare("SELECT substr(hash,1,10) AS id, MIN(created_ms) AS m FROM organizer_key GROUP BY substr(hash,1,10)").all<{ id: string; m: number }>()).results ?? []).map((x) => [x.id, x.m]));
+  for (const row of (await db.prepare("SELECT k, v FROM kv WHERE k LIKE 'seen/%'").all<{ k: string; v: string }>()).results ?? []) {
+    let s: SeenRecord; try { s = JSON.parse(row.v); } catch { continue; }
+    if (!s || !Array.isArray(s.c)) continue;
+    const out: SeenRecord = { c: [], p: [], u: [], at: {} }; let dropped = false;
+    for (const d of ["c", "p", "u"] as const) for (const v of s[d] ?? []) {
+      const seenAt = s.at?.[`${d}:${v}`], when = seenAt ?? born.get(row.k.slice(5)) ?? 0;
+      if (when < limit) { dropped = true; continue; }
+      out[d].push(v); if (seenAt !== undefined) out.at![`${d}:${v}`] = seenAt;
+    }
+    if (!dropped && Object.keys(s.at ?? {}).length === Object.keys(out.at!).length) continue; // nothing old, and no date left behind for a value that is in no list
+    if (!out.c.length && !out.p.length && !out.u.length) await db.prepare("DELETE FROM kv WHERE k=?").bind(row.k).run();
+    else await db.prepare("UPDATE kv SET v=? WHERE k=?").bind(JSON.stringify(out), row.k).run();
+  }
+  await db.prepare("DELETE FROM kv WHERE k LIKE 'alert/%' AND CAST(v AS INTEGER) > 1000000000000 AND CAST(v AS INTEGER) < ?").bind(limit).run();
+}
 /** Alert (once per key per 24 h): an AI or Host key was used from a country, network prefix or program this key has not been seen from. The very first use sets the baseline and never alerts. The alert carries no link and no key. */
 async function noteUse(env: Env, org: string, kind: "ai" | "host", keyId: string, req: Request, now: number): Promise<void> {
   try {
@@ -495,13 +516,17 @@ async function noteUse(env: Env, org: string, kind: "ai" | "host", keyId: string
     const prefix = ip.includes(":") ? ip.split(":").slice(0, 3).join(":") : ip.split(".").slice(0, 3).join(".");
     const ua = (req.headers.get("user-agent") ?? "").trim(); const fam = (ua.split(/[\/\s(;]/)[0] ?? "").toLowerCase().slice(0, 40);
     const row = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`seen/${keyId}`).first<{ v: string }>();
-    const seen: { c: string[]; p: string[]; u: string[] } = row ? JSON.parse(row.v) : { c: [], p: [], u: [] };
+    const seen: SeenRecord = row ? JSON.parse(row.v) : { c: [], p: [], u: [] };
+    const at = (seen.at ??= {}); // when each value was last seen, so the sweep can delete what is older than 365 days
+    const stale = ([["c", country], ["p", prefix], ["u", fam]] as const).some(([d, v]) => !!v && !(now - (at[`${d}:${v}`] ?? 0) < 86_400_000)); // refreshed at most once a day
     const fresh = { c: !!country && !seen.c.includes(country), p: !!prefix && !seen.p.includes(prefix), u: !!fam && !seen.u.includes(fam) };
-    if (row && !fresh.c && !fresh.p && !fresh.u) return;
-    const add = (arr: string[], v: string) => { if (v && !arr.includes(v)) arr.push(v); if (arr.length > 40) arr.shift(); };
-    add(seen.c, country); add(seen.p, prefix); add(seen.u, fam);
+    const isNew = fresh.c || fresh.p || fresh.u;
+    if (row && !isNew && !stale) return;
+    const add = (d: "c" | "p" | "u", v: string) => { const arr = seen[d]; if (v && !arr.includes(v)) arr.push(v); if (arr.length > 40) delete at[`${d}:${arr.shift()}`]; }; // a value pushed out takes its date with it
+    add("c", country); add("p", prefix); add("u", fam);
+    for (const [d, v] of [["c", country], ["p", prefix], ["u", fam]] as const) if (v) at[`${d}:${v}`] = now;
     await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(`seen/${keyId}`, JSON.stringify(seen)).run();
-    if (!row) return; // first use of this key: the baseline
+    if (!row || !isNew) return; // first use of this key is the baseline; a date refresh alone never alerts
     const last = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`alert/${keyId}`).first<{ v: string }>();
     if (last && now - Number(last.v) < 86_400_000) return;
     if (await isDeskKeyId(env.DB, keyId)) return; // a Help Desk helper uses their own devices: no alert about it
@@ -699,6 +724,15 @@ async function aiLink(req: Request, env: Env, now: number, waitUntil?: (p: Promi
     if (url.searchParams.get("format") === "json") { h.set("content-type", "application/json; charset=utf-8"); return new Response(req.method === "HEAD" ? null : JSON.stringify({ ...manualJson(origin, key, role, now), ...(helperNote ? { helpDesk: helperNote } : {}) }), { headers: h }); }
     h.set("content-type", "text/plain; charset=utf-8");
     return new Response(req.method === "HEAD" ? null : manualText(origin, key, role, now) + (helperNote ? "\n\n" + helperNote + "\n" : ""), { headers: h });
+  }
+  if (rest === "help") { // read-only how-to answers for the Organizer and Hosts (ai-help.ts): it reads a public list and changes nothing in any game
+    const keyId = (await sha("key|" + key)).slice(0, 10);
+    const work = auditAi(env.DB, a.org, new Request(origin + "/ai/help", { method: "GET", headers: req.headers }), keyId, 200, now);
+    if (waitUntil) waitUntil(work); else await work;
+    await noteUse(env, a.org, role === "ai" ? "ai" : "host", keyId, req, now);
+    const help = await helpFor(url.searchParams.get("q") ?? ""), asJson = url.searchParams.get("format") === "json";
+    const hh = new Headers({ ...CORS, ...LINK_HEADERS }); hh.set("content-type", asJson ? "application/json; charset=utf-8" : "text/plain; charset=utf-8");
+    return new Response(req.method === "HEAD" ? null : asJson ? JSON.stringify(help) : helpText(help), { headers: hh });
   }
   if (rest === "start" || rest === "map" || rest === "facts" || rest === "go" || rest.startsWith("go/")) { // the front door, the list of functions, the facts, and the guided step links
     if (req.method !== "GET" && req.method !== "HEAD") return linkText("These addresses are read with GET.", 405);
@@ -908,7 +942,7 @@ export const AI_MANIFEST = {
   you_cannot: [
     "Pay. Payment is always the organizer's own act in the console. For a published game still waiting for payment the summary gives payUrl and payAmount: show both, the organizer opens the link, signs in and pays; the page shows the exact amount before paying.",
     "Publish: the organizer confirms their own e-mail and mobile number and presses Publish. You prepare everything and hand over consoleUrl.",
-    "Choose, publish, change or remove winners, numbers, tickets or anyone's reward (nobody can, not even the organizer: the software decides, and a result stands only when several different phones report exactly the same winners)",
+    "Choose, publish, change or remove winners, numbers, tickets or anyone's reward (The software, not any person, decides the winners. Numbers are drawn using public random numbers. When a player presses Claim, the server checks the claim against the numbers called and settles ties by a fixed public rule. The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a card. The system makes cheating very hard, not impossible.)",
     "Delete participant data (you may ASK; the organizer confirms)",
     "Pause, resume or stop a running game (you may ASK; only the organizer's own browser holds that signing key)",
     "Create or retire the organizer's own sign-in keys, change their e-mail or delete the account, or sign in with Google",
@@ -1388,6 +1422,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (b?.confirm !== true) return json({ error: "Please confirm in your console." }, 400);
     const engs = (await env.DB.prepare("SELECT * FROM engagement WHERE org=?").bind(a.org).all<any>()).results ?? [];
     for (const g of engs) if (now >= roundMs(g.start_round) && now < (await endBoundMs(env as any, g))) return json({ error: "A game is running. Close the account after it ends." }, 409);
+    for (const g of engs) if (await isHeld(env.DB, g.id)) return json({ error: "One of your games is on hold for legal reasons, so your account was not closed. Nothing has been deleted. Please use the Contact page.", code: "legal-hold" }, 423); // legal hold: delete nothing at all
     if (!(await spend(env, now, 8 + engs.length * 4))) return BUSY();
     const forfeited = (await activeCreditSummary(env.DB, a.org, now)).activeTotalInr; // closing the account ends its credit (no refunds); the credit records stay with the payment and invoice records
     for (const g of engs) await eraseEverything(env as any, g.id);
@@ -1644,7 +1679,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const text = `${b?.subject ?? ""}\n${b?.text ?? ""}`;
     if (!from || !/\bdelete\b|\berase\b/i.test(text)) return json({ ok: true, action: "none" });
     // The sender field of an e-mail can be forged, so it is never enough: the first mail only makes us send a 6-digit code to the registered address; the deletion happens when a reply carrying that code arrives.
-    const done: string[] = [], asked: string[] = [];
+    const done: string[] = [], asked: string[] = [], held: string[] = [];
     const codes = [...new Set(text.match(/\b\d{6}\b/g) ?? [])].slice(0, 5);
     for (const tok of [...new Set(text.match(/[A-Za-z0-9_-]{4,40}/g) ?? [])].slice(0, 80)) {
       const c = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`contact/${tok}`).first<{ v: string }>();
@@ -1654,6 +1689,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       const pv = pend ? JSON.parse(pend.v) : null;
       let confirmed = false;
       if (pv && pv.x > now) for (const cd of codes) if ((await sha(`delcode|${tok}|${cd}`)) === pv.c) confirmed = true;
+      if (confirmed && (await isHeld(env.DB, tok))) { await env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`delreq/${tok}`).run(); held.push(tok); continue; } // legal hold: delete nothing, tell the person
       if (confirmed) { await erasePersonal(env, tok, now, "email"); await env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`delreq/${tok}`).run(); done.push(tok); continue; }
       if (pv && pv.x > now && now - pv.t < 300_000) continue; // a code was sent a moment ago: do not send another
       const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900000));
@@ -1662,7 +1698,8 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       asked.push(tok);
     }
     if (done.length) await sendMail(env as PayEnv, env.DB, from, `Deleted: participant data of ${done.join(", ")}`, `Done. All participant data was deleted for: ${done.join(", ")}.\n\nThe winners record (card, prize, round, time) and winners' prize hand-over details are kept for up to 365 days. Your organizer details are kept too.`, now);
-    return json({ ok: true, action: done.length ? "deleted" : asked.length ? "confirm-sent" : "no-match", engagements: done });
+    if (held.length) await sendMail(env as PayEnv, env.DB, from, `On hold: participant data of ${held.join(", ")}`, `Your request to delete participant data for ${held.join(", ")} is on hold for legal reasons. Nothing has been deleted.\n\nPlease use the Contact page if you have a question.`, now);
+    return json({ ok: true, action: done.length ? "deleted" : held.length ? "on-hold" : asked.length ? "confirm-sent" : "no-match", engagements: done, ...(held.length ? { onHold: held } : {}) });
   }
   if (req.method === "GET" && p === "/api/notices") { // our public news list: the same for everyone, nothing about the reader is stored or asked
     const raw = (await env.DB.prepare("SELECT v FROM kv WHERE k='notices'").first<{ v: string }>())?.v ?? "[]";
@@ -1988,6 +2025,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   }
   if ((action === "person" || action === "forget") && req.method === "POST") { // a participant asks the organizer to see, or to delete, their own data: the organizer does it in the console (never an AI)
     if (!can(a, e, true)) return deny(a);
+    if (action === "forget" && (await isHeld(env.DB, eid!))) return json({ error: "This game is on hold for legal reasons. Nothing has been deleted. Please use the Contact page.", code: "legal-hold" }, 423); // legal hold: delete nothing
     const b = await body(req);
     const seatNo = Number.isInteger(b?.seat) && b.seat > 0 ? (b.seat as number) : 0; // a guest who joined with a name only has no number: the console names the card by its number
     const ph = seatNo ? "" : await phoneHash(b?.phone);
@@ -2264,7 +2302,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (res.ok && (await overvoteCount(env, eid!)) > ovBefore) await writeCharge(env, req, now, "over"); // charged only when a new over report was written: not before the game ended, not a repeat
     return res;
   }
-  if (action === "settle" && req.method === "POST") return json({ error: "Winners are decided by the software, from the public numbers, when several phones agree. Nobody can post or change them." }, 403);
+  if (action === "settle" && req.method === "POST") return json({ error: "The software, not any person, decides the winners. Numbers are drawn using public random numbers. When a player presses Claim, the server checks the claim against the numbers called and settles ties by a fixed public rule. The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a card. The system makes cheating very hard, not impossible." }, 403);
   if (action === "reportlink" && req.method === "POST") { // the organizer replaces the report link (lost it, shared it by mistake): the old link stops at once. Never an AI or a co-host.
     if (!can(a, e, true)) return deny(a);
     if (!(await spend(env, now, 2))) return BUSY();
@@ -2291,6 +2329,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   if (action === "prizegiven" && req.method === "POST") { if (!can(a, e)) return deny(a); return markGiven(env, eid!, await body(req), a.kind, now, json, spend, owner28On(e)); }
   if (action === "erase" && req.method === "POST") { // right to erasure: every name, number, seat and invite of this engagement's people. The winners record and the organizer's own details stay, as the report says.
     if (!can(a, e, true)) return deny(a);
+    if (await isHeld(env.DB, eid!)) return json({ error: "This game is on hold for legal reasons. Nothing has been deleted. Please use the Contact page.", code: "legal-hold" }, 423); // legal hold: delete nothing
     if (!mst?.waiting && now >= roundMs(e.start_round) && now < (await endBoundMs(env as any, e)) && !e.cancelled_ms) return json({ error: "The game is being played right now. You can delete the participants' data as soon as it ends.", code: "game-running" }, 409); // erasing mid-game would wipe every card and the Co-host keys under the players' feet
     const n = await env.DB.prepare("SELECT COUNT(*) AS c FROM participant WHERE eid=?").bind(eid).first<{ c: number }>();
     if (!(await spend(env, now, (n?.c ?? 0) + 1))) return BUSY();
@@ -2301,6 +2340,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!(a.plat || (a.kind === "master" && !!a.org && e.org === a.org))) return deny(a);
     const published = await env.DB.prepare("SELECT 1 AS x FROM kv WHERE k=?").bind(`pub/${eid}`).first();
     if (e.pack !== 0 || published || e.unplayed_ms != null || e.cancelled_ms != null) return json({ error: "Only a game that is not published yet can be deleted here. A published game is cancelled from step 10.", code: "not-a-draft" }, 409);
+    if (await isHeld(env.DB, eid!)) return json({ error: "This game is on hold for legal reasons. Nothing has been deleted. Please use the Contact page.", code: "legal-hold" }, 423);
     if (!(await spend(env, now, 20))) return BUSY();
     await eraseEverything(env as any, eid!, now);
     return json({ ok: true });
@@ -2430,6 +2470,7 @@ export async function retentionSweep(env: Env, now: number): Promise<void> {
     for (const x of r.results ?? []) { let at = 0; try { at = Number(JSON.parse(x.v).at) || 0; } catch { /* unreadable: drop it */ } if (now - at > 2 * 3_600_000) await db.prepare("DELETE FROM kv WHERE k=?").bind(x.k).run(); }
   });
   await safe(() => db.prepare("DELETE FROM kv WHERE (k LIKE 'seen/%' OR k LIKE 'alert/%') AND substr(k, instr(k, '/') + 1) NOT IN (SELECT substr(hash, 1, 10) FROM organizer_key WHERE revoked=0 AND (expires_ms IS NULL OR expires_ms > ?))").bind(now).run());
+  await safe(() => pruneSeen(db, now)); // 365 days at most, also for keys still live
   await safe(() => db.prepare("DELETE FROM organizer_key WHERE expires_ms IS NOT NULL AND expires_ms < ?").bind(now - 7 * DAY).run());
   await safe(() => db.prepare("DELETE FROM organizer_key WHERE revoked=1 AND created_ms < ?").bind(now - 90 * DAY).run());
   await safe(() => db.prepare("DELETE FROM credit_use WHERE credit_id IN (SELECT id FROM credit WHERE expires_ms < ?)").bind(now - 365 * DAY).run()); // credit records are kept a year after they lapse or are used up, like the payment records they come from

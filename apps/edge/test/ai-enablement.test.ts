@@ -160,6 +160,7 @@ describe("every function in the list does what the list says", () => {
       report: async () => { const r = await j(await A("GET", `z/${ID}/reportlink`)); expect(r.url).toBeNull(); expect(r.note).toMatch(/e-mail/); },
       erase: async () => { expect((await A("POST", `z/${ID}/erase`, {})).status).toBe(403); const r = await j(await A("POST", `z/${ID}/control/request`, { action: "erase", note: "x" })); expect(r.ok).toBe(true); },
       audit: async () => { expect((await A("GET", "org/ai/audit")).status).toBe(200); },
+      help: async () => { const r = await call("GET", `/ai/${o.key}/help`); expect(r.status).toBe(200); expect(await r.text()).toContain("HELP"); },
       ideas: async () => { expect((await A("POST", "z/suggestions", { kind: "feature", title: "A nicer thing", body: "It would help organizers a lot." })).status).toBe(200); },
       cancel: async () => { expect((await A("POST", `z/${ID}/cancel`, { confirmations: 3 })).status).toBe(403); expect((await A("GET", `z/${ID}/cancel-preview`)).status).toBe(403); expect((await j(await A("GET", `z/${ID}/summary`))).cancelled).toBeUndefined(); },
       credit: async () => { expect((await A("POST", `z/${ID}/pay-with-credit`, {})).status).toBe(404); expect((await A("GET", "org/credit")).status).toBe(404); }, // WO-23: no route of this game spends or lists credit

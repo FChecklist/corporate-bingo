@@ -147,6 +147,7 @@
     const personal = !!TOKEN && J.mode !== "needPhone"; // a personal link is made for one person: nothing to type unless the server asks
     if (INFO.idOnly && !personal) return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div>
     <div class="zcard zform zjoin"><h2>Join the game</h2>
+    <p class="zsmall claimrule" style="margin:0 0 6px;font-weight:700">Housie and Bingo: you must press Claim to win. Only a claim pressed in time is considered. A completed pattern that nobody claims has no winner. Lucky Draw: no claim is needed. The software draws the winners.</p>
     <p class="zgoalline" style="margin:0 0 6px">Enter your details and ask to join. The Organizer will confirm it is you.</p>${INVITE_FROM ? `<div class="zbanner ok" style="margin:0 0 8px">A colleague invited you. Join with your own details to get your own card.</div>` : ""}
     <label for="loc">Your location</label><input id="loc" autocomplete="off" maxlength="60" value="${esc(J.loc)}">
     <label for="emp">Employee, Associate, Vendor or Member ID</label><input id="emp" autocomplete="off" autocapitalize="characters" maxlength="60" value="${esc(J.emp)}"><p class="zsmall" id="empHint" aria-live="polite" style="margin:2px 0 0"></p>
@@ -158,6 +159,7 @@
     const needPhone = !INFO.idJoin && (J.mode === "needPhone" || INFO.joinPhone); // the organizer asked guests to give a mobile number, or the link was already opened elsewhere
     return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div>
     <div class="zcard zform zjoin"><h2>Join the game</h2>
+    <p class="zsmall claimrule" style="margin:0 0 6px;font-weight:700">Housie and Bingo: you must press Claim to win. Only a claim pressed in time is considered. A completed pattern that nobody claims has no winner. Lucky Draw: no claim is needed. The software draws the winners.</p>
     <ol class="zsteps" aria-label="How to join"><li><b>1</b><span>${personal ? "Press the button" : (INFO.verify || "mobile") === "id" ? "Type your ID" : "Type your name"}</span></li><li><b>2</b><span>${personal ? "Watch your card" : "Get your card"}</span></li></ol>
     <p class="zgoalline" style="margin:0 0 6px">A card fills up as numbers are called. Complete a pattern to win a prize. ${INFO.claimPress ? "When your card completes a pattern, press the gold Claim button before the next number is called." : "No need to shout Bingo: the software checks every card."}</p>${INVITE_FROM ? `<div class="zbanner ok" style="margin:0 0 8px">A colleague invited you. Join with your name to get your own card.</div>` : ""}
     ${J.mode === "needPhone" ? `<div class="zbanner info" role="status" style="margin:0 0 8px">${J.note ? esc(J.note) : "This link is already open on another phone. If this is you, ask the Organizer to confirm. If not, type your own mobile number."}</div>` : ""}
@@ -692,7 +694,7 @@
     const c = v.claim;
     if (!c) return "";
     const names = (l) => l.map((k) => NAMES[k] || k).join(" and ");
-    const btn = c.open.length ? `<p class="zsmall" style="margin:0 0 4px"><b>You completed ${esc(names(c.open))}.</b></p><button type="button" class="zbtn zgold" id="zclaim">Claim</button><p class="zsmall" style="margin:4px 0 0"><b>${esc(claimDue(v))}</b></p>` : "";
+    const btn = c.open.length ? `<p class="zsmall" style="margin:0 0 4px"><b>You completed ${esc(names(c.open))}.</b></p><button type="button" class="zbtn zgold" id="zclaim">Claim</button><p class="zsmall" style="margin:4px 0 0"><b>Press Claim to win</b></p><p class="zsmall" style="margin:4px 0 0"><b>${esc(claimDue(v))}</b></p>` : "";
     const said = c.sending.length ? `<p class="zsmall" style="margin:0">Sending your claim for ${esc(names(c.sending))}. Keep this page open.</p>` : c.checking.length ? `<p class="zsmall" style="margin:0">Claim sent for ${esc(names(c.checking))}. Checking.</p>` : "";
     const note = c.note ? `<div class="zbanner warn" role="alert">${esc(c.note)}</div>` : "";
     return btn || said || note ? `<div class="zcard zclaimbar" id="claimbar" role="status" style="position:sticky;bottom:8px;z-index:30;text-align:center">${btn}${said}${note}</div>` : "";

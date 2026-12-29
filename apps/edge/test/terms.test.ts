@@ -64,7 +64,7 @@ describe("the document pages", () => {
   test("the public website pages describe Bingo only: no words of the game this product was copied from, and the software-only line is on the key pages", () => {
     const files = ["index.html", "pricing.html", "about.html", "contact.html", "legal.html", "legal-position.html", "refund-policy.html", "dpa.html", "subprocessors.html", "partner.html", "partner-terms.html", "guide.html", "brochure.html", "404.html", "site.js"];
     for (const f of files) {
-      let t = rd(f).replace(/<svg[^>]*aria-hidden[\s\S]*?<\/svg>/g, "").replace(/<footer class="ck-foot"[\s\S]*?<\/footer>/, "").replace(/corporatetambola\.com/g, "").replace(/i-ticket|ic\("ticket"\)/g, ""); // the uniform footer links the sister games on purpose
+      let t = rd(f).split("Housie and Bingo: you must press Claim to win. Only a claim pressed in time is considered. A completed pattern that nobody claims has no winner. Lucky Draw: no claim is needed. The software draws the winners.").join("") /* the owner's claim rule names all three games, word for word (29 Dec 2026) */.replace(/<svg[^>]*aria-hidden[\s\S]*?<\/svg>/g, "").replace(/<footer class="ck-foot"[\s\S]*?<\/footer>/, "").replace(/corporatetambola\.com/g, "").replace(/i-ticket|ic\("ticket"\)/g, ""); // the uniform footer links the sister games on purpose
       if (f === "terms.html" || f === "legal-position.html") t = t.replace(/lottery tickets?|purchase of a ticket|purchasing tickets|purchases any ticket|selling of tickets|sells no ticket|game card\/board or ticket|ticket or chance|a ticket/gi, ""); // the legal text names the thing it says nobody buys
       expect([f, /tambola|housie|early five|full house|top line|\bIST\b|90 numbers|\bticket/i.test(t)]).toEqual([f, false]);
     }
