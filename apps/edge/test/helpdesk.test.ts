@@ -442,7 +442,7 @@ describe("a Help Desk Host is held to the games they prepared", () => {
     expect((await call("POST", "/api/z/OWN-GAME-1/announce", { text: "Hello" }, org(hostKey))).status).toBe(403);
     expect((await call("GET", "/api/z/OWN-GAME-1/people", undefined, org(hostKey))).status).toBe(403);
     expect((await call("GET", "/api/org/team", undefined, org(hostKey))).status).toBe(403);
-    expect((await call("GET", "/api/org/credit", undefined, org(hostKey))).status).toBe(403);
+    expect((await call("GET", "/api/org/keys", undefined, org(hostKey))).status).toBe(403); // the account's own sign-in list
     const h = await j(await call("GET", "/api/history", undefined, org(hostKey)));
     expect(h.engagements.map((e: any) => e.id)).toEqual(["HD-GAME-1"]);
   });
