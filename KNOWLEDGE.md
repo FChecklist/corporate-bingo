@@ -1,5 +1,7 @@
 # Knowledge file: Corporate Bingo (read this first)
 
+**Version 1.13.5** (29 Dec 2026, not deployed by this change): Page and speed measurements now respect Global Privacy Control and Do Not Track.
+
 **Version 1.13.4** (29 Dec 2026, not deployed by this change): The game report now has a section with the prizes, the claims on record and what happened during the game. Internal housekeeping of the counters that limit repeated requests. The counters that limit repeated requests from one network start again once when this release goes out.
 
 **Version 1.13.3** (29 Dec 2026, not deployed by this change): A game on legal hold is now kept when the Organizer asks to delete it, closes the account or confirms deletion by e-mail. The person is told it is on hold and nothing is deleted. The records of the country, network prefix and program a Host, Co-host or AI link was used from are now deleted after 365 days, also while the link still works. The Organizer's and Host's AI assistant link has a read-only help that answers how-to questions. The game pages now say that Housie and Bingo are won by pressing Claim, and that a Lucky Draw needs no claim. The join screen and the Claim button say it too. The Fair play words are now the same everywhere: the software, not any person, decides the winners.
