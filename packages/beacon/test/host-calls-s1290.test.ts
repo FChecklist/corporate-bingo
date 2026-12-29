@@ -159,13 +159,13 @@ describe("old saved pages, limits and other games", () => {
     const fresh = await j(await call("GET", `/api/z/${EID}/control?hc=1`));
     expect(fresh.locked).toBeUndefined(); expect(fresh.callMode).toBe("host");
   });
-  test("up to 100 people (free Workers plan); only new games; the default game is as before", async () => {
-    expect(HOST_CALL_MAX).toBe(100);
-    const big = await setup(NEW, { cap: 101 });
-    expect(big.status).toBe(409); expect((await j(big)).error).toMatch(/Games above 100 people are called by the game itself/);
-    expect((await setup(NEW, { cap: 100 })).status).toBe(200);
-    expect((await call("PATCH", `/api/z/${EID}/settings`, { cap: 101 }, PLAT)).status).toBe(409);
-    expect((await setup(NEW, { cap: 500, callMode: "auto" })).status).toBe(200); // automatic games are not limited by this
+  test("up to 1,000 people; only new games; the default game is as before", async () => {
+    expect(HOST_CALL_MAX).toBe(1000);
+    const big = await setup(NEW, { cap: 1001 });
+    expect(big.status).toBe(409); expect((await j(big)).error).toMatch(/Games above 1,000 people are called by the game itself/);
+    expect((await setup(NEW, { cap: 1000 })).status).toBe(200);
+    expect((await call("PATCH", `/api/z/${EID}/settings`, { cap: 1001 }, PLAT)).status).toBe(409);
+    expect((await setup(NEW, { cap: 2500, callMode: "auto" })).status).toBe(200); // automatic games are not limited by this
     expect((await call("PATCH", `/api/z/${EID}/settings`, { callMode: "host" }, PLAT)).status).toBe(409);
     expect((await setup(OLD)).status).toBe(409);
     expect((await setup(OLD, { callMode: "auto" })).status).toBe(200);

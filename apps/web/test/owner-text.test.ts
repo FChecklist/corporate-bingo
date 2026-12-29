@@ -32,7 +32,7 @@ describe("owner wording rules", () => {
     expect(readFileSync(join(PUB, "trust.html"), "utf8")).toContain("designed to follow US privacy laws, the EU GDPR and India's DPDP");
   });
   test("the fairness sentence is on the console and the home page, word for word", () => {
-    const S = "No one knows the next number: not the organizer, not the host, not even the software.";
+    const S = "No one knows the next number: not the organizer, not the Host, not the Co-host, not the AI assistant and not the software.";
     expect(readFileSync(join(PUB, "zc.js"), "utf8")).toContain(S); expect(readFileSync(join(PUB, "index.html"), "utf8")).toContain(S);
   });
   test("no page promises a PDF by e-mail: the report e-mail carries a link and the PDF is made on the organizer's own device", () => {

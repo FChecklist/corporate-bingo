@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.13.1",
+    "date": "29 Dec 2026",
+    "changes": [
+      "Games where the Host or the Organizer presses for each number can now have up to 1,000 people (it was 100).",
+      "The fairness sentence now says that not even a Co-host or an AI assistant knows the next number.",
+      "The game page has a small Rules row at the bottom."
+    ]
+  },
+  {
     "version": "1.13.0",
     "date": "29 Dec 2026",
     "changes": [

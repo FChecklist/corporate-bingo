@@ -1,4 +1,4 @@
-# Corporate Bingo on Cloudflare Pages + Functions + D1: free plan only, no custom domain (https://bingo.corporatetambola.com).
+# Corporate Bingo on Cloudflare Pages + Functions + D1: Workers Paid plan (confirmed 29 Dec 2026), custom domain (https://bingo.corporatetambola.com).
 # Deploy with:  bun run pages:deploy   (see README.md in this folder). Secrets are NOT in this file.
 name = "corporate-bingo"
 pages_build_output_dir = "public"

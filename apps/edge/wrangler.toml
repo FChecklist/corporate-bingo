@@ -1,5 +1,5 @@
 # Cloudflare Worker + D1 for Corporate Bingo's zero-server mode. NOT deployed yet; every value below is a placeholder to fill when going live.
-# Free plan limits this is designed around: Workers 100,000 requests/day, D1 100,000 rows written/day (the Worker refuses politely at 80,000).
+# The account is on the Workers Paid plan (confirmed 29 Dec 2026). The design keeps its older free-plan guards: the Worker still refuses politely at 80,000 D1 rows written a day.
 name = "corporate-bingo-edge"
 main = "src/worker.ts"
 compatibility_date = "2026-09-01"

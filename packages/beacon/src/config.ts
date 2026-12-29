@@ -161,9 +161,9 @@ export const keysInPlay = (rewards: readonly RewardLine[]): PatternKey[] => {
 };
 export const linesFor = (rewards: readonly RewardLine[], key: PatternKey) => rewards.filter((l) => keyOfLine(l) === key).sort((a, b) => a.ordinal - b.ordinal);
 
-/** Host-called games: the most people. THE RULE IS 1,000 (the same limit as Corporate Housie). It is held at 100 while the service runs on the free Workers plan (about 100,000 requests a day,
- *  and every phone in a host-called game asks for news every few seconds). Set this back to 1,000 only once a paid plan is confirmed. */
-export const HOST_CALL_MAX = 100;
+/** Host-called games: the most people, 1,000 (the same limit as Corporate Housie). Every phone in a host-called game asks for news every few seconds;
+ *  the account is on the Workers Paid plan (confirmed 29 Dec 2026), so the earlier hold at 100 is lifted (REG-S1290, Bingo 1.13.1). */
+export const HOST_CALL_MAX = 1000;
 export const HOST_CALL_LIMIT_MSG = `Games above ${HOST_CALL_MAX.toLocaleString("en-US")} people are called by the game itself. To call the numbers yourself, keep the game at ${HOST_CALL_MAX.toLocaleString("en-US")} people or fewer.`;
 /** Host-called game: a claim window closes at the next number, and at the latest this long after its own number, so a claim is always settled. */
 export const HOST_CLAIM_MAX_MS = 10 * 60_000;

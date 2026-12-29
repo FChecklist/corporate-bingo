@@ -1,5 +1,7 @@
 # Knowledge file: Corporate Bingo (read this first)
 
+**Version 1.13.1** (29 Dec 2026, not deployed by this change): Games where the Host or the Organizer presses for each number can now have up to 1,000 people (it was 100). The fairness sentence now says that not even a Co-host or an AI assistant knows the next number. The game page has a small Rules row at the bottom. `zgame.js` carries the new limit. No price, key, payment, mode or TEST_MODE change. No D1 migration. Hosting notes now say Workers Paid plan (confirmed 29 Dec 2026). REG-S1290, REG-S1358, REG-S0491.
+
 **1.13.0** (29 Dec 2026, not deployed by this change): In a game made from 29 Dec 2026, 12:00 noon IST, with up to 100 people, the Organizer can choose that the Host or the Organizer presses for each next number (`callMode` "host"; REG-S1290). A press is a signed message accepted only at the present moment. A claim counts until the next number, at the latest 10 minutes after its number. Older saved pages cannot join such a game.
 
 **1.11.1** (29 Dec 2026, not deployed by this change): Games made from 29 Dec 2026, 12:15 am IST call the numbers in US English. Older games keep the voice they had. The waiting list now says "Nobody is left out." The ID question in set-up names all the kinds of ID: Employee, Associate, Vendor or Member ID, or Email ID. Terms: the link to the game report goes to the Organizer and the Hosts. The summary file for search and AI tools gives US dollar prices first. An invoice now says "GST is not applicable".
