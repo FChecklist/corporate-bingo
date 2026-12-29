@@ -145,7 +145,8 @@
       "store": "localStorage",
       "say": "On the public pages only: a random visitor id and one first-party cookie, cbv, kept one year, to count visits. Never on game pages, never with names or numbers. With Global Privacy Control or Do Not Track no id is made.",
       "keys": [
-        "cbv_id"
+        "cbv_id",
+        "cbv_at"
       ]
     },
     {
@@ -196,6 +197,11 @@
       "name": "cbv",
       "maxAgeSeconds": 31536000,
       "say": "The only cookie set by the scripts: cbv, a random visitor id, first party, kept one year, on the public pages only. The site itself also sets cb-ipcur (INR or USD, from the country of the connection, kept one day), only to pick the starting currency of prices; it holds no personal data."
+    },
+    {
+      "name": "cbv_at",
+      "maxAgeSeconds": 31536000,
+      "say": "Beside cbv: the day the visitor id was made, so that both end one year after it. First party, on the public pages only."
     }
   ]
 }

@@ -10,12 +10,12 @@ const KEY = "cbv_id", OLD = "a1".repeat(16), NEW = "c3".repeat(16);
 const wins: any[] = [];
 afterEach(async () => { for (const w of wins.splice(0)) { try { await w.happyDOM.close(); } catch { /* closed */ } } });
 
-function open(hash = "", o: { gpc?: boolean; stored?: string } = {}) {
+function open(hash = "", o: { gpc?: boolean; stored?: string; age?: number | null } = {}) {
   const win: any = new Window({ url: `https://bingo.corporatetambola.com/${hash}`, settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true } });
   wins.push(win);
   for (const n of ["Uint8Array", "Uint16Array", "Uint32Array", "Boolean", "Array", "Object", "String", "Number", "Math", "JSON", "Date", "Promise", "RegExp", "Blob", "URL", "URLSearchParams", "encodeURIComponent", "parseInt", "isFinite"]) if ((win as any)[n] === undefined) (win as any)[n] = (globalThis as any)[n];
   win.document.write(`<html><body><header id="top" data-sec="top">Top</header></body></html>`);
-  if (o.stored) win.localStorage.setItem(KEY, o.stored);
+  if (o.stored) { win.localStorage.setItem(KEY, o.stored); if (o.age !== null) win.localStorage.setItem("cbv_at", `${o.stored}.${Date.now() - (o.age ?? 0)}`); }
   if (o.gpc) Object.defineProperty(win.navigator, "globalPrivacyControl", { configurable: true, value: true });
   const sent: any[] = [], pending: Promise<unknown>[] = [];
   Object.defineProperty(win.navigator, "sendBeacon", { configurable: true, value: (_u: string, blob: Blob) => { pending.push(blob.text().then((t) => { sent.push(JSON.parse(t)); })); return true; } });
@@ -44,5 +44,26 @@ describe("a visitor code from another of our sites", () => {
     const s = open(`#cv=${NEW}`, { gpc: true, stored: OLD }); await s.flush();
     expect(s.win.TBV.vid).toBe(""); expect(s.sent[0].d).toBeUndefined(); expect(s.sent[0].ov).toBeUndefined();
     expect(s.win.localStorage.getItem(KEY)).toBe(OLD); // untouched
+  });
+});
+
+describe("the visitor code lasts at most one year from the day it was made", () => {
+  const DAY = 86_400_000;
+  const born = (s: ReturnType<typeof open>) => Number(s.win.localStorage.getItem("cbv_at").split(".")[1]);
+  test("a code younger than a year is kept with its first date, never pushed back", () => {
+    const s = open("", { stored: OLD, age: 364 * DAY });
+    expect(s.win.TBV.vid).toBe(OLD); expect(Date.now() - born(s)).toBeGreaterThanOrEqual(364 * DAY);
+    expect(s.win.document.cookie).toContain("cbv=" + OLD);
+  });
+  test("a year-old code, or one saved with no date, is replaced by a new one and nothing links the two", async () => {
+    for (const age of [366 * DAY, null]) {
+      const s = open("", { stored: OLD, age }); await s.flush();
+      expect(s.win.TBV.vid).toMatch(/^[a-f0-9]{32}$/); expect(s.win.TBV.vid).not.toBe(OLD); expect(s.sent[0].ov).toBeUndefined();
+      expect(Date.now() - born(s)).toBeLessThan(DAY);
+    }
+  });
+  test("an expired code handed back by a link is not taken again, and the address is still cleaned", () => {
+    const s = open(`#cv=${OLD}`, { stored: OLD, age: 400 * DAY });
+    expect(s.win.TBV.vid).not.toBe(OLD); expect(s.win.location.hash).toBe("");
   });
 });

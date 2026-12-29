@@ -102,7 +102,7 @@ describe("the AI link is in the dedicated mails and nowhere else", () => {
     expect(sent.filter((m) => m.subject === "[Bingo] " + AI_SUBJECT).length).toBe(2); // sign-up and replace
     expect(sent.filter((m) => m.subject === "[Bingo] " + HOST_SUBJECT).length).toBe(1);
     const pub = sent.find((m) => /published/i.test(m.subject))!;
-    expect(pub.body).toContain("/z.html?e=MAIL-1"); expect(pub.body).toContain("/pay.html?e=MAIL-1");
+    expect(pub.body).toContain("/z.html?e=MAIL-1"); expect(pub.body).toContain("/?game=bingo&eid=MAIL-1");
     expect(pub.body).not.toMatch(/AI work link|Option 1|\/ai\//);
   });
   test("no other source that builds a mail, a PDF, a report or a guest page can carry an AI link", () => {
