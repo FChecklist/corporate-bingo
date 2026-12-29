@@ -44,7 +44,7 @@ export const WAITING_MAX = 500;
 export const WAITING_PER_NETWORK = 100;
 /** Counts one new waiting request against this network for this game. ONE database statement, so parallel requests cannot all read the same old number. True = over the cap. The key lives under `idmiss/<game>/`, so it is erased with the game's data (lifecycle.ts); it holds only a hash of the network group, never the address or the typed ID. */
 export async function waitingNetworkOver(env: Env, eid: string, now: number, ip: string | null | undefined, kind = ""): Promise<boolean> {
-  const ipk = (await sha("jip|" + ipGroup(ip))).slice(0, 16), bucket = Math.floor(now / WAIT_LIMIT_MS), k = `${kind}idmiss/${eid}/wait/${bucket}/${ipk}`;
+  const ipk = (await netHash(env, "jip", ipGroup(ip))).slice(0, 16), bucket = Math.floor(now / WAIT_LIMIT_MS), k = `${kind}idmiss/${eid}/wait/${bucket}/${ipk}`;
   const r = await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,'1') ON CONFLICT(k) DO UPDATE SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) RETURNING v").bind(k).first<{ v: string }>();
   return Number(r?.v ?? 0) > WAITING_PER_NETWORK;
 }
@@ -105,6 +105,7 @@ export const verifyOf = (e: { config?: string | null }): { mode: "mobile" | "id"
 export { cleanPhone, maskedPhone, keptPhone, phoneDigits, keptFromClean } from "./phonekit";
 export type { Cleaned } from "./phonekit";
 import { cleanPhone, maskedPhone, keptFromClean, phoneDigits } from "./phonekit";
+import { netHash } from "./net-hash";
 /** A name as kept: no control or invisible characters, no markup characters, and nothing at the front that a spreadsheet would run as a formula (= + - @). Also the server's answer to a hand-made request: the page already sends only tidy names. */
 export const cleanName = (n: unknown) => (typeof n === "string" ? Array.from(n).filter((ch) => { const c = ch.charCodeAt(0); return !(c < 32 || c === 127 || (c >= 0x200b && c <= 0x200f) || c === 0x2028 || c === 0x2029 || c === 0xfeff); }).join("").replace(/[<>`]/g, "").replace(/\s+/g, " ").replace(/^[=+\-@\s]+/, "").trim().slice(0, 60).replace(/[\uD800-\uDBFF]$/, "").trim() : ""); // cut to 60, then drop half an emoji and any blank the cut left at the end (smoke rules P-10, P-11, T-73)
 

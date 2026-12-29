@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.13.4",
+    "date": "2026-12-29",
+    "time": "15:32",
+    "commit": "unverified",
+    "title": "Housekeeping and reliability",
+    "changes": [
+      "The game report now has a section with the prizes, the claims on record and what happened during the game.",
+      "Internal housekeeping of the counters that limit repeated requests."
+    ]
+  },
+  {
     "version": "1.13.3",
     "date": "2026-12-29",
     "time": "10:22",

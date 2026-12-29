@@ -28,6 +28,7 @@ import { cfgOf as controlCfg, readPublished, resolveControl, type KV } from "../
 import { seatOfPid } from "../../../packages/beacon/src/unique-ticket";
 import { emailKey } from "./emailkey";
 import { openText, sealText, type PiiEnv } from "./pii";
+import { CLAIM_TRACKING_MAX_CAP, reportLog } from "./report-log";
 import { layoutReport, layoutPeoplePart, istDate, istFull, emptyAgg, type Agg, type ReportData, type ReportPerson, type ReportPrize, type ReportWinner } from "./report-layout";
 import { purgeOutbox, retryOutbox, sendReportMail, type PayEnv } from "./pay";
 import { eraseCohostsSql, mailDataDeleted, mailErasureHeadsUp } from "./cancel";
@@ -395,10 +396,18 @@ async function baseData(env: LifeEnv, e: any, cfg: EngagementCfg, sch: Awaited<R
     hostCalled: true, endReason: hostEndWords(pressed.length, cfg.rounds, stoppedByOrganizer, everyPrize), numbersCalled: pressed.length - (lastRoundNo - 1) * 75,
     firstNumberMs: pressed.length ? roundMs(pressed[0]!) : first, ...(pressed.length ? {} : { noNumberCalled: true }), timeline: st.tl.filter((t) => t.atMs > 0),
   } : {};
+  // section 3b: only what is on record. A read that fails leaves the section out; the report is still sent.
+  let log: ReportData["log"];
+  if (!held) try { log = await reportLog(env, eid, { tz: cfg.tz, claimsKept: claimPressOn(e) || e.cap <= CLAIM_TRACKING_MAX_CAP, winners: wrows, prizeName: (p) => NAMES[p] ?? p }); } catch { /* no log section */ }
+  // section 1 and section 3b give one figure: a game ended early keeps the winning call, otherwise the saved log's count of calls
+  const numbersCalled = early ? Math.max(1, ...wrows.map((w: any) => (w.idx ?? 0) + 1)) : log?.numbersCalled ?? 75;
+  if (log && early) log = { ...log, numbersCalled };
+  const hostNumbers = (hostFacts as { numbersCalled?: number }).numbersCalled;
+  if (log && hostNumbers !== undefined) log = { ...log, numbersCalled: hostNumbers };
   return {
     engagementId: eid, organizerEmail: email, sentAtMs: sentAt, scheduledMs: roundMs(e.start_round), firstNumberMs: first, endMs, wasHeld: held,
     endReason: held ? "The game did not start." : early ? "Every prize was awarded, so the game ended early." : "All numbers were called (or the organizer ended the game).",
-    rounds: cfg.rounds, callSeconds: e.call_seconds, ticketsPerPerson: cfg.tickets, cap: e.cap, inviteOnly: !!e.closed, numbersCalled: early ? Math.max(1, ...wrows.map((w: any) => (w.idx ?? 0) + 1)) : 75,
+    rounds: cfg.rounds, callSeconds: e.call_seconds, ticketsPerPerson: cfg.tickets, cap: e.cap, inviteOnly: !!e.closed, numbersCalled, ...(log ? { log } : {}),
     agg: st.agg, people: [], prizes, lucky, timeline: st.tl, breaks: cfg.breaks.map((b) => ({ after: b.after, kind: b.kind, title: b.title })),
     personalDeleteAtMs: personalDeleteAt(endMs), fullDeleteAtMs: fullDeleteAt(endMs), tz: cfg.tz,
     ...(cfg.brand ? { brand: { name: cfg.brand.name, ...(cfg.brand.logo ? { logo: cfg.brand.logo } : {}) } } : {}),

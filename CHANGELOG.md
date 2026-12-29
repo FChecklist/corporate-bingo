@@ -2,6 +2,15 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.13.4 - 29 Dec 2026
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-S4SWEEP.
+
+- The game report now has a section with the prizes, the claims on record and what happened during the game.
+- Internal housekeeping of the counters that limit repeated requests.
+- The counters that limit repeated requests from one network start again once when this release goes out.
+- The go-live checklist says what is current and what is unverified.
+
 ## 1.13.3 - 29 Dec 2026
 
 Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-S4QUEUE.

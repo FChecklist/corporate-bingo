@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.13.4",
+    "date": "29 Dec 2026",
+    "changes": [
+      "The game report now has a section with the prizes, the claims on record and what happened during the game.",
+      "Internal housekeeping of the counters that limit repeated requests."
+    ]
+  },
+  {
     "version": "1.13.3",
     "date": "29 Dec 2026",
     "changes": [
