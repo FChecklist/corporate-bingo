@@ -85,7 +85,7 @@ describe("fix 7: one version everywhere (read from version.json)", () => {
     const vj = JSON.parse(rd("version.json"));
     expect(vj.version).toBe("1.13.2");
     expect(vj.date).toBe("2026-12-29");
-    expect(vj.releasedAtIST).toBe("2026-12-29T06:02:00+05:30");
+    expect(vj.releasedAtIST).toBe("2026-12-29T08:55:00+05:30");
     expect(JSON.parse(rd("package.json")).version).toBe("1.13.2");
     expect(JSON.parse(rd("apps/edge/package.json")).version).toBe("1.13.2");
     expect(JSON.parse(rd("apps/edge/src/releases.json"))[0].version).toBe("1.13.2");

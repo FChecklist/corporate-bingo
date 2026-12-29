@@ -33,6 +33,7 @@
     ls("cbv_id", vid);
     ls("cbv_at", vid + "." + born);
     try { var tail = "; Max-Age=" + Math.floor((born + YEAR - nowMs) / 1000) + "; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); doc.cookie = "cbv=" + vid + tail; doc.cookie = "cbv_at=" + vid + "." + born + tail; } catch (e) {}
+    // Max-Age=31536000 at most: both cookies end one year after the code was made.
     // one session = one browsing visit: it ends after 30 minutes of nothing
     var last = Number(ss("cbv_t") || 0), now0 = Date.now();
     sid = ss("cbv_sid") || "";
