@@ -2,6 +2,14 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.13.1 - 29 Dec 2026
+
+Not deployed by this change. `zgame.js` carries the new limit. No price, key, payment, mode or TEST_MODE change. No D1 migration. Hosting notes now say Workers Paid plan (confirmed 29 Dec 2026). REG-S1290, REG-S1358, REG-S0491. Change id CHG-CORP_TAMBOLA-20261229-BGS4LEFT.
+
+- Games where the Host or the Organizer presses for each number can now have up to 1,000 people (it was 100).
+- The fairness sentence now says that not even a Co-host or an AI assistant knows the next number.
+- The game page has a small Rules row at the bottom.
+
 ## 1.13.0 - 29 Dec 2026
 
 Not deployed by this change. No price, key setting, payment, mode or TEST_MODE change. No new secret. No D1 migration. `zgame.js` and `control.js` are rebuilt.

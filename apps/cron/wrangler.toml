@@ -1,4 +1,4 @@
-# The scheduled job of Corporate Bingo (free plan). Deploy:  bun x wrangler@3 deploy  (from this folder), then set the secret:  wrangler secret put CRON_KEY
+# The scheduled job of Corporate Bingo (Workers Paid plan). Deploy:  bun x wrangler@3 deploy  (from this folder), then set the secret:  wrangler secret put CRON_KEY
 name = "corporate-bingo-cron"
 main = "src/index.ts"
 compatibility_date = "2026-09-01"

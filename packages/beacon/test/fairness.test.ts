@@ -1,4 +1,4 @@
-// The sentence the screens carry: "No one knows the next number: not the organizer, not the host, not even the software." It may only stay on a screen while it is true IN CODE. These tests are that proof:
+// The sentence the screens carry: "No one knows the next number: not the organizer, not the Host, not the Co-host, not the AI assistant and not the software." It may only stay on a screen while it is true IN CODE. These tests are that proof:
 //  1. a call's number is a function of (game id, call index, the numbers already called, the randomness of ONE beacon round) and nothing else (no Math.random, no clock, no stored list);
 //  2. that round is assigned in advance (call k uses round start + k * stride) and the beacon publishes a round only when its time comes, so before then nobody holds the input;
 //  3. the log can grow only as far as rounds that exist: a phone (or the server) given the rounds published so far cannot produce the next number;

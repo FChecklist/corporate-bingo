@@ -738,8 +738,11 @@
       <div class="zcard"><h2>Still to win</h2>${still}${chk}</div>
       ${claimBlock(v)}
       ${luckyCard(v)}
-      <div class="zcard"><h2>${v.rounds > 1 ? "Round " + v.round + " of " + v.rounds + " · " : ""}${v.late ? "Numbers since you joined · " + v.log.length : "Numbers called · " + v.log.length + " of 75"} called</h2><div class="zboard" role="group" aria-label="Numbers called, 75 numbers">${LET.map((l, c) => `<div class="bl l${c}" aria-hidden="true">${l}</div>` + Array.from({ length: 15 }, (_, i) => { const n = c * 15 + i + 1; return `<div class="${called.has(n) ? "c" : ""}" aria-label="${lblOf(n)}${called.has(n) ? ", called" : ""}">${n}</div>`; }).join("")).join("")}</div></div>`;
+      <div class="zcard"><h2>${v.rounds > 1 ? "Round " + v.round + " of " + v.rounds + " · " : ""}${v.late ? "Numbers since you joined · " + v.log.length : "Numbers called · " + v.log.length + " of 75"} called</h2><div class="zboard" role="group" aria-label="Numbers called, 75 numbers">${LET.map((l, c) => `<div class="bl l${c}" aria-hidden="true">${l}</div>` + Array.from({ length: 15 }, (_, i) => { const n = c * 15 + i + 1; return `<div class="${called.has(n) ? "c" : ""}" aria-label="${lblOf(n)}${called.has(n) ? ", called" : ""}">${n}</div>`; }).join("")).join("")}</div></div>${v.phase === "ended" ? "" : rulesRow(v)}`;
   }
+
+  // The small Rules row at the very bottom of the game page (owner rule U12, REG-S0491): closed until the participant opens it. The three short rules under the card stay (B33).
+  function rulesRow(v) { return `<details class="zsmall zrulesrow" id="zrulesrow"><summary style="min-height:44px;line-height:44px">Rules</summary><ol><li>${TAP() ? "When a number is called, tap it on your card." : "Your card marks every number for you."}</li><li>${v.claim ? "Complete a prize pattern, then press the gold Claim button before the next number is called." : "The software checks every card. You do not press anything."}</li><li>The organizer chooses and gives the prizes. Corporate Bingo runs the game and keeps the record.</li></ol></details>`; }
 
   /** REHEARSAL: the same block at the top of every page of a rehearsal (Game ID, REHEARSAL GAME n, the sentence), and the calm page when it is over. */
   function showRehearsalBanner() {

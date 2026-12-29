@@ -2,7 +2,7 @@
    Host-called play (REG-S1290): the Host or the Organizer presses for each next number, with either way of starting. Ported from Corporate Housie.
 
    How it works, in plain words:
-   - The choice is the game setting callMode = "host". Only games CREATED from HOST_CALL_FROM_MS on can have it, up to HOST_CALL_MAX people (the rule is 1,000; 100 on the free Workers plan). Every other game behaves exactly as before.
+   - The choice is the game setting callMode = "host". Only games CREATED from HOST_CALL_FROM_MS on can have it, up to HOST_CALL_MAX people (1,000; the account is on the Workers Paid plan). Every other game behaves exactly as before.
    - A press is a signed message in the same control file that already carries Pause and Resume. It names a public random round that does not exist yet,
      so the press decides only WHEN the next number comes, never which number.
    - A page saved on a phone before this version does not understand presses. It is told to hold and cannot join, so it never shows numbers nobody called. */

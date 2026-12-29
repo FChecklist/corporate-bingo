@@ -92,6 +92,10 @@ describe("B08, B15, B33: the phone page", () => {
     expect(m).not.toBeNull();
     expect((m![1]!.match(/<li>/g) ?? []).length).toBe(3);
   });
+  test("U12: a small Rules row, closed, at the bottom of the game page", () => {
+    expect(z).toContain('<details class="zsmall zrulesrow" id="zrulesrow">');
+    expect(z).toContain('${v.phase === "ended" ? "" : rulesRow(v)}');
+  });
 });
 
 describe("B12: the organizer learns before the game who has not joined", () => {

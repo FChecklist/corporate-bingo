@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.13.1",
+    "date": "2026-12-29",
+    "time": "06:02",
+    "commit": "unverified",
+    "title": "Up to 1,000 for host-called play, and small fixes",
+    "changes": [
+      "Games where the Host or the Organizer presses for each number can now have up to 1,000 people (it was 100).",
+      "The fairness sentence now says that not even a Co-host or an AI assistant knows the next number.",
+      "The game page has a small Rules row at the bottom."
+    ]
+  },
+  {
     "version": "1.13.0",
     "date": "2026-12-29",
     "time": "04:20",
