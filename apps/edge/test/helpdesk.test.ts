@@ -430,9 +430,9 @@ describe("the one-tap approval key does one thing", () => {
 describe("a Help Desk Host is held to the games they prepared", () => {
   const setupDesk = async () => {
     const w = await world();
-    await makeGame(w.master, "OWN-GAME-1"); // the Organizer's own game, nothing to do with the helper
     await makeGame(w.aiKey); await askAt(w, "HD-GAME-1"); await approveAndPublish(approvalToken());
     const hostKey = lastMail("asha@partner.example", /is published/).body.match(/zc\.html\?k=(cth_[0-9a-f]{48})/)![1]!;
+    expect((await makeGame(w.master, "OWN-GAME-1")).status).toBe(200); // the Organizer's own game, nothing to do with the helper
     return { w, hostKey };
   };
   test("their own game opens; the Organizer's other game and account-wide addresses do not; history lists only their game", async () => {

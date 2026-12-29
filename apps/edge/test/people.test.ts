@@ -1,7 +1,7 @@
 // Phase 2: people, links and joining (docs/ROLES_AND_CONSOLE_SPEC_3.md, apps/edge/src/people.ts).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type Env } from "../src/worker";
-import { handle } from "./with-terms";
+import { consentFor, handle } from "./with-terms";
 import type { PayEnv } from "../src/pay";
 import { cleanPhone, parseFrom, fromCodeOf, COHOST_FROM, HOST_FROM, ORG_FROM, phoneHashOf } from "../src/people";
 import { makeD1 } from "./d1-sqlite";
@@ -407,7 +407,7 @@ describe("removing people", () => {
     expect(rowsOf("SELECT subject FROM outbox WHERE subject LIKE '%A Host removed%'")).toHaveLength(1);
     expect(rowsOf("SELECT removed_by FROM person WHERE id=?", theirs.id)[0].removed_by).toMatch(/^h:/);
   });
-  test("a Co-host can put back a person they removed themselves, but not one the Organizer removed: the refusal says who can", async () => {
+  test("a Co-host can put back a person they removed themselves, but not one the Organizer removed, which gets the same answer as a listed number", async () => {
     const t = await setup();
     const mine = (await j(await add(t.cohost, [{ name: "C", phone: mob(1) }]))).people[0], theirs = (await j(await add(t.cohost, [{ name: "D", phone: mob(2) }]))).people[0];
     expect((await call("POST", `/api/z/PPL-1/people/${mine.id}/remove`, {}, t.cohost)).status).toBe(200);
@@ -416,7 +416,7 @@ describe("removing people", () => {
     expect(back).toMatchObject({ added: 1, duplicates: 0 }); expect(back.invalid).toEqual([]);
     expect(rowsOf("SELECT status FROM person WHERE id=?", mine.id)[0].status).toBe("invited");
     const refused = await j(await add(t.cohost, [{ name: "D", phone: mob(2) }]));
-    expect(refused).toMatchObject({ added: 0, duplicates: 0 }); expect(refused.invalid[0].why).toMatch(/Ask the Organizer or a Host to put them back/);
+    expect(refused).toMatchObject({ added: 0, duplicates: 1, invalid: [] });
     expect(rowsOf("SELECT status FROM person WHERE id=?", theirs.id)[0].status).toBe("removed");
     expect((await j(await add(t.master, [{ name: "D", phone: mob(2) }]))).added).toBe(1); // the Organizer can
   });
@@ -452,12 +452,12 @@ describe("export, privacy and cleanup", () => {
     expect(r.headers.get("content-type")).toContain("text/csv"); const csv = await r.text();
     expect(csv).toContain("Name,Mobile,Personal link,WhatsApp link,Status"); expect(csv).toContain("HYPERLINK(1),91" + mob(1)); expect(csv).toContain("https://bingo.test/j/"); expect(csv).toContain(",Invited");
   });
-  test("a Co-host adding a foreign number the Organizer removed is told with ONE plus sign", async () => {
+  test("a Co-host adding a foreign number the Organizer removed gets the neutral already-listed answer", async () => {
     const t = await setup();
     const theirs = (await j(await add(t.master, [{ name: "U", phone: "+44 7911 123456" }]))).people[0];
     expect((await call("POST", `/api/z/PPL-1/people/${theirs.id}/remove`, {}, t.master)).status).toBe(200);
     const refused = await j(await add(t.cohost, [{ name: "U", phone: "+44 7911 123456" }]));
-    expect(refused.added).toBe(0); expect(refused.invalid[0].raw).toContain("+447911123456"); expect(refused.invalid[0].raw).not.toContain("++");
+    expect(refused).toMatchObject({ added: 0, duplicates: 1, invalid: [] });
   });
   test("deleting the guests' data (the 23-hour rule or on request) deletes people and waiting rows too", async () => {
     const t = await setup({ closed: true }); await add(t.master, [{ name: "A", phone: mob(1) }]); await joinAs("PPL-1", 5, { from: ORG_FROM });
@@ -543,7 +543,7 @@ describe("the ID look-up counts wrong IDs", () => {
     await call("POST", "/api/z", { id: "WHO-1", startRound: START, callSeconds: 6, cap: 100, verify: "id", idKind: "emp" }, st.token);
     await call("POST", "/api/z/WHO-1/publish", { email: "who@acme.com", phone: "98765 43210" }, st.token);
     await add(st.token, [{ name: "Listed", empId: "E100" }], "WHO-1");
-    const who = async (empId: string) => (await j(await call("POST", "/api/z/WHO-1/who", { empId }))).known;
+    const who = async (empId: string) => (await j(await call("POST", "/api/z/WHO-1/who", { empId, consent: consentFor("K4") }))).known;
     for (let i = 0; i < 40; i++) expect(await who("E100")).toBe(true); // right IDs are not counted
     for (let i = 0; i < 30; i++) expect(await who("Z" + i)).toBe(false);
     expect(await who("E100")).toBe(false);
