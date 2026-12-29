@@ -110,6 +110,27 @@ export async function helpdeskSweep(db: D1, now: number): Promise<void> {
   } catch { /* tried again tomorrow */ }
 }
 
+/** The games a Help Desk Host may work on: those this helper prepared that are published (paid, or published free). Nothing else of the Organizer's account. */
+export async function deskGames(db: D1, hostId: string): Promise<string[]> {
+  try {
+    const r = await db.prepare("SELECT g.eid AS eid FROM helpdesk_link l JOIN helpdesk_game g ON g.link_id=l.id JOIN engagement e ON e.id=g.eid WHERE l.host_hash=? AND (e.pack IS NOT 0 OR EXISTS (SELECT 1 FROM kv WHERE k='pub/'||e.id))").bind(hostId).all<{ eid: string }>();
+    return (r.results ?? []).map((x) => x.eid);
+  } catch { return []; } // cannot tell: the helper is let into nothing
+}
+/** May a Help Desk Host make this call? Their own sign-in and setup, payment pages, and the addresses of their own games; never the Organizer's account-wide ones. */
+export async function deskMayCall(db: D1, games: string[], req: Request): Promise<boolean> {
+  const url = new URL(req.url), p = url.pathname, mine = (v: unknown) => typeof v === "string" && games.includes(v);
+  if (/^\/api\/(whoami|notices|signout|history|mode|checkout|org\/role\/accept|host\/become-organizer|z\/ai-manifest|z\/schedule)$/.test(p)) return true;
+  if (/^\/api\/(host\/setup|auth\/|paylink\/|payments\/|v\/b$)/.test(p)) return true;
+  const m = /^\/api\/z\/([^/]+)(\/|$)/.exec(p);
+  if (m) return mine(decodeURIComponent(m[1]!));
+  if (p === "/api/org/team" && req.method === "GET") return mine(url.searchParams.get("e"));
+  if (req.method !== "POST" || (p !== "/api/org/cohost" && p !== "/api/org/team/retire")) return false;
+  let b: any = null; try { b = await req.clone().json(); } catch { return false; }
+  if (p === "/api/org/cohost") return mine(b?.e ?? b?.eid);
+  const row = typeof b?.id === "string" ? await db.prepare("SELECT eid FROM organizer_key WHERE kind='cohost' AND substr(hash,1,10)=?").bind(b.id).first<{ eid: string | null }>() : null;
+  return mine(row?.eid);
+}
 async function helperMail(env: PayEnv, code: string, subject: string, text: string, now: number, opts: { html?: string; secret?: boolean } = {}): Promise<boolean> {
   try {
     const r = await env.DB.prepare("SELECT email_sealed FROM helpdesk_helper WHERE partner_code=?").bind(code).first<{ email_sealed: string }>();

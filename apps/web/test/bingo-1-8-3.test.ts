@@ -27,7 +27,7 @@ describe("fix 1: the Bingo Terms version is shown where consent is shown", () =>
 });
 
 describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept", () => {
-  test("zsw.js is on the current cache (cb-game-v64 since 1.13.5) and autoupdate.js keeps exactly that name", () => {
+  test("zsw.js is on the current cache (cb-game-v64 since 1.13.6) and autoupdate.js keeps exactly that name", () => {
     // Expected name is v49: 1.9.7 moved zsw.js and autoupdate.js to cb-game-v55 together (report.js and every page footer changed; 1.9.6 had moved them to v48).
     expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v64");
     expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v64");
@@ -51,12 +51,12 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
   });
 });
 
-describe("1.13.5 version pin (strict)", () => {
+describe("1.13.6 version pin (strict)", () => {
   test("version.json ships exactly 1.13.4, dated 2026-12-29, with its release time", () => {
     // Plain words: these are exact matches on the version number, the release date and the release time, not a check that two files agree with each other.
     // If someone changes the release number, date or time, these lines must be changed on purpose, so a silent drift cannot pass.
     const vj = JSON.parse(readFileSync(ROOT_VERSION_JSON, "utf8"));
-    expect(vj.version).toBe("1.13.5");
+    expect(vj.version).toBe("1.13.6");
     expect(vj.date).toBe("2026-12-29");
     expect(vj.releasedAtIST).toBe("2026-12-29T19:59:00+05:30");
   });

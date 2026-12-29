@@ -426,3 +426,31 @@ describe("the one-tap approval key does one thing", () => {
     expect((await call("GET", "/api/history", undefined, org(w.master))).status).toBe(200); // the Organizer's own key is as before
   });
 });
+
+describe("a Help Desk Host is held to the games they prepared", () => {
+  const setupDesk = async () => {
+    const w = await world();
+    await makeGame(w.master, "OWN-GAME-1"); // the Organizer's own game, nothing to do with the helper
+    await makeGame(w.aiKey); await askAt(w, "HD-GAME-1"); await approveAndPublish(approvalToken());
+    const hostKey = lastMail("asha@partner.example", /is published/).body.match(/zc\.html\?k=(cth_[0-9a-f]{48})/)![1]!;
+    return { w, hostKey };
+  };
+  test("their own game opens; the Organizer's other game and account-wide addresses do not; history lists only their game", async () => {
+    const { hostKey } = await setupDesk();
+    expect((await call("GET", "/api/whoami", undefined, org(hostKey))).status).toBe(200);
+    expect((await call("POST", "/api/z/HD-GAME-1/announce", { text: "Hello" }, org(hostKey))).status).toBe(200);
+    expect((await call("POST", "/api/z/OWN-GAME-1/announce", { text: "Hello" }, org(hostKey))).status).toBe(403);
+    expect((await call("GET", "/api/z/OWN-GAME-1/people", undefined, org(hostKey))).status).toBe(403);
+    expect((await call("GET", "/api/org/team", undefined, org(hostKey))).status).toBe(403);
+    expect((await call("GET", "/api/org/credit", undefined, org(hostKey))).status).toBe(403);
+    const h = await j(await call("GET", "/api/history", undefined, org(hostKey)));
+    expect(h.engagements.map((e: any) => e.id)).toEqual(["HD-GAME-1"]);
+  });
+  test("they are left out of account-wide e-mails and e-mails about other games", async () => {
+    const { w } = await setupDesk();
+    const { teamEmails } = await import("../src/credit");
+    expect((await teamEmails(env, w.org, null)).hosts).toEqual([]);
+    expect((await teamEmails(env, w.org, "OWN-GAME-1")).hosts).toEqual([]);
+    expect((await teamEmails(env, w.org, "HD-GAME-1")).hosts).toEqual(["asha@partner.example"]);
+  });
+});
