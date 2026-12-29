@@ -6,9 +6,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 
 Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-S4GUEST.
 
-- Narrower access to participant details for guests who invite, for Co-hosts and for Help desk helpers.
-- The status of a ticket is now told only to the phone that holds the ticket.
-- The look-up of an ID now limits repeated wrong tries.
+- Narrower access to participant details.
 
 ## 1.13.5 - 29 Dec 2026
 

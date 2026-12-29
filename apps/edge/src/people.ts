@@ -194,11 +194,11 @@ async function labelsOf(c: Ctx): Promise<(id: string | null) => string> {
   return (id) => (!id ? "" : id === "o" ? "Organizer" : id.startsWith("s:") ? `Guest (card ${id.slice(2)})` : m.get(id) ?? (id.startsWith("h:") ? "Host" : "Co-host"));
 }
 
-/** Did this person get onto the list by the caller's own typing? Someone who joined through the link (added and joined in the same moment) or was let in from the waiting room typed their details themselves. */
+/** Was this row entered by the inviter? */
 export const typedByInviter = (r: { approved_by: string | null; added_ms: number; joined_ms: number | null }): boolean => !r.approved_by && !(r.joined_ms != null && r.added_ms === r.joined_ms);
 export interface PersonView { other?: boolean; id: string; name: string; maskedPhone: string; status: "invited" | "joined" | "waiting" | "removed"; empId?: string; link: string | null; waLink: string | null; role?: string; inviter?: string; approvedBy?: string }
 async function viewOf(c: Ctx, r: PersonRow, label: (id: string | null) => string, showInviter: boolean, hide = false): Promise<PersonView> {
-  // A guest or Co-host looking at someone they did not add gets the row (so it can still be counted and removed) but no name, number, ID or link.
+  // Participant details follow who added the row.
   if (hide) return { id: r.id, name: "", maskedPhone: "", status: r.status, link: null, waLink: null, other: true, ...(r.role ? { role: r.role } : {}), ...(r.approved_by ? { approvedBy: label(r.approved_by) } : {}) };
   const pii = await openPii(c.env, r.pii);
   const token = r.status === "removed" ? null : await openText(c.env, r.tok_sealed);
@@ -549,7 +549,7 @@ async function listWaiting(c: Ctx, who: Caller): Promise<Response> {
   const label = await labelsOf(c), out = [];
   for (const r of await waitingRows(c, who, 200)) {
     const p = await openPii(c.env, r.pii), first = (p?.name ?? "").trim().split(/\s+/)[0] ?? "";
-    out.push({ id: r.id, firstName: first, last4: (p?.phone ?? "").slice(-4), ...(who.all || idOnlyNow() ? { name: (p?.name ?? "").trim(), ...(p?.loc ? { loc: p.loc } : {}), ...(p?.empId ? { empId: p.empId } : {}) } : {}), via: r.via, at: r.at_ms, ...(who.all ? { inviter: label(r.inviter), overLimit: !!r.overlimit, ...(p?.empId ? { empId: p.empId } : {}) } : {}) , ...(p?.empId && !who.all && !idOnlyNow() && !first && !p.phone ? { empId: p.empId } : {}) }); // the ID is shown to the Organizer and the Hosts, and to whoever must say yes to a request that carries nothing but an ID (a family host)
+    out.push({ id: r.id, firstName: first, last4: (p?.phone ?? "").slice(-4), ...(who.all ? { name: (p?.name ?? "").trim(), ...(p?.loc ? { loc: p.loc } : {}), ...(p?.empId ? { empId: p.empId } : {}) } : {}), via: r.via, at: r.at_ms, ...(who.all ? { inviter: label(r.inviter), overLimit: !!r.overlimit, ...(p?.empId ? { empId: p.empId } : {}) } : {}) , ...(p?.empId && !who.all && !idOnlyNow() && !first && !p.phone ? { empId: p.empId } : {}) }); // which details are sent depends on the role of the caller
   }
   return c.json({ waiting: out });
 }
@@ -664,7 +664,7 @@ async function meRoute(c: Ctx): Promise<Response> {
   if (pid) {
     const s = await db.prepare("SELECT seq, role, inv, blocked FROM seat WHERE eid=? AND pid=?").bind(c.eid, pid).first<{ seq: number; role: string | null; inv: number | null; blocked: number | null }>();
     if (!s) return c.json({ error: "Not a participant of this game." }, 404);
-    // the ticket id is public (the seat list shows it): only the phone that holds the ticket is told about it
+    // This answer is for the ticket's own phone.
     if (!(await deviceMatches(c.env, c.eid, pid, c.url.searchParams.get("device") || c.req.headers.get("x-ct-dev")))) return c.json({ error: "This ticket belongs to another phone.", code: "other-phone" }, 403);
     const p = await db.prepare("SELECT inviter, approved_by FROM person pe JOIN seat se ON se.eid=pe.eid AND se.ph=pe.ph WHERE se.eid=? AND se.pid=?").bind(c.eid, pid).first<{ inviter: string; approved_by: string | null }>().catch(() => null);
     const ownList = s.inv === null && !s.role;

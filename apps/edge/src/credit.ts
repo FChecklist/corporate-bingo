@@ -53,7 +53,7 @@ export async function teamEmails(env: PayEnv, org: string | null, eid: string | 
   } catch { /* no organizer address known */ }
   const hosts: string[] = [];
   if (org) for (const r of (await env.DB.prepare("SELECT hash, created_by, email_sealed FROM organizer_key WHERE org=? AND kind='host' AND revoked=0 AND expires_ms IS NULL AND (host_id IS NULL OR host_id=hash) AND email_sealed IS NOT NULL").bind(org).all<{ hash: string; created_by: string | null; email_sealed: string }>()).results ?? []) {
-    if (r.created_by === "d" && !(eid && (await deskGames(env.DB, r.hash)).includes(eid))) continue; // a Help Desk helper hears only about their own games
+    if (r.created_by === "d" && !(eid && (await deskGames(env.DB, r.hash)).includes(eid))) continue; // Help Desk Hosts: mail for their games
     const x = await openText(env as any, r.email_sealed); if (x) hosts.push(x);
   }
   return { organizer, hosts };

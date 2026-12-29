@@ -110,14 +110,14 @@ export async function helpdeskSweep(db: D1, now: number): Promise<void> {
   } catch { /* tried again tomorrow */ }
 }
 
-/** The games a Help Desk Host may work on: those this helper prepared that are published (paid, or published free). Nothing else of the Organizer's account. */
+/** The games of a Help Desk Host: those this link prepared that are published. */
 export async function deskGames(db: D1, hostId: string): Promise<string[]> {
   try {
     const r = await db.prepare("SELECT g.eid AS eid FROM helpdesk_link l JOIN helpdesk_game g ON g.link_id=l.id JOIN engagement e ON e.id=g.eid WHERE l.host_hash=? AND (e.pack IS NOT 0 OR EXISTS (SELECT 1 FROM kv WHERE k='pub/'||e.id))").bind(hostId).all<{ eid: string }>();
     return (r.results ?? []).map((x) => x.eid);
-  } catch { return []; } // cannot tell: the helper is let into nothing
+  } catch { return []; }
 }
-/** May a Help Desk Host make this call? Their own sign-in and setup, payment pages, and the addresses of their own games; never the Organizer's account-wide ones. */
+/** The calls a Help Desk Host may make. */
 export async function deskMayCall(db: D1, games: string[], req: Request): Promise<boolean> {
   const url = new URL(req.url), p = url.pathname, mine = (v: unknown) => typeof v === "string" && games.includes(v);
   if (/^\/api\/(whoami|notices|signout|history|mode|checkout|org\/role\/accept|host\/become-organizer|z\/ai-manifest|z\/schedule)$/.test(p)) return true;

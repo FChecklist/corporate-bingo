@@ -407,7 +407,7 @@ describe("removing people", () => {
     expect(rowsOf("SELECT subject FROM outbox WHERE subject LIKE '%A Host removed%'")).toHaveLength(1);
     expect(rowsOf("SELECT removed_by FROM person WHERE id=?", theirs.id)[0].removed_by).toMatch(/^h:/);
   });
-  test("a Co-host can put back a person they removed themselves, but not one the Organizer removed, which gets the same answer as a listed number", async () => {
+  test("Co-host putting back after each kind of removal", async () => {
     const t = await setup();
     const mine = (await j(await add(t.cohost, [{ name: "C", phone: mob(1) }]))).people[0], theirs = (await j(await add(t.cohost, [{ name: "D", phone: mob(2) }]))).people[0];
     expect((await call("POST", `/api/z/PPL-1/people/${mine.id}/remove`, {}, t.cohost)).status).toBe(200);
@@ -452,7 +452,7 @@ describe("export, privacy and cleanup", () => {
     expect(r.headers.get("content-type")).toContain("text/csv"); const csv = await r.text();
     expect(csv).toContain("Name,Mobile,Personal link,WhatsApp link,Status"); expect(csv).toContain("HYPERLINK(1),91" + mob(1)); expect(csv).toContain("https://bingo.test/j/"); expect(csv).toContain(",Invited");
   });
-  test("a Co-host adding a foreign number the Organizer removed gets the neutral already-listed answer", async () => {
+  test("a Co-host adding a foreign number the Organizer removed", async () => {
     const t = await setup();
     const theirs = (await j(await add(t.master, [{ name: "U", phone: "+44 7911 123456" }]))).people[0];
     expect((await call("POST", `/api/z/PPL-1/people/${theirs.id}/remove`, {}, t.master)).status).toBe(200);
@@ -486,9 +486,9 @@ describe("export, privacy and cleanup", () => {
   });
 });
 
-describe("narrower access to participant details", () => {
+describe("participant details by role", () => {
   const byName = (rows: any[], name: string) => rows.find((r) => r.name === name);
-  test("a Co-host gets no name, number, ID or link for a person they did not add, keeps their own additions, and the Organizer still sees everyone", async () => {
+  test("Co-host list view", async () => {
     const t = await setup();
     await add(t.cohost, [{ name: "Own", phone: mob(1) }]);
     const code = fromCodeOf("c:" + rowsOf("SELECT substr(hash,1,7) h FROM organizer_key WHERE kind='cohost'")[0].h)!;
@@ -498,11 +498,11 @@ describe("narrower access to participant details", () => {
     expect(byName(mine, "Own").link).toBeTruthy();
     const other = mine.find((r) => r.other);
     expect(other).toMatchObject({ name: "", maskedPhone: "", link: null, waLink: null, status: "joined" });
-    expect((await call("POST", `/api/z/PPL-1/people/${other.id}/resend`, {}, t.cohost)).status).toBe(404); // a new link would hand over the person's link and number
+    expect((await call("POST", `/api/z/PPL-1/people/${other.id}/resend`, {}, t.cohost)).status).toBe(404); // only for rows they added
     expect((await call("POST", `/api/z/PPL-1/people/${byName(mine, "Own").id}/resend`, {}, t.cohost)).status).toBe(200);
     expect(byName((await list(t.master)).people, "G2")).toBeTruthy();
   });
-  test("a guest inviter gets no details of someone who joined through their link", async () => {
+  test("guest inviter list view", async () => {
     const t = await setup({ invites: { on: true, per: 4 } });
     const host = await j(await joinAs("PPL-1", 1));
     const seat = Number(String(host.pid).split("x")[0]);
@@ -511,7 +511,7 @@ describe("narrower access to participant details", () => {
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ name: "", maskedPhone: "", link: null, waLink: null, other: true });
   });
-  test("a Co-host gets the same answer for a removed number as for a listed one, and can put back one they removed themselves with its details", async () => {
+  test("Co-host adding and putting back", async () => {
     const t = await setup();
     await add(t.master, [{ name: "Gone", phone: mob(5) }]);
     const gone = (await list(t.master)).people[0];
@@ -525,7 +525,7 @@ describe("narrower access to participant details", () => {
     expect((await list(t.cohost)).people[0]).toMatchObject({ name: "Mine", status: "invited" });
     expect((await list(t.cohost)).people[0].other).toBeUndefined();
   });
-  test("a ticket's status and invite count are told only to the phone that holds it", async () => {
+  test("ticket status and invite count use the device id", async () => {
     await setup({ invites: { on: true, per: 4 } });
     const g = await j(await joinAs("PPL-1", 1));
     for (const what of ["me", "invites"]) {
@@ -536,15 +536,15 @@ describe("narrower access to participant details", () => {
   });
 });
 
-describe("the ID look-up counts wrong IDs", () => {
-  test("after 30 wrong IDs from one network every answer is \"not known\", listed IDs too", async () => {
+describe("ID look-up limit", () => {
+  test("limit per network", async () => {
     await setup();
     const st = await j(await handle(new Request("http://x/api/start", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "7.7.9.1" }, body: JSON.stringify({ email: "who@acme.com" }) }), env as Env, T));
     await call("POST", "/api/z", { id: "WHO-1", startRound: START, callSeconds: 6, cap: 100, verify: "id", idKind: "emp" }, st.token);
     await call("POST", "/api/z/WHO-1/publish", { email: "who@acme.com", phone: "98765 43210" }, st.token);
     await add(st.token, [{ name: "Listed", empId: "E100" }], "WHO-1");
     const who = async (empId: string) => (await j(await call("POST", "/api/z/WHO-1/who", { empId, consent: consentFor("K4") }))).known;
-    for (let i = 0; i < 40; i++) expect(await who("E100")).toBe(true); // right IDs are not counted
+    for (let i = 0; i < 40; i++) expect(await who("E100")).toBe(true); // listed IDs
     for (let i = 0; i < 30; i++) expect(await who("Z" + i)).toBe(false);
     expect(await who("E100")).toBe(false);
   });

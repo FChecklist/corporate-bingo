@@ -1,6 +1,6 @@
 # Knowledge file: Corporate Bingo (read this first)
 
-**Version 1.13.6** (29 Dec 2026, not deployed by this change): Narrower access to participant details for guests who invite, for Co-hosts and for Help desk helpers. The status of a ticket is now told only to the phone that holds the ticket. The look-up of an ID now limits repeated wrong tries.
+**Version 1.13.6** (29 Dec 2026, not deployed by this change): Narrower access to participant details.
 
 **Version 1.13.5** (29 Dec 2026, not deployed by this change): Page and speed measurements now respect Global Privacy Control and Do Not Track.
 
