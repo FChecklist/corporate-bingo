@@ -194,7 +194,9 @@ async function labelsOf(c: Ctx): Promise<(id: string | null) => string> {
   return (id) => (!id ? "" : id === "o" ? "Organizer" : id.startsWith("s:") ? `Guest (card ${id.slice(2)})` : m.get(id) ?? (id.startsWith("h:") ? "Host" : "Co-host"));
 }
 
-export interface PersonView { id: string; name: string; maskedPhone: string; status: "invited" | "joined" | "waiting" | "removed"; empId?: string; link: string | null; waLink: string | null; role?: string; inviter?: string; approvedBy?: string }
+/** Did this person get onto the list by the caller's own typing? Someone who joined through the link (added and joined in the same moment) or was let in from the waiting room typed their details themselves. */
+export const typedByInviter = (r: { approved_by: string | null; added_ms: number; joined_ms: number | null }): boolean => !r.approved_by && !(r.joined_ms != null && r.added_ms === r.joined_ms);
+export interface PersonView { other?: boolean; id: string; name: string; maskedPhone: string; status: "invited" | "joined" | "waiting" | "removed"; empId?: string; link: string | null; waLink: string | null; role?: string; inviter?: string; approvedBy?: string }
 async function viewOf(c: Ctx, r: PersonRow, label: (id: string | null) => string, showInviter: boolean, hide = false): Promise<PersonView> {
   // A guest or Co-host looking at someone they did not add gets the row (so it can still be counted and removed) but no name, number, ID or link.
   if (hide) return { id: r.id, name: "", maskedPhone: "", status: r.status, link: null, waLink: null, other: true, ...(r.role ? { role: r.role } : {}), ...(r.approved_by ? { approvedBy: label(r.approved_by) } : {}) };
