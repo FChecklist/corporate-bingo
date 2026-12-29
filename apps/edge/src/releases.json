@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.13.6",
+    "date": "2026-12-29",
+    "time": "22:18",
+    "commit": "unverified",
+    "title": "Narrower access to participant details",
+    "changes": [
+      "Narrower access to participant details."
+    ]
+  },
+  {
     "version": "1.13.5",
     "date": "2026-12-29",
     "time": "19:59",

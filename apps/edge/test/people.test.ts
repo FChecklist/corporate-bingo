@@ -1,7 +1,7 @@
 // Phase 2: people, links and joining (docs/ROLES_AND_CONSOLE_SPEC_3.md, apps/edge/src/people.ts).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type Env } from "../src/worker";
-import { handle } from "./with-terms";
+import { consentFor, handle } from "./with-terms";
 import type { PayEnv } from "../src/pay";
 import { cleanPhone, parseFrom, fromCodeOf, COHOST_FROM, HOST_FROM, ORG_FROM, phoneHashOf } from "../src/people";
 import { makeD1 } from "./d1-sqlite";
@@ -407,7 +407,7 @@ describe("removing people", () => {
     expect(rowsOf("SELECT subject FROM outbox WHERE subject LIKE '%A Host removed%'")).toHaveLength(1);
     expect(rowsOf("SELECT removed_by FROM person WHERE id=?", theirs.id)[0].removed_by).toMatch(/^h:/);
   });
-  test("a Co-host can put back a person they removed themselves, but not one the Organizer removed: the refusal says who can", async () => {
+  test("Co-host putting back after each kind of removal", async () => {
     const t = await setup();
     const mine = (await j(await add(t.cohost, [{ name: "C", phone: mob(1) }]))).people[0], theirs = (await j(await add(t.cohost, [{ name: "D", phone: mob(2) }]))).people[0];
     expect((await call("POST", `/api/z/PPL-1/people/${mine.id}/remove`, {}, t.cohost)).status).toBe(200);
@@ -416,7 +416,7 @@ describe("removing people", () => {
     expect(back).toMatchObject({ added: 1, duplicates: 0 }); expect(back.invalid).toEqual([]);
     expect(rowsOf("SELECT status FROM person WHERE id=?", mine.id)[0].status).toBe("invited");
     const refused = await j(await add(t.cohost, [{ name: "D", phone: mob(2) }]));
-    expect(refused).toMatchObject({ added: 0, duplicates: 0 }); expect(refused.invalid[0].why).toMatch(/Ask the Organizer or a Host to put them back/);
+    expect(refused).toMatchObject({ added: 0, duplicates: 1, invalid: [] });
     expect(rowsOf("SELECT status FROM person WHERE id=?", theirs.id)[0].status).toBe("removed");
     expect((await j(await add(t.master, [{ name: "D", phone: mob(2) }]))).added).toBe(1); // the Organizer can
   });
@@ -435,7 +435,7 @@ describe("removing people", () => {
     expect(rowsOf("SELECT blocked FROM seat WHERE seq=1")[0].blocked).toBe(1);
     const claim = await call("POST", "/api/z/PPL-1/claims", { pid: asha.pid, claims: [{ pattern: "line", idx: 4 }] }, undefined, DURING);
     expect(claim.status).toBe(403); expect((await j(claim)).code).toBe("removed");
-    expect((await j(await call("GET", `/api/z/PPL-1/me?pid=${asha.pid}`))).state).toBe("removed");
+    expect((await j(await call("GET", `/api/z/PPL-1/me?pid=${asha.pid}&device=${dev(1)}`))).state).toBe("removed");
     const back = await join("PPL-1", { token: tokenOf(p.link), device: dev(1) }, DURING); expect(back.status).toBe(404);
     expect((await joinAs("PPL-1", 1, {}, DURING)).status).toBe(403);
     raw.prepare("INSERT INTO prize(eid,round,pattern,ordinal,seat) VALUES('PPL-1',1,'line',1,1)").run();
@@ -452,12 +452,12 @@ describe("export, privacy and cleanup", () => {
     expect(r.headers.get("content-type")).toContain("text/csv"); const csv = await r.text();
     expect(csv).toContain("Name,Mobile,Personal link,WhatsApp link,Status"); expect(csv).toContain("HYPERLINK(1),91" + mob(1)); expect(csv).toContain("https://bingo.test/j/"); expect(csv).toContain(",Invited");
   });
-  test("a Co-host adding a foreign number the Organizer removed is told with ONE plus sign", async () => {
+  test("a Co-host adding a foreign number the Organizer removed", async () => {
     const t = await setup();
     const theirs = (await j(await add(t.master, [{ name: "U", phone: "+44 7911 123456" }]))).people[0];
     expect((await call("POST", `/api/z/PPL-1/people/${theirs.id}/remove`, {}, t.master)).status).toBe(200);
     const refused = await j(await add(t.cohost, [{ name: "U", phone: "+44 7911 123456" }]));
-    expect(refused.added).toBe(0); expect(refused.invalid[0].raw).toContain("+447911123456"); expect(refused.invalid[0].raw).not.toContain("++");
+    expect(refused).toMatchObject({ added: 0, duplicates: 1, invalid: [] });
   });
   test("deleting the guests' data (the 23-hour rule or on request) deletes people and waiting rows too", async () => {
     const t = await setup({ closed: true }); await add(t.master, [{ name: "A", phone: mob(1) }]); await joinAs("PPL-1", 5, { from: ORG_FROM });
@@ -483,5 +483,69 @@ describe("export, privacy and cleanup", () => {
     expect(lines.find((l) => l.includes("card 2"))).toContain("(admitted by Organizer)"); expect(lines.find((l) => l.includes("card 4"))).toContain("(removed)");
     // a guest's guest sits under the guest
     expect(lines.find((l) => l.includes("card 3"))!.indexOf("card 3")).toBeGreaterThan(lines.find((l) => l.includes("card 2"))!.indexOf("card 2"));
+  });
+});
+
+describe("participant details by role", () => {
+  const byName = (rows: any[], name: string) => rows.find((r) => r.name === name);
+  test("Co-host list view", async () => {
+    const t = await setup();
+    await add(t.cohost, [{ name: "Own", phone: mob(1) }]);
+    const code = fromCodeOf("c:" + rowsOf("SELECT substr(hash,1,7) h FROM organizer_key WHERE kind='cohost'")[0].h)!;
+    expect((await joinAs("PPL-1", 2, { from: code }, T + 1000)).status).toBe(200);
+    const mine = (await list(t.cohost)).people as any[];
+    expect(mine).toHaveLength(2);
+    expect(byName(mine, "Own").link).toBeTruthy();
+    const other = mine.find((r) => r.other);
+    expect(other).toMatchObject({ name: "", maskedPhone: "", link: null, waLink: null, status: "joined" });
+    expect((await call("POST", `/api/z/PPL-1/people/${other.id}/resend`, {}, t.cohost)).status).toBe(404); // only for rows they added
+    expect((await call("POST", `/api/z/PPL-1/people/${byName(mine, "Own").id}/resend`, {}, t.cohost)).status).toBe(200);
+    expect(byName((await list(t.master)).people, "G2")).toBeTruthy();
+  });
+  test("guest inviter list view", async () => {
+    const t = await setup({ invites: { on: true, per: 4 } });
+    const host = await j(await joinAs("PPL-1", 1));
+    const seat = Number(String(host.pid).split("x")[0]);
+    expect((await joinAs("PPL-1", 2, { from: seat }, T + 1000)).status).toBe(200);
+    const mine = (await list("", "PPL-1", `?me=${host.pid}&device=${dev(1)}`)).people as any[];
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ name: "", maskedPhone: "", link: null, waLink: null, other: true });
+  });
+  test("Co-host adding and putting back", async () => {
+    const t = await setup();
+    await add(t.master, [{ name: "Gone", phone: mob(5) }]);
+    const gone = (await list(t.master)).people[0];
+    await call("POST", `/api/z/PPL-1/people/${gone.id}/remove`, {}, t.master);
+    const again = await j(await add(t.cohost, [{ name: "Gone", phone: mob(5) }]));
+    expect(again).toMatchObject({ added: 0, duplicates: 1, invalid: [] });
+    await add(t.cohost, [{ name: "Mine", phone: mob(6) }]);
+    const own = (await list(t.cohost)).people[0];
+    await call("POST", `/api/z/PPL-1/people/${own.id}/remove`, {}, t.cohost);
+    expect((await j(await add(t.cohost, [{ name: "Mine", phone: mob(6) }]))).added).toBe(1);
+    expect((await list(t.cohost)).people[0]).toMatchObject({ name: "Mine", status: "invited" });
+    expect((await list(t.cohost)).people[0].other).toBeUndefined();
+  });
+  test("ticket status and invite count use the device id", async () => {
+    await setup({ invites: { on: true, per: 4 } });
+    const g = await j(await joinAs("PPL-1", 1));
+    for (const what of ["me", "invites"]) {
+      expect((await call("GET", `/api/z/PPL-1/${what}?pid=${g.pid}`)).status).toBe(403);
+      expect((await call("GET", `/api/z/PPL-1/${what}?pid=${g.pid}&device=${dev(9)}`)).status).toBe(403);
+      expect((await call("GET", `/api/z/PPL-1/${what}?pid=${g.pid}&device=${dev(1)}`)).status).toBe(200);
+    }
+  });
+});
+
+describe("ID look-up limit", () => {
+  test("limit per network", async () => {
+    await setup();
+    const st = await j(await handle(new Request("http://x/api/start", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "7.7.9.1" }, body: JSON.stringify({ email: "who@acme.com" }) }), env as Env, T));
+    await call("POST", "/api/z", { id: "WHO-1", startRound: START, callSeconds: 6, cap: 100, verify: "id", idKind: "emp" }, st.token);
+    await call("POST", "/api/z/WHO-1/publish", { email: "who@acme.com", phone: "98765 43210" }, st.token);
+    await add(st.token, [{ name: "Listed", empId: "E100" }], "WHO-1");
+    const who = async (empId: string) => (await j(await call("POST", "/api/z/WHO-1/who", { empId, consent: consentFor("K4") }))).known;
+    for (let i = 0; i < 40; i++) expect(await who("E100")).toBe(true); // listed IDs
+    for (let i = 0; i < 30; i++) expect(await who("Z" + i)).toBe(false);
+    expect(await who("E100")).toBe(false);
   });
 });

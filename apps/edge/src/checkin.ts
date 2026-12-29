@@ -1,6 +1,6 @@
 // Present check-in (owner decision 2026-10-23): before a game, every participant marks themselves PRESENT, and only then does their card open.
 //   - Opens 5 minutes before the organizer's start time and stays open (a late joiner checks in at once). Until it is done the card is hidden and no claim is accepted.
-//   - The participant sees their Game ID, Participant ID and Card ID, checks their name and mobile number (confirm, or edit), reads who invited them (cannot be edited), and types the
+//   - The participant sees their Game ID, Participant ID and Card ID, checks their name and mobile number (confirm, or edit), and types the
 //     4-digit code shown on THEIR OWN card page. Each participant of a game has a different code (a keyed permutation of 0000-9999 over the card number: never two the same).
 //   - A game made before CHECKIN_FROM_MS is played the old way (no check-in), so games already running are not touched.
 //   - Evidence: the time of the check-in is kept with the winners record for 365 days (it shows the winner was present and passed the check); every other check-in record is deleted
@@ -77,11 +77,9 @@ export async function checkinRoute(c: Ctx): Promise<Response> {
   const opensMs = checkinOpensMs(c.startMs), open = now >= opensMs, presentMs = await presentMsOf(db, eid, who.seq);
   const pii = await openPii(env as any, who.pii);
   if (c.req.method === "GET") {
-    let invitedBy: string | null = null;
-    if (who.inv) { const up = await db.prepare("SELECT p.pii AS pii, p.name AS name FROM seat s JOIN participant p ON p.eid=s.eid AND p.pid=s.pid WHERE s.eid=? AND s.seq=?").bind(eid, who.inv).first<{ pii: string | null; name: string | null }>(); const upii = up ? await openPii(env as any, up.pii) : null; invitedBy = (upii?.name || up?.name || `Card ${who.inv}`).toString().slice(0, 60); }
     return json({
       required: true, gameId: eid, participantId: pid, ticketId: ticketId(eid, who.seq), seat: who.seq, opensMs, open, present: presentMs !== null, presentMs,
-      name: pii?.name ?? who.name ?? "", mobile: pii?.phone ? "******" + String(pii.phone).slice(-4) : "", hasName: !!(pii?.name ?? who.name), hasMobile: !!pii?.phone, invitedBy, ...(open && presentMs === null ? { code: await codeFor(env, eid, who.seq) } : {}),
+      name: pii?.name ?? who.name ?? "", mobile: pii?.phone ? "******" + String(pii.phone).slice(-4) : "", hasName: !!(pii?.name ?? who.name), hasMobile: !!pii?.phone, ...(open && presentMs === null ? { code: await codeFor(env, eid, who.seq) } : {}),
     });
   }
   // ---- POST: the participant presses Submit ----

@@ -46,7 +46,7 @@ import { PAY_SCHEMA, issueDueInvoices, payRoute, retryOutbox, sendMail, freeLaun
 import { PACKS, price } from "../../../packages/shared/src/pricing";
 import { gamePayLink, payInfo } from "./pay-ai";
 import { PARTNER_SCHEMA, partnerRoute } from "./partners";
-import { HELPDESK_SCHEMA, HELPER_MANUAL_NOTE, helpdeskCloseStatements, helpdeskRoute, helpdeskSweep, isDeskKeyId, isHelperKey, noteHelperGame } from "./helpdesk";
+import { HELPDESK_SCHEMA, HELPER_MANUAL_NOTE, helpdeskCloseStatements, helpdeskRoute, helpdeskSweep, isDeskKeyId, isHelperKey, noteHelperGame, deskGames, deskMayCall } from "./helpdesk";
 import { legacyEmpFor } from "./empid";
 import { waitingNetworkOver, anyoneHoldsIdHash, EMP_CLEAN_FROM_MS, normEmp, normId, badIdMessage, empHashOf, verifyOf, keptPhone, phoneDigits, cleanName as cleanPersonName, PEOPLE_SCHEMA, COHOST_FROM, HOST_FROM, ORG_FROM, COHOST_LIMIT_DEFAULT, COHOST_LIMIT_MIN, COHOST_LIMIT_MAX, WAITING_MAX, addWaiting, chainOf, cleanPhone, fromCodeOf, inviterOf, joinLinkPage, limitOfInviter, listCount, parseFrom, peopleRoute, personByEmpId, personByPhone, personByToken, srcOf, waitingWho, type PersonRow } from "./people";
 import { consolePaidRoute, consolePayInfoRoute, consoleBridgeRoute, consoleOrigin, homeOrigin, legacyPayGate, oldPayLinkRedirect, loginGate, openGamesAllowed, LIST_ONLY_MSG, type ConsoleEnv } from "./console-pay";
@@ -647,6 +647,7 @@ async function signInResult(env: Env, req: Request, acct: { org: string } | null
 
 import { transientDb } from "./transient";
 import { netHash } from "./net-hash";
+import { ipGroup } from "./ipkey";
 import { CLAIM_TRACKING_MAX_CAP } from "./report-log";
 export { transientDb };
 /** Retry settings of a join; the tests set baseMs to 0 so they do not wait. */
@@ -832,7 +833,7 @@ function d1kv(env: Env): KV { return {
   put: async (k, v) => { await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k, v).run(); },
 }; }
 
-interface Auth { consoleBy?: string; plat: boolean; org: string | null; kind: "platform" | "master" | "ai" | "host" | "cohost" | null; viaLink?: boolean; eid?: string | null; /** a key the master console made (console-adapter.ts consoleMade) */ console?: boolean; /** the console's key for a game that is over: reads that game's results and nothing else */ reportOnly?: boolean; /** A Host: the identity the key belongs to and whether the first-open setup (confirmed e-mail + mobile) is finished. */ hid?: string; hostReady?: boolean ; temp?: boolean ; /** The 30-minute key of the Help Desk one-tap publish approval (organizer_key.created_by = 'dp'): it publishes ONE game and does nothing else (see route()). */ pubOnly?: boolean }
+interface Auth { consoleBy?: string; plat: boolean; org: string | null; kind: "platform" | "master" | "ai" | "host" | "cohost" | null; viaLink?: boolean; eid?: string | null; /** a key the master console made (console-adapter.ts consoleMade) */ console?: boolean; /** the console's key for a game that is over: reads that game's results and nothing else */ reportOnly?: boolean; /** A Host: the identity the key belongs to and whether the first-open setup (confirmed e-mail + mobile) is finished. */ hid?: string; hostReady?: boolean ; temp?: boolean ; /** The 30-minute key of the Help Desk one-tap publish approval (organizer_key.created_by = 'dp'): it publishes ONE game and does nothing else (see route()). */ pubOnly?: boolean; /** Help Desk Host (helpdesk.ts deskMayCall). */ desk?: boolean }
 /** Who this Host is, for the records above: the Host's identity, and for a console-made key the person the console made it for. */
 async function hostRefOf(a: Auth, req: Request): Promise<HostRef> {
   const hid = a.hid ?? (await sha("key|" + (req.headers.get("x-organizer") || (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, ""))));
@@ -861,7 +862,7 @@ async function authOfKey(env: Env, presented: string, now: number, gated = false
     if (!hs.usable) return { plat: false, org: null, kind: null };
     // the 24-hour Host AI-link key (cth_, mailed to the Organizer for an outside AI chat) has an expiry and no first-open record: it must never be able to finish a Host setup and turn itself into a lasting key
     const temp = row.expires_ms != null && !row.host_id && !(await hostStateRow(env.DB, kh));
-    return { plat: false, org: row.org, kind: "host", eid: row.eid ?? null, hid: hs.hid, hostReady: hs.ready, ...(temp ? { temp: true } : {}) };
+    return { plat: false, org: row.org, kind: "host", ...(row.created_by === "d" ? { desk: true } : {}), eid: row.eid ?? null, hid: hs.hid, hostReady: hs.ready, ...(temp ? { temp: true } : {}) };
   }
   return { plat: false, org: row.org, kind: row.kind, eid: row.eid ?? null, ...(row.kind === "master" && row.created_by === "dp" ? { pubOnly: true } : {}) };
 }
@@ -974,6 +975,8 @@ async function route(req: Request, env: Env, now: number): Promise<Response> {
   const a = await authOf(req, env, now);
   if (a.console && a.eid && !a.reportOnly && !scopedKeyMayCall(a.eid, req.method, new URL(req.url).pathname)) return json({ error: "This sign-in is for one game only. Open the console to see your other games." }, 403);
   if (a.reportOnly && !reportKeyMayCall(a.eid as string, req.method, new URL(req.url).pathname)) return json({ error: "This game is over: this sign-in only shows its results.", code: "results-only" }, 403);
+  // Help Desk Hosts work on the games they prepared (helpdesk.ts).
+  if (a.desk && !(await deskMayCall(env.DB, await deskGames(env.DB, a.hid!), req))) return json({ error: "Not allowed." }, 403);
   if (a.kind === "host" && req.headers.get("x-cb-link") === "1") a.viaLink = true; // a Host's AI work link keeps the narrow rights
   if (a.viaLink && /^\/api\/(payments\/|org\/(team|cohost))/.test(new URL(req.url).pathname)) return json({ error: "A Host's AI assistant cannot pay or manage the team. The Host does this in their own console.", code: "ai-not-allowed" }, 403); // paying and who is on the team are for people
   if (a.pubOnly) { // the Help Desk approval key (30 minutes) does only what the one-tap page needs: publish the approved game, and the key check (GET /api/whoami)
@@ -1340,6 +1343,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       env.DB.prepare("UPDATE organizer_key SET hash=?, host_id=?, created_ms=? WHERE hash=?").bind(nh, nh, now, hr.hash),
       env.DB.prepare("INSERT INTO host_state(host_id,org,link_exp_ms,mobile_ok) VALUES(?,?,?,?) ON CONFLICT(host_id) DO NOTHING").bind(hr.hash, a.org, now + HOST_LINK_TTL_MS, hr.pii ? 1 : 0),
       env.DB.prepare("UPDATE host_state SET host_id=?, link_exp_ms=?, spent=0, pend_hash=NULL, pend_sealed=NULL WHERE host_id=?").bind(nh, now + HOST_LINK_TTL_MS, hr.hash),
+      env.DB.prepare("UPDATE helpdesk_link SET host_hash=? WHERE host_hash=?").bind(nh, hr.hash),
     ]);
     const lGame = await ownGameId(env, a.org, lb?.e);
     const lOrigin = (env as PayEnv).PUBLIC_ORIGIN ?? new URL(req.url).origin, lLink = `${lOrigin}/zc.html?k=${nk}${lGame ? "&e=" + encodeURIComponent(lGame) : ""}`;
@@ -1672,7 +1676,8 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       ? env.DB.prepare("SELECT e.id, e.created_ms, e.start_round, e.call_seconds, e.closed, (e.pack=0) AS draft, (e.pack=0 AND e.cancelled_ms IS NULL AND e.unplayed_ms IS NULL AND NOT EXISTS (SELECT 1 FROM kv WHERE k='pub/'||e.id)) AS deletable, (SELECT COUNT(*) FROM participant p WHERE p.eid=e.id) AS participants, CASE WHEN json_valid(e.config) THEN json_extract(e.config,'$.name') END AS name FROM engagement e WHERE e.is_test=? ORDER BY e.created_ms DESC LIMIT 50").bind(url.searchParams.get("mode") === "test" ? 1 : 0) // the owner's list shows real engagements unless the test ones are asked for
       : env.DB.prepare("SELECT e.id, e.created_ms, e.start_round, e.call_seconds, e.closed, (e.pack=0) AS draft, (e.pack=0 AND e.cancelled_ms IS NULL AND e.unplayed_ms IS NULL AND NOT EXISTS (SELECT 1 FROM kv WHERE k='pub/'||e.id)) AS deletable, (SELECT COUNT(*) FROM participant p WHERE p.eid=e.id) AS participants, CASE WHEN json_valid(e.config) THEN json_extract(e.config,'$.name') END AS name FROM engagement e WHERE e.org=? ORDER BY e.created_ms DESC LIMIT 50").bind(a.org);
     const r = await q.all<any>();
-    return json({ engagements: (r.results ?? []).map((x: any) => ({ ...x, startsAtIST: istTime(roundMs(x.start_round)) })), retentionDays: RETENTION_DAYS });
+    const only = a.desk ? await deskGames(env.DB, a.hid!) : null; // Help Desk Hosts: their games
+    return json({ engagements: (r.results ?? []).filter((x: any) => !only || only.includes(x.id)).map((x: any) => ({ ...x, startsAtIST: istTime(roundMs(x.start_round)) })), retentionDays: RETENTION_DAYS });
   }
   if (req.method === "POST" && p === "/api/inbound-email") { // the mail service forwards e-mail sent to our address; a deletion request counts only from the organizer's registered address
     if (!(env.INBOUND_SECRET ?? "").trim() || (req.headers.get("x-inbound-secret") ?? "").trim() !== (env.INBOUND_SECRET ?? "").trim()) return deny(a);
@@ -1855,8 +1860,15 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (vf.mode !== "mobile" && String(b?.empId ?? "").trim() !== "" && id === null) return json({ error: badIdMessage(b?.empId, vf.idKind, (e as any)?.created_ms), code: "bad-id" }, 400); // the same plain refusal as the join path
     if (vf.mode === "mobile" || !id) return json({ known: false });
     const ck = consentMissing(b, "K4"); if (ck) return ck;
-    const hit = await personByEmpId(env, eid!, id, legacyEmpFor(b?.empId, e)); // the cleaned form first, then (an older game only) the form an older release stored
-    return json({ known: !!hit && hit.status !== "removed" });
+    // Limit on repeated look-ups from one network: 30 per 10 minutes.
+    // A place is taken before the look-up and handed back for a listed ID.
+    const tries = `idmiss/${eid}/who/${new Date(now).toISOString().slice(0, 15)}/${(await netHash(env, "jip", ipGroup(req.headers.get("cf-connecting-ip")))).slice(0, 16)}`;
+    const took = ((await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,'1') ON CONFLICT(k) DO UPDATE SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) WHERE CAST(v AS INTEGER) < 30").bind(tries).run()) as any)?.meta?.changes;
+    if (!took) return json({ known: false });
+    const hit = await personByEmpId(env, eid!, id, legacyEmpFor(b?.empId, e)); // the cleaned form first, then an older stored form
+    const known = !!hit && hit.status !== "removed";
+    if (known) await env.DB.prepare("UPDATE kv SET v=CAST(CAST(v AS INTEGER)-1 AS TEXT) WHERE k=?").bind(tries).run();
+    return json({ known });
   }
   if (action === "join" && req.method === "POST") {
     if (hostCallOn(e) && url.searchParams.get("hc") !== "1") return json({ error: RELOAD_MSG, code: "reload" }, 423); // a saved page from before 1.13.0 cannot follow the Host
@@ -2286,6 +2298,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const pid = url.searchParams.get("pid") ?? "";
     const me = await env.DB.prepare("SELECT seq, role, inv, blocked FROM seat WHERE eid=? AND pid=?").bind(eid, pid).first<{ seq: number; role: string | null; inv: number | null; blocked: number | null }>();
     if (!me) return json({ error: "Not a participant of this game." }, 403);
+    if (!(await deviceMatches(env, eid!, pid, url.searchParams.get("device") || req.headers.get("x-ct-dev")))) return json({ error: "This ticket belongs to another phone.", code: "other-phone" }, 403);
     const c = cfgOf(e).invites;
     const used = Math.max((await env.DB.prepare("SELECT COUNT(*) AS c FROM seat WHERE eid=? AND inv=?").bind(eid, me.seq).first<{ c: number }>())?.c ?? 0, await listCount(env.DB, eid!, "s:" + me.seq)); // people on their list (joined or not) or seats under them
     return json({ on: !!c?.on, per: c?.per ?? 0, used, unlimited: !!me.role, canInvite: !me.blocked && (!!me.role || me.inv === null), seat: me.seq, cats: c?.cats ?? [], removed: !!me.blocked, whoCanJoin: e.closed ? "list" : "anyone" });

@@ -184,7 +184,7 @@
     if (DEMO || !v.pid || performance.now() - ME.at < 90000 + (Math.floor(performance.now()) % 30000)) return;
     ME.at = performance.now();
     try {
-      const r = await api("GET", `/api/z/${EID}/me?pid=${encodeURIComponent(v.pid)}`);
+      const r = await api("GET", `/api/z/${EID}/me?pid=${encodeURIComponent(v.pid)}&device=${encodeURIComponent(myDevice())}`);
       ME.loaded = true; ME.removed = r.removed === true || r.state === "removed"; ME.canInvite = r.canInvite === true; ME.per = Number(r.per) || 0; ME.used = Number(r.used) || 0; ME.role = r.role || null;
       if (ME.removed) paint();
     } catch (e) {
@@ -497,7 +497,7 @@
   async function loadInvites(v) {
     if (!v.pid || !(v.cfg.invites && v.cfg.invites.on) || performance.now() - inviteAt < 45000) return;
     inviteAt = performance.now();
-    try { inviteInfo = await api("GET", `/api/z/${EID}/invites?pid=${encodeURIComponent(v.pid)}`); } catch { /* shown next time */ }
+    try { inviteInfo = await api("GET", `/api/z/${EID}/invites?pid=${encodeURIComponent(v.pid)}&device=${encodeURIComponent(myDevice())}`); } catch { /* shown next time */ }
   }
   const inviteLink = (v) => `${location.origin}/z.html?e=${encodeURIComponent(EID)}&from=${seatOf(v.pid)}${inviteCat ? "&c=" + encodeURIComponent(inviteCat) : ""}`;
   function inviteCard(v) {
@@ -550,7 +550,7 @@
       return `<div class="zrow zmi"><span>${esc(p.name || "Guest")}<br><small class="zsmall" style="margin:0">${IO ? "" : esc(p.maskedPhone || "") + " · "}${gone ? "Removed" : p.status === "joined" ? "Joined" : "Invited"}</small></span>
         <span class="zmia">${!gone && p.status !== "joined" && wa ? `<a class="zbtn s" target="_blank" rel="noopener" href="${esc(wa)}" style="text-decoration:none;display:inline-flex;align-items:center">Send on WhatsApp</a>` : ""}
         ${!gone && p.status !== "joined" && IO && p.link ? `<button class="zbtn s alt" type="button" data-micopy="${esc(p.link)}">Copy link</button>` : ""}
-        ${!gone && p.status !== "joined" && !IO ? `<button class="zbtn s alt" type="button" data-mire="${esc(p.id)}">Send a new link</button>` : ""}
+        ${!gone && !p.other && p.status !== "joined" && !IO ? `<button class="zbtn s alt" type="button" data-mire="${esc(p.id)}">Send a new link</button>` : ""}
         ${!gone && !started ? (MI.ask === p.id ? `<button class="zbtn s" type="button" data-miyes="${esc(p.id)}">Yes, remove</button><button class="zbtn s alt" type="button" data-mino="1">No</button>` : `<button class="zbtn s alt" type="button" data-mirm="${esc(p.id)}">Remove</button>`) : ""}</span></div>`;
     }).join("");
     return `<div class="zcard zinvite" id="mine"><h2>${IO ? "Bring your family" : "My invites"}</h2>${IO ? `<p class="zsmall" style="margin:0 0 4px">Add family members by name. They join under your Employee, Associate, Vendor or Member ID, and you confirm them.</p>` : ""}<p class="zsmall" style="margin:0 0 8px">${counter}</p>${rows}
