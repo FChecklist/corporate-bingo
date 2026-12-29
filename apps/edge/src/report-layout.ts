@@ -15,7 +15,7 @@ export interface ReportData {
   /** The organizer's time zone (an IANA name); India time when absent. */ tz?: string;
   engagementId: string; organizerEmail: string; sentAtMs: number;
   scheduledMs: number; firstNumberMs: number; endMs: number; endReason: string; wasHeld: boolean;
-  rounds: number; callSeconds: number; hostCalled?: boolean; ticketsPerPerson: number; cap: number; inviteOnly: boolean; numbersCalled: number;
+  rounds: number; callSeconds: number; hostCalled?: boolean; noNumberCalled?: boolean; ticketsPerPerson: number; cap: number; inviteOnly: boolean; numbersCalled: number;
   people: ReportPerson[];
   prizes: ReportPrize[];
   lucky: { title: string; winners: ReportWinner[] }[];
@@ -69,7 +69,7 @@ export function layoutReport(d: ReportData): Uint8Array {
   pdf.h1("1. The game");
   pdf.table([{ head: "Item", width: 32 }, { head: "Detail", width: 78 }], [
     ["Scheduled time you gave", istFull(d.scheduledMs, d.tz)],
-    ["First number called", d.wasHeld ? "The game did not start (see note below)" : istFull(d.firstNumberMs, d.tz) + "  (2 minutes after the scheduled time)"],
+    ["First number called", d.wasHeld ? "The game did not start (see note below)" : d.noNumberCalled ? "No number was called" : istFull(d.firstNumberMs, d.tz) + (d.hostCalled ? "" : "  (2 minutes after the scheduled time)")],
     ["Game ended", `${istFull(d.endMs, d.tz)}`],
     ["How it ended", d.endReason],
     ["Playing time", d.wasHeld ? "-" : dur(d.endMs - d.firstNumberMs)],

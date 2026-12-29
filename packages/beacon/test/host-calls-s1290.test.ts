@@ -6,11 +6,12 @@ import { sha256 } from "@noble/hashes/sha256";
 import { type Env } from "../../../apps/edge/src/worker";
 import { handle } from "../../../apps/edge/test/with-terms";
 import { makeD1 } from "../../../apps/edge/test/d1-sqlite";
-import { HOST_CALL_FROM_MS } from "../../../apps/edge/src/hostcall";
+import { HOST_CALL_FROM_MS, hostEndWords } from "../../../apps/edge/src/hostcall";
+import { gameLogEvents } from "../../../apps/edge/src/gamelog";
 import { setDrandFetchForTests } from "../../../apps/edge/src/lifecycle";
 import { PhoneRuntime, type PhoneDeps } from "../src/phone-runtime";
 import { completionIndexKey, fateOf, ticketsFor } from "../src/game";
-import { GRACE_ROUNDS } from "../src/config";
+import { GRACE_ROUNDS, HOST_CALL_MAX } from "../src/config";
 import { NEXT_REFUSALS, nextMessage, publicKeyFromSecret, readPublished, signControlWithSecret, type ControlAction, type KV } from "../src/control";
 import { deriveCalls, roundAt, roundTimeMs, type Fetcher, type Round } from "../src";
 
@@ -129,6 +130,24 @@ describe("a press is bound to the present moment", () => {
   });
 });
 
+describe("the report and the game log count what was really called", () => {
+  test("a game left after 3 presses, or ended by the organizer, never says all numbers were called", () => {
+    expect(hostEndWords(3, 1, false, false)).toBe("The game was closed after 3 numbers had been called: no further number was pressed for.");
+    expect(hostEndWords(0, 1, false, false)).toMatch(/without any number being called/);
+    expect(hostEndWords(1, 1, true, false)).toBe("The organizer ended the game after 1 number had been called.");
+    expect(hostEndWords(75, 1, false, false)).toBe("All 75 numbers were called.");
+    const nextRounds = [START, START + 4, START + 8], at = (r: number) => roundTimeMs(r);
+    const base = { id: EID, startRound: START - GRACE_ROUNDS, callSeconds: 9, rounds: 1, breaks: [], winners: [], lines: { line: 2, blackout: 1 }, hostCalled: true, endSrc: "schedule" };
+    for (const stopRound of [null, START + 20]) {
+      const ev = gameLogEvents({ ...base, st: { intervals: [], stopRound, host: true, nextRounds } as any, endMs: at(START + 20) + 60_000 });
+      expect(ev.filter((e) => e.kind === "call")).toHaveLength(3);
+      const end = ev.find((e) => e.kind === "end")!.text;
+      expect(end).toContain("after 3 numbers had been called");
+      expect(end).not.toMatch(/All 75|All prizes/);
+    }
+  });
+});
+
 describe("old saved pages, limits and other games", () => {
   test("a page that does not say it understands presses cannot join and is told to hold", async () => {
     await setup(NEW);
@@ -140,11 +159,14 @@ describe("old saved pages, limits and other games", () => {
     const fresh = await j(await call("GET", `/api/z/${EID}/control?hc=1`));
     expect(fresh.locked).toBeUndefined(); expect(fresh.callMode).toBe("host");
   });
-  test("up to 1,000 people; only new games; the default game is as before", async () => {
-    const big = await setup(NEW, { cap: 1001 });
-    expect(big.status).toBe(409);
-    expect((await setup(NEW, { cap: 1000 })).status).toBe(200);
-    expect((await call("PATCH", `/api/z/${EID}/settings`, { cap: 1001 }, PLAT)).status).toBe(409);
+  test("up to 100 people (free Workers plan); only new games; the default game is as before", async () => {
+    expect(HOST_CALL_MAX).toBe(100);
+    const big = await setup(NEW, { cap: 101 });
+    expect(big.status).toBe(409); expect((await j(big)).error).toMatch(/Games above 100 people are called by the game itself/);
+    expect((await setup(NEW, { cap: 100 })).status).toBe(200);
+    expect((await call("PATCH", `/api/z/${EID}/settings`, { cap: 101 }, PLAT)).status).toBe(409);
+    expect((await setup(NEW, { cap: 500, callMode: "auto" })).status).toBe(200); // automatic games are not limited by this
+    expect((await call("PATCH", `/api/z/${EID}/settings`, { callMode: "host" }, PLAT)).status).toBe(409);
     expect((await setup(OLD)).status).toBe(409);
     expect((await setup(OLD, { callMode: "auto" })).status).toBe(200);
     expect((await call("PATCH", `/api/z/${EID}/settings`, { callMode: "host" }, PLAT)).status).toBe(409);

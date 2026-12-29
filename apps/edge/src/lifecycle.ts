@@ -19,7 +19,7 @@ import { sweepVisits } from "./visits";
 import { claimPressOn, settlePressed } from "./claimpress";
 import { closeAuditFor, isHeld, shredParticipantAudit } from "./audit";
 import { GRACE_ROUNDS, INVITE_CATEGORIES, PRIZE_HOUSES, validateCfg, keysInPlay, linesFor, type EngagementCfg, type PatternKey } from "../../../packages/beacon/src/config";
-import { HOST_IDLE_MS, hostCallOn } from "./hostcall";
+import { HOST_IDLE_MS, hostCallOn, hostEndWords } from "./hostcall";
 import { emptyHostState, type ControlState } from "../../../packages/beacon/src/control";
 import { callRoundR, luckyRound } from "../../../packages/beacon/src/game";
 import { fetchRound } from "../../../packages/beacon/src/index";
@@ -385,13 +385,24 @@ async function baseData(env: LifeEnv, e: any, cfg: EngagementCfg, sch: Awaited<R
   const lucky = cfg.breaks.filter((b) => b.kind === "lucky").map((b, i) => ({ title: b.title, winners: wrows.filter((w: any) => w.pattern === "lucky" && w.ordinal === i + 1).map(winnerOf) }));
   const held = e.pack === 0;
   const early = !held && endMs < (await endBoundMs(env, e)) - 5 * 60_000;
+  // host-called: the report counts the presses that were really made before the end, never the schedule
+  const host = hostCallOn(e);
+  const pressed = host ? (sch.st?.nextRounds ?? []).filter((r) => roundMs(r) <= endMs && (sch.signedStop === null || r < sch.signedStop)) : [];
+  const stoppedByOrganizer = sch.signedStop !== null && roundMs(sch.signedStop) <= endMs + 60_000;
+  const lastRoundNo = Math.max(1, Math.ceil(pressed.length / 75));
+  const everyPrize = prizes.filter((p) => p.round === cfg.rounds).every((p) => p.winners.length > 0);
+  const hostFacts = host && !held ? {
+    hostCalled: true, endReason: hostEndWords(pressed.length, cfg.rounds, stoppedByOrganizer, everyPrize), numbersCalled: pressed.length - (lastRoundNo - 1) * 75,
+    firstNumberMs: pressed.length ? roundMs(pressed[0]!) : first, ...(pressed.length ? {} : { noNumberCalled: true }), timeline: st.tl.filter((t) => t.atMs > 0),
+  } : {};
   return {
     engagementId: eid, organizerEmail: email, sentAtMs: sentAt, scheduledMs: roundMs(e.start_round), firstNumberMs: first, endMs, wasHeld: held,
     endReason: held ? "The game did not start." : early ? "Every prize was awarded, so the game ended early." : "All numbers were called (or the organizer ended the game).",
-    rounds: cfg.rounds, callSeconds: e.call_seconds, ...(cfg.callMode === "host" && hostCallOn(e) ? { hostCalled: true } : {}), ticketsPerPerson: cfg.tickets, cap: e.cap, inviteOnly: !!e.closed, numbersCalled: early ? Math.max(1, ...wrows.map((w: any) => (w.idx ?? 0) + 1)) : 75,
+    rounds: cfg.rounds, callSeconds: e.call_seconds, ticketsPerPerson: cfg.tickets, cap: e.cap, inviteOnly: !!e.closed, numbersCalled: early ? Math.max(1, ...wrows.map((w: any) => (w.idx ?? 0) + 1)) : 75,
     agg: st.agg, people: [], prizes, lucky, timeline: st.tl, breaks: cfg.breaks.map((b) => ({ after: b.after, kind: b.kind, title: b.title })),
     personalDeleteAtMs: personalDeleteAt(endMs), fullDeleteAtMs: fullDeleteAt(endMs), tz: cfg.tz,
     ...(cfg.brand ? { brand: { name: cfg.brand.name, ...(cfg.brand.logo ? { logo: cfg.brand.logo } : {}) } } : {}),
+    ...hostFacts,
   };
 }
 

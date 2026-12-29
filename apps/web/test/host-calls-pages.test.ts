@@ -63,6 +63,17 @@ describe("the console: who calls the numbers", () => {
   });
 });
 
+describe("the console: a manual start in a host-called game", () => {
+  test("the Start card does not say the game calls by itself", async () => {
+    const x = await setup("HCP-MAN", true);
+    expect((await x.w.api("POST", "/api/z/HCP-MAN/startmode", { startMode: "manual" }, x.token)).status).toBe(200);
+    const c = await consolePage(x, "HCP-MAN");
+    await openStep(c, 9);
+    await c.waitFor((t) => /You press Start/.test(t) && /presses Next number for each number/.test(t), 20_000);
+    expect(c.text()).not.toMatch(/calls the numbers by itself/);
+  });
+});
+
 describe("Game day and the big screen", () => {
   test("the button is off before the start; a press releases one number; the big screen waits for the host and then shows it", async () => {
     const x = await setup("HCP-DAY", true);
