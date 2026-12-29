@@ -20,6 +20,8 @@ const GOOD: Record<string, [number, number]> = { LCP: [2500, 4000], INP: [200, 5
 export const onRequest = async ({ request, env }: { request: Request; env: Env }) => {
   const url = new URL(request.url);
   if (request.method === "POST") {
+    // Global Privacy Control or Do Not Track: nothing is stored, whatever the page sent.
+    if (request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1") return new Response(null, { status: 204 });
     let body: any;
     try { body = await request.json(); } catch { return new Response(null, { status: 204 }); }
     const ev = Array.isArray(body?.e) ? body.e.slice(0, 30) : [];

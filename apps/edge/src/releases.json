@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.13.5",
+    "date": "2026-12-29",
+    "time": "19:59",
+    "commit": "unverified",
+    "title": "Privacy signals",
+    "changes": [
+      "Page and speed measurements now respect Global Privacy Control and Do Not Track."
+    ]
+  },
+  {
     "version": "1.13.4",
     "date": "2026-12-29",
     "time": "15:32",

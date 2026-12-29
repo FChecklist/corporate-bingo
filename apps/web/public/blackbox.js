@@ -101,7 +101,7 @@
     try { var q = JSON.parse(localStorage.getItem(QKEY) || "[]"); if (!q.length) return; localStorage.removeItem(QKEY); q.forEach(function (b) { var ok = false; try { ok = navigator.sendBeacon && navigator.sendBeacon("/api/blackbox", new Blob([b], { type: "application/json" })); } catch (e) {} if (!ok) queue(b); }); } catch (e) {}
   }
   function endSummary(v) { // a device that had errors during this game, and one device in twenty that had none, tells how the game went from its own side
-    if (!errorsInGame && Math.random() > 0.05) return;
+    if (!errorsInGame && (navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || window.doNotTrack === "1" || Math.random() > 0.05)) return; // no usage sample under a privacy signal
     report("game-end", errorsInGame ? "warn" : "info", "game ended on this device: " + errorsInGame + " error(s)", "", { calls: v && v.log ? v.log.length : 0, offlineSec: Math.round((offlineMs + (offlineSince ? Date.now() - offlineSince : 0)) / 1000), openSec: Math.round((Date.now() - T0) / 1000) });
   }
 
