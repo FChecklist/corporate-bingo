@@ -43,7 +43,7 @@ describe("a join that times out is asked again by itself (found on the real site
   test("the first join call fails with no answer at all; the page retries on its own and the person gets the card", async () => {
     const o = await organizer(); await published(o, "UI-RETRY");
     let calls = 0;
-    const p = await phoneAt(o, "/z?e=UI-RETRY", (win) => { const real = win.fetch.bind(win); win.fetch = (u: any, init?: any) => { if (/\/join$/.test(String(u)) && (init?.method ?? "GET") === "POST" && ++calls === 1) return Promise.reject(new TypeError("fetch failed")); return real(u, init); }; });
+    const p = await phoneAt(o, "/z?e=UI-RETRY", (win) => { const real = win.fetch.bind(win); win.fetch = (u: any, init?: any) => { if (/\/join(\?|$)/.test(String(u)) && (init?.method ?? "GET") === "POST" && ++calls === 1) return Promise.reject(new TypeError("fetch failed")); return real(u, init); }; });
     await typeJoin(p, "9812345678");
     await p.waitFor((x) => SEEN.test(x), 60000);
     expect(calls).toBeGreaterThanOrEqual(2); // the second call is the page's own retry

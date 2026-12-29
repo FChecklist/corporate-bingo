@@ -4,6 +4,7 @@
 // It is written ONCE, by the scheduled job, as soon as the game is over and before the report is built, so it exists whether or not an e-mail could be sent. It holds no personal data,
 // so it is kept as long as the game's winners record (until 00:00 IST at the end of the 365th day after the game) and goes with the rest of the game then. Organizer, Host and Co-host can read it.
 // The numbers themselves are not copied here: each call line names the PUBLIC round it was worked out from, and anyone can recompute the number from that public round.
+import { hostEndWords } from "./hostcall";
 import { callRoundR } from "../../../packages/beacon/src/game";
 import { GRACE_ROUNDS, PRIZE_HOUSES } from "../../../packages/beacon/src/config";
 import type { ControlState } from "../../../packages/beacon/src/control";
@@ -33,6 +34,7 @@ export interface LogInput {
   pauses?: ControlState["intervals"]; // the organizer's own pauses, without claim holds (st has both, for the call times); absent = st.intervals
   endMs: number; endSrc: string; winners: { round: number; pattern: string; ordinal: number; seat: number; idx: number | null }[];
   signed?: readonly { action: string; atBeaconRound: number; by?: "organizer" | "host" }[]; // REG-S1292: the signed Pause and Resume presses, so the log can name the role (never a person)
+  hostCalled?: boolean;
   lines: Record<string, number>; // prize lines per house (to say "2nd Line" only when there are several)
 }
 const ORDER = ["start", "restart", "call", "win", "pause", "stop", "end"];
@@ -42,7 +44,7 @@ export function gameLogEvents(g: LogInput): LogEvent[] {
   const tz = g.tz ?? DEFAULT_TZ, T = (ms: number) => zoneFull(ms, tz);
   const start = g.startRound + GRACE_ROUNDS, stride = g.callSeconds / 3;
   const ev: LogEvent[] = [];
-  ev.push({ at: roundMs(g.startRound), kind: "start", text: `Game ${g.id}: first number due at ${T(roundMs(start))}. A number every ${g.callSeconds} seconds${g.rounds > 1 ? `, ${g.rounds} rounds` : ""}.` });
+  ev.push({ at: roundMs(g.startRound), kind: "start", text: `Game ${g.id}: ${g.hostCalled ? "the first number can be called from" : "first number due at"} ${T(roundMs(start))}. ${g.hostCalled ? "The Host or the Organizer presses for each number" : `A number every ${g.callSeconds} seconds`}${g.rounds > 1 ? `, ${g.rounds} rounds` : ""}.` });
   const lastCallAt = new Map<number, number>(), counts = new Map<number, number>();
   for (let r = 1; r <= g.rounds; r++) {
     for (let k = 0; k < 75; k++) {
@@ -68,7 +70,10 @@ export function gameLogEvents(g: LogInput): LogEvent[] {
   }
   const lastRound = Math.max(1, ...[...counts.keys()]), made = counts.get(lastRound) ?? 0;
   const allCalled = g.rounds === [...counts.values()].filter((n) => n >= 75).length;
-  const why = stopped ? `The game was ended by the organizer after ${made} numbers.` : allCalled ? "All 75 numbers were called." : `All prizes were awarded after ${made} numbers.`;
+  // host-called: count the presses really made, and never claim more than happened
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  const everyPrize = Object.entries(g.lines).every(([k, n]) => g.winners.filter((w) => w.pattern === k && w.round === g.rounds).length >= n);
+  const why = g.hostCalled ? hostEndWords(total, g.rounds, stopped, everyPrize) : stopped ? `The game was ended by the organizer after ${made} numbers.` : allCalled ? "All 75 numbers were called." : `All prizes were awarded after ${made} numbers.`;
   ev.push({ at: g.endMs, kind: "end", text: `${why} The game ended at ${T(g.endMs)}.` });
   return ev.map((e, i) => ({ e, i })).sort((a, b) => a.e.at - b.e.at || ORDER.indexOf(a.e.kind) - ORDER.indexOf(b.e.kind) || a.i - b.i).map((x) => x.e);
 }

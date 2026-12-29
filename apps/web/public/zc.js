@@ -187,7 +187,7 @@
     const date = istDateStr(start), time = pad2(start.getUTCHours()) + ":" + pad2(start.getUTCMinutes());
     const nm = (c.name || "").trim();
     const f = { occ: nm ? (OCC.includes(nm) && nm !== "Other" ? nm : "Other") : "Team event", oname: nm && !OCC.includes(nm) ? nm : "", day: blank ? "" : dayOpts().some((d) => d[0] === date) ? date : "other", dayo: blank ? "" : date, time: blank ? "" : TIMES.some((x) => x[0] === time) ? time : "other", timeo: blank ? "" : time,
-      cap: String(inf.cap || 250), ver: c.verify === "id" || c.verify === "both" ? c.verify : "mobile", emp: !!c.employeesOnly, idk: c.idKind === "email" ? "email" : "emp", room: !!(inf.roomMode || c.roomMode), tix: String(t), mk: (inf.mark || c.mark) === "tap" ? "tap" : "auto", gj: inf.joinPhone === true || c.join === "phone" ? "phone" : "name", spd: String(inf.callSeconds || 12), rnd: String(c.rounds || 1), who: whoNow(),
+      cap: String(inf.cap || 250), ver: c.verify === "id" || c.verify === "both" ? c.verify : "mobile", emp: !!c.employeesOnly, idk: c.idKind === "email" ? "email" : "emp", room: !!(inf.roomMode || c.roomMode), tix: String(t), mk: (inf.mark || c.mark) === "tap" ? "tap" : "auto", gj: inf.joinPhone === true || c.join === "phone" ? "phone" : "name", spd: String(inf.callSeconds || 12), cm: inf.callMode === "host" ? "host" : "auto", rnd: String(c.rounds || 1), who: whoNow(),
       inv: !!(c.invites && c.invites.on), per: String((c.invites && c.invites.per) || 4), cats: ((c.invites && c.invites.cats) || ["family", "colleagues"]).slice(), bundle: "", hs: {}, ph: "",
       /* mark and join come from the game's own info: the cfg built from the people list does not carry them */ legacy: { tix: t !== 1, mk: (inf.mark || c.mark) === "tap", spd: inf.callSeconds && Number(inf.callSeconds) !== 12 ? String(inf.callSeconds) : "", gj: inf.joinPhone === true || c.join === "phone" } }; // B01: an older game that uses a non-default choice keeps seeing it; a new game never shows these four choices
     for (const [k] of HS) f.hs[k] = { on: false, n: 1, pt: "later", pd: "", orig: [] };
@@ -326,6 +326,8 @@
       + quiet(f, "tix", `<span class="zc-lbl zc-sec zc-sub">How the game runs</span>` + grp("tix", "Cards for each person (participant)", [["1", "1 card"], ["2", "2 cards (more chances)"]]))
       + quiet(f, "mk", grp("mk", "How the card marks the numbers", [["auto", "Automatically (squares light up)"], ["tap", "Tap to daub (guests tap the squares)"]])
       + small("Tap to daub is only the feeling of dabbing a card: the software always works out the winners, so a missed tap never loses a prize."))
+      + (S.info && S.info.hostCallAllowed ? (Number(f.cap) <= S.info.hostCallMax ? grp("cm", "Who calls the numbers?", [["auto", "Numbers come by themselves"], ["host", "You call the numbers"]]) : `<p class="zc-small" id="callhidden">Games above ${esc(S.info.hostCallMax)} people are called by the game itself.</p>`) : "")
+      + (f.cm === "host" && S.info && Number(f.cap) <= S.info.hostCallMax ? small("The Host or the Organizer presses Next number on Game day whenever they want a new number. Nobody can choose which number comes. Guests press Claim before the next number.") : "")
       + `<span class="zc-lbl">How do the numbers come?</span>` + wordsBox("callwords", CALL_WORDS(f.spd || 12)) + quiet(f, "spd", grp("spd", "Seconds between two numbers", spdOpts(f.spd, f.legacy && f.legacy.spd ? f.legacy.spd : "")))
       + `<div class="zc-hide" data-hidden="1">` + grp("rnd", "How many rounds (games in a row)?", [1, 2, 3, 4, 5].map((n) => [String(n), String(n)]))
       + small("One round is one full game of up to 75 numbers (it ends sooner when every prize is awarded). With 2 rounds, guests play two games one after the other. Brand moments and lucky draws run in round 1 only.") + `</div>` // owner rule 2026-10-27: hide, never disable, the rarely used choice: one game is one round (the choice and its server rule stay for old games)
@@ -447,7 +449,7 @@
     const prizes = (c.rewards || []).length, wait = (c.rewards || []).filter((r) => !r.text).length;
     const t = c.tickets, used = (c.opening || []).length + (c.breaks || []).length + (c.closing || []).length;
     const blankDate = S.cloneNew === eid && S.cloneDated !== eid;
-    const rows = [["Game", blankDate ? `${name}, date and time still to pick` : `${name}, ${when(inf.startMs)}`, 1], ["People and play", `Up to ${inf.cap}, ${t} card${t === 1 ? "" : "s"}, a number every ${inf.callSeconds} seconds, ${c.employeesOnly ? "only your employees" : whoNow() === "anyone" ? "anyone with the link" : "only people on a list"}${c.verify === "id" ? ", Employee, Associate, Vendor or Member ID" : c.verify === "both" ? ", mobile number and Employee, Associate, Vendor or Member ID" : ""}`, 2], ["Prizes", `${prizes} prize${prizes === 1 ? "" : "s"}${wait ? ` (${wait} to decide)` : ""}`, 3], ["Brand moments", `${used} of ${5 * t}`, 4]];
+    const rows = [["Game", blankDate ? `${name}, date and time still to pick` : `${name}, ${when(inf.startMs)}`, 1], ["People and play", `Up to ${inf.cap}, ${t} card${t === 1 ? "" : "s"}, ${inf.callMode === "host" ? "a Host or the Organizer presses for each number" : `a number every ${inf.callSeconds} seconds`}, ${c.employeesOnly ? "only your employees" : whoNow() === "anyone" ? "anyone with the link" : "only people on a list"}${c.verify === "id" ? ", Employee, Associate, Vendor or Member ID" : c.verify === "both" ? ", mobile number and Employee, Associate, Vendor or Member ID" : ""}`, 2], ["Prizes", `${prizes} prize${prizes === 1 ? "" : "s"}${wait ? ` (${wait} to decide)` : ""}`, 3], ["Brand moments", `${used} of ${5 * t}`, 4]];
     return rows.map((r) => `<div class="zc-rowl"><span><span class="zc-small zc-nomargin">${r[0]}</span><br>${esc(r[1])}</span>${lockedGame() ? "" : `<button type="button" class="zc-mini" data-open="${r[2]}" aria-label="Change ${esc(r[0])}">Change</button>`}</div>`).join("")
       + (wait ? `<p class="zc-small zc-warnt" id="unnamed" role="status"><b>${wait} prize${wait === 1 ? " has" : "s have"} no name yet:</b> ${(c.rewards || []).filter((r) => !r.text).map((r) => esc(lineLabel({ pattern: r.pattern, ordinal: r.ordinal, round: 1 }))).join(", ")}. A winner of ${wait === 1 ? "it" : "one of them"} would see no prize to collect. <button type="button" class="zc-mini" data-open="3" id="namethem">Name them now</button> You can still publish.</p>` : "");
   }
@@ -886,6 +888,29 @@
       ${small(`No one knows the next number: not the organizer, not the host, not even the software. Numbers come from a public random beacon. ${S.info && S.info.claimPress ? "A correct claim wins, and the first claim for a prize is the winner." : "Winners are confirmed when several phones agree."} Confirmed so far: ${(S.published || []).filter((r) => r.pattern !== "lucky").length}.`)}
       <button type="button" class="zc-mini" id="csv"${S.settledPreview.length && !S.shield ? "" : " disabled"}>Download report</button></div>`;
   }
+  /** Host-called game: the Next number button and, in plain words, why it can or cannot be pressed now. */
+  function nextCard() {
+    if (!S.info || S.info.callMode !== "host") return "";
+    const k = S.calls || { count: 0, total: 75, pending: false, stopped: false }, log = S.log || [], last = log.length ? log[log.length - 1] : "–";
+    const noKey = role() === "host" && !S.hostMain && !S.hostKeyOk;
+    const why = isCancelled() || k.stopped || S.locked ? (k.stopped || isCancelled() ? "The game is over." : "The game is held until it is paid for.")
+      : S.info.waitingStart ? "Press Start the game first." : !S.started ? "The game has not started yet."
+      : k.count >= k.total ? "Every number has been called." : S.control && S.control.pausedNow ? "Paused. Press Resume, then Next number."
+      : noKey ? "Waiting for the Organizer to approve your key. Ask them to open this game."
+      : S.pressing ? "Sending your press…" : k.pending ? "Your press is sent. The next number is on its way." : "";
+    return `<div class="zc-block" id="hostcall"><h3>Call the numbers</h3><p class="zc-small">${k.count} of ${k.total} called. Last number: <b id="hostlast">${esc(String(last))}</b></p><button type="button" class="zc-btn" id="nextnum" style="min-height:56px"${why ? " disabled" : ""}>Next number</button><p class="zc-small" id="hoststate" role="status">${esc(why || "Press when you are ready for the next number.")}${S.nextNote ? " " + esc(S.nextNote) : ""}</p><p class="zc-small">The number reaches every phone within about 15 seconds. Guests press Claim before the next number.</p></div>`;
+  }
+  async function pressNext() {
+    if (S.pressing) return;
+    S.pressing = true; S.nextNote = ""; redraw();
+    const au = { token: secret, base: BASE, prefix: "/api/z" };
+    try {
+      const r = role() === "host" && !S.hostMain ? await TBControl.hostPublish(eid, au, "next") : await TBControl.publish(eid, au, "next");
+      if (r.status !== 200) S.nextNote = (r.data && r.data.error) || "That press did not go through. Please press again.";
+    } catch (e) { S.nextNote = friendly(e); }
+    await refreshEng().catch(() => {});
+    S.pressing = false; redraw();
+  }
   function stepDay() {
     if (S.draft) return small("This opens when your game is published. Then you run the game from here: pause, resume, end, message your guests and hand over prizes.") + cont(9);
     const paused = S.control && S.control.pausedNow;
@@ -896,7 +921,7 @@
     const ctl = hk + by + rxs + `<div class="zc-block"><h3>Controls</h3><div class="zc-chips"><button type="button" class="zc-btn zc-btn-s" data-ctl="pause"${paused ? " disabled" : ""}>Pause</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" data-ctl="resume"${paused ? "" : " disabled"}>Resume</button><button type="button" class="zc-btn zc-btn-s zc-btn-bad" data-ctl="stop">End the game</button></div>
       ${small((S.cf ? `A pause reaches every phone about ${Math.max(10, Math.round(S.cf.leadRounds * 3 / 5) * 5)} seconds after you press it: phones check in on a timer, and larger games check less often so they stay within the system's daily limit.` : (S.info && S.info.cap > 2000 ? "Pause is available for games of up to 2,000 people. This one is larger, so it runs without it." : "Pause becomes available once this game is set up.")) + (paused ? " <b>Paused now.</b>" : "") + (S.ctlNote ? " " + esc(S.ctlNote) : ""))}</div>`;
     const board = `<div class="zc-block" id="gamedaybig"><h3>Big number board</h3><a class="zc-btn zc-btn-s" id="openbig9" href="${esc(bigLink())}" target="_blank" rel="noopener">Open the big number board</a> <button type="button" class="zc-mini" id="copybig9">Copy the big-screen link</button>${small("Every number called and the winners, for a TV or projector. No names. Open it on the laptop that is connected to the screen.")}</div>`; // B09: the organizer finds the board where the game is run
-    return ctl + board + shortWarn() + announceBlock() + statsBlock() + prizeBlock() + rewardsBlock() + luckyBlock() + playBlock() + cont(9);
+    return nextCard() + ctl + board + shortWarn() + announceBlock() + statsBlock() + prizeBlock() + rewardsBlock() + luckyBlock() + playBlock() + cont(9);
   }
 
   // ---------- step 10: after the game ----------
@@ -1073,9 +1098,9 @@
     const m = S.info && S.info.manualStart;
     if (!m || isCancelled() || didNotStart() || S.started) return "";
     const at = new Date(m.plannedStartMs), when = at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-    if (m.on && !m.waiting) return `<div class="zc-toast" role="status" id="startdone">Start was pressed. The first number comes about two minutes after the press.</div>`;
+    if (m.on && !m.waiting) return `<div class="zc-toast" role="status" id="startdone">Start was pressed. ${S.info.callMode === "host" ? "Press Next number for the first number from about two minutes after the press." : "The first number comes about two minutes after the press."}</div>`;
     if (m.closed) return `<div class="zc-alert" id="startcard"><h3>This game was not started</h3><p>Nobody pressed Start within ${m.windowHours} hours of the start time, so the game is closed as never started.</p></div>`;
-    if (m.waiting) return `<div class="zc-alert" id="startcard"><h3>You press Start</h3><p>Guests wait until you press Start. You can press it from <b>${esc(when)}</b>. The first number comes about two minutes later, and the game then calls the numbers by itself.</p><p class="zc-small">If nobody presses Start within ${m.windowHours} hours of that time, the game is closed as never started.</p>${S.unpaid ? `<p class="zc-small">Pay for the game first.</p>` : ""}<div class="zc-chips"><button type="button" class="zc-btn" id="startgame">Start the game</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="startauto">Start by itself at the time instead</button></div></div>`;
+    if (m.waiting) return `<div class="zc-alert" id="startcard"><h3>You press Start</h3><p>Guests wait until you press Start. You can press it from <b>${esc(when)}</b>. ${S.info.callMode === "host" ? "From about two minutes after that, the Host or the Organizer presses Next number for each number." : "The first number comes about two minutes later, and the game then calls the numbers by itself."}</p><p class="zc-small">If nobody presses Start within ${m.windowHours} hours of that time, the game is closed as never started.</p>${S.unpaid ? `<p class="zc-small">Pay for the game first.</p>` : ""}<div class="zc-chips"><button type="button" class="zc-btn" id="startgame">Start the game</button><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="startauto">Start by itself at the time instead</button></div></div>`;
     if (at.getTime() - Date.now() < 10 * 60000 && !S.draft) return "";
     return `<div class="zc-alert" id="startcard"><h3>How the game starts</h3><p>It starts by itself on <b>${esc(when)}</b>. If you would rather press Start yourself (games of up to ${m.maxPeople.toLocaleString("en-US")} people), choose it at least 10 minutes before that time.</p><div class="zc-chips"><button type="button" class="zc-btn zc-btn-s zc-btn-alt" id="startmanual">You press Start</button></div></div>`;
   }
@@ -1234,7 +1259,7 @@
   }
   S.pp = { list: null, err: "", limit: 0, common: "", me: null, waiting: null, approved: [], decided: [], confirm: "", sent: {}, sentFor: "", sum: "", wrong: [] };
   S.shield = ss.get("cbz-shield") === "1"; S.acctOpen = null; S.mkrole = "organizer"; S.screen = "";
-  const GROUPS = { 1: ["occ", "oname", "day", "dayo", "time", "timeo"], 2: ["cap", "tix", "spd", "rnd", "who", "inv", "per", "cats", "room"], 3: ["hs", "ph", "bundle"], 4: ["opN", "op", "midN", "mid", "clN", "cl", "lucky", "brand"] };
+  const GROUPS = { 1: ["occ", "oname", "day", "dayo", "time", "timeo"], 2: ["cap", "cm", "tix", "spd", "rnd", "who", "inv", "per", "cats", "room"], 3: ["hs", "ph", "bundle"], 4: ["opN", "op", "midN", "mid", "clN", "cl", "lucky", "brand"] };
   /** Brings the form in line with what the server holds, step by step, but never over a step the person has started changing (an AI may be changing the draft at the same time). */
   function syncForm() {
     const fresh = formFromServer();
@@ -1294,13 +1319,15 @@
       if (S.sum) { S.cfg.verify = S.sum.verify; S.cfg.employeesOnly = S.sum.employeesOnly; S.cfg.idKind = S.sum.idKind; S.cfg.idClean = S.sum.idClean; } // what a person must give is part of the saved game: step 2 opens on it and saves it back unchanged
       try { S.claims = (await call("GET", `/api/z/${eid}/claims`)).claims; } catch (e) { if (isOrg()) throw e; S.claims = []; }
       try { S.reqs = (await call("GET", `/api/z/${eid}/control/request`)).requests; } catch { S.reqs = []; }
-      if (!S.started && !S.draft) { try { const k = await TBControl.ensureKey(eid, { token: secret, base: BASE, prefix: "/api/z" }); if (!k.ok && !S.ctlNote) S.ctlNote = k.reason || ""; } catch { /* the pause is optional; the engagement does not depend on it */ } } // an engagement made by the AI has no pause key until the organizer opens it here
-      const cf0 = await fetch(BASE + `/api/z/${eid}/control`).then((r) => (r.ok ? r.json() : null)); const cf = cf0 && cf0.pubKey ? cf0 : null; // a held (unpaid) engagement answers {locked:true} with no signing key: that is not a pause file
+      if ((!S.started || S.info.callMode === "host") && !S.draft) { try { const k = await TBControl.ensureKey(eid, { token: secret, base: BASE, prefix: "/api/z" }); if (!k.ok && !S.ctlNote) S.ctlNote = k.reason || ""; } catch { /* the pause is optional; the engagement does not depend on it */ } } // an engagement made by the AI has no pause key until the organizer opens it here
+      const cf0 = await fetch(BASE + `/api/z/${eid}/control?hc=1`).then((r) => (r.ok ? r.json() : null)); const cf = cf0 && cf0.pubKey ? cf0 : null; // a held (unpaid) engagement answers {locked:true} with no signing key: that is not a pause file
       S.control = null; S.cf = cf; S.pausedBy = null; S.hostWait = null; S.hostKeyOk = false; S.hostMain = false;
       if (hostKeyOn() && cf) { const au = { token: secret, base: BASE, prefix: "/api/z" }; try { if (role() === "host") { S.hostMain = await TBControl.holdsMain(eid, cf.pubKey); if (!S.hostMain) { const o = await TBControl.hostOffer(eid, au); S.hostKeyOk = !!(o && o.approved); } } else if (isOrg()) S.hostWait = await TBControl.hostWaiting(eid, au); } catch { /* the Host key is optional */ } }
       const now = await latestRound();
       let st = null;
       if (cf) { st = ZG.resolveControl(ZG.cfgOf(cf), cf.messages, ZG.cleanHolds(cf.holds)); S.st = st; const org = ZG.resolveControl(ZG.cfgOf(cf), cf.messages); /* call times include claim holds; "Paused" and Resume are about the Organizer's or Host's own pause only */ S.control = { pausedNow: now !== null && org.intervals.some((i) => now >= i.start && now < i.end) }; if (S.control.pausedNow) { const pm = cf.messages.filter((m) => m.action === "pause" && m.atBeaconRound <= now).sort((x, y) => y.atBeaconRound - x.atBeaconRound || y.seq - x.seq)[0]; S.pausedBy = pm && pm.by === "host" ? "host" : "organizer"; } } else S.st = null;
+      const hostCalled = S.info.callMode === "host";
+      if (hostCalled && !st) S.st = st = ZG.emptyHostState(); // host-called, no key yet: nothing is called
       const stride = S.info.callSeconds / 3;
       const schedOf = (r) => Array.from({ length: 75 }, (_, k) => ZG.callRoundR(st, S.info.startRound + ZG.GRACE_ROUNDS, stride, S.cfg.breaks, r, k));
       S.started = !S.info.waitingStart && now !== null && now >= S.info.startRound + ZG.GRACE_ROUNDS;
@@ -1315,6 +1342,7 @@
         S.logs[r] = ZG.logFrom(ZG.roundEid(eid, r), sched.filter((x) => x !== null), S.store, upto.length);
       }
       S.store.verifySome(3);
+      if (hostCalled) { const nr = st.nextRounds || []; S.calls = { count: nr.length, total: 75 * S.cfg.rounds, pending: nr.length > 0 && now !== null && nr[nr.length - 1] > now, stopped: st.stopRound !== null }; }
       S.round = Math.max(1, ...Object.keys(S.logs).filter((r) => S.logs[r].length > 0).map(Number));
       S.log = S.logs[S.round] || [];
       const pids = S.people.map((p) => p.pid);
@@ -1433,7 +1461,7 @@
       const f = S.f;
       if (role() === "cohost") { markDone(n); return advance(n); }
       if (n === 1) { const name = f.occ === "Other" ? (f.oname || "").trim() : f.occ; if (!name) throw fieldErr("oname", "Please write a name for your game."); const ms = startOf(f); if (!(ms > Date.now())) { const dt = f.day === "other" ? f.dayo : f.day; if (dt < istDateStr(istNow())) throw fieldErr(f.day === "other" ? "dayo" : "day", "That day has already passed. Please choose a start time in the future, on today or a later day."); throw fieldErr(f.time === "other" ? "timeo" : "time", MSG_PAST); } const lastMs = S.info && S.info.moveUntilMs ? S.info.moveUntilMs - 1 : Date.now() + 30 * 86400000; if (ms > lastMs) throw fieldErr(f.day === "other" ? "dayo" : "day", S.info && S.info.moveUntilMs ? "Your credit and your game last 365 days from the payment, so a paid game can be moved to any day within 365 days of it. Please pick an earlier date." : "A game that is not paid for yet can start at most 30 days from today. Once it is paid, the Organizer can move it to any day within 365 days of the payment."); await call("PATCH", `/api/z/${eid}/settings`, { name, startRound: ZG.roundAt(ms), tz: TZ }); }
-      else if (n === 2) { { const c = Number(f.cap); if (!Number.isInteger(c) || c < 1) throw fieldErr("cap", "Please give the number of participants, for example 180."); if (c > 10000) throw fieldErr("cap", "For more than 10,000 participants, please write from the contact page and it will be arranged."); } if (f.inv && !f.cats.length) throw fieldErr("cats", "Pick at least one kind of guest."); await call("PATCH", `/api/z/${eid}/settings`, { cap: Number(f.cap), callSeconds: Number(f.spd), tickets: Number(f.tix), mark: f.mk === "tap" ? "tap" : "auto", join: f.gj === "phone" ? "phone" : "name", rounds: Number(f.rnd), whoCanJoin: "list", verify: "id", idKind: f.idk === "email" ? "email" : "emp", employeesOnly: f.inv ? false : !!f.emp, roomMode: !!f.room, invites: { on: !!f.inv, per: Number(f.per) || 4, cats: f.cats } }); } // 20 Nov 2026: every game is for the people on its list, by ID; an ID that is not listed waits for a yes
+      else if (n === 2) { { const c = Number(f.cap); if (!Number.isInteger(c) || c < 1) throw fieldErr("cap", "Please give the number of participants, for example 180."); if (c > 10000) throw fieldErr("cap", "For more than 10,000 participants, please write from the contact page and it will be arranged."); } if (f.inv && !f.cats.length) throw fieldErr("cats", "Pick at least one kind of guest."); await call("PATCH", `/api/z/${eid}/settings`, { cap: Number(f.cap), ...(S.info && S.info.hostCallAllowed ? { callMode: Number(f.cap) <= S.info.hostCallMax && f.cm === "host" ? "host" : "auto" } : {}), callSeconds: Number(f.spd), tickets: Number(f.tix), mark: f.mk === "tap" ? "tap" : "auto", join: f.gj === "phone" ? "phone" : "name", rounds: Number(f.rnd), whoCanJoin: "list", verify: "id", idKind: f.idk === "email" ? "email" : "emp", employeesOnly: f.inv ? false : !!f.emp, roomMode: !!f.room, invites: { on: !!f.inv, per: Number(f.per) || 4, cats: f.cats } }); } // 20 Nov 2026: every game is for the people on its list, by ID; an ID that is not listed waits for a yes
       else if (n === 3) { const rewards = rewardsOut(f); if (!rewards.length) throw fieldErr("hs", "Tick at least one prize."); await call("PATCH", `/api/z/${eid}/settings`, { tickets: Number(f.tix), rewards }); }
       else if (n === 4) {
         const bn = (f.brand.name || "").trim(), bc = f.brand.color || "", bl = f.brand.logo || "", brandChanged = JSON.stringify(f.brand) !== JSON.stringify((S.fBase || {}).brand);
@@ -1540,6 +1568,7 @@
     const all = (sel, fn) => $app.querySelectorAll(sel).forEach(fn);
     const noteAndDraw = (t) => { S.note = t; redraw(); };
     if ($("shield")) $("shield").onchange = () => { S.shield = $("shield").checked; ss.set("cbz-shield", S.shield ? "1" : "0"); S.nameCache = null; lastHtml = ""; if (!eid) return redraw(); if (role() === "cohost") return redraw(); refreshEng(); };
+    if ($("nextnum")) $("nextnum").onclick = pressNext;
     if ($("goLogin")) $("goLogin").onclick = () => { const em = ($("lem") && $("lem").value || "").trim(); try { sessionStorage.setItem("cbz-next", location.pathname + location.search); if (em) sessionStorage.setItem("cbz-login-email", em); } catch {} location.href = "/#login"; }; // the website's login box does the rest (new account or 6-digit code) and brings the person back here
     if ($("lem")) $("lem").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("goLogin").click(); } };
     if ($("in")) $("in").onclick = () => { secret = $("sec").value.trim(); ss.set("cbz-org", secret); S.loginMsg = ""; bootstrap(); };

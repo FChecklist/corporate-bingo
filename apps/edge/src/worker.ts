@@ -13,6 +13,9 @@
 //   nobody        - phones: join, send claims, read results counts, read the engagement info and the signed control file.
 
 import { NOT_FOR_THIS_MSG, NOT_STARTED_MSG, STARTED_MSG, START_LIMIT_MSG, START_MAX_PARTICIPANTS, chooseStart, holding, isWaiting, pressStart, startInfo, startState, type StartRow } from "./manualstart";
+import { CHOOSE_BEFORE_MS as HOSTCALL_CHOOSE_MS, HOST_CALL_LATE_MSG, HOST_CALL_MAX, HOST_CALL_NOT_HERE_MSG, RELOAD_MSG, hostCallAllowed, hostCallOn } from "./hostcall";
+import { hostSetupOf } from "../../../packages/beacon/src/game";
+import { HOST_CALL_LIMIT_MSG } from "../../../packages/beacon/src/config";
 import { hostKeyByKey, hostOnTeam, hostPauseAllowed, mainKeyByKey, storedHostOnTeam, type HostRef } from "./hostpause"; // REG-S1292
 import { zoneTime, tzOfRow } from "./tz";
 import { accountEmail, refusedMail } from "./emailkey";
@@ -63,7 +66,7 @@ import { DEMO_GAME, DEMO_CAP as DEMO_MAX, DEMO_OFF_MSG, DEMO_CAP_MSG, DEMO_LIMIT
 import { VISIT_SCHEMA, beaconRoute, linkVisitor, parseRange, recordFunnelForOrg, visitsJourney, visitsSummary, type VisitEnv } from "./visits";
 import { knownDial } from "./phonekit";
 import { WINNERS_SCHEMA, acceptVotes, auditAi, confirmPrize, listAiAudit, listPrizes, markGiven, myPrizes, overridePrize } from "./winners";
-import { PAUSE_MAX_PARTICIPANTS, safetyForCap, publishControl, readPublished, registerKey, registerHostKey, type KV } from "../../../packages/beacon/src/control";
+import { PAUSE_MAX_PARTICIPANTS, safetyForCap, publishControl, readPublished, registerKey, registerHostKey, setFileHostCall, NEXT_REFUSALS, type KV } from "../../../packages/beacon/src/control";
 import { QUICKNET, roundAt as beaconRoundAt } from "../../../packages/beacon/src/index";
 import { countFromOf } from "../../../packages/beacon/src/prize-engine";
 import { judgeClaims } from "./claim-check";
@@ -120,8 +123,8 @@ const tracks = (e: { cap: number }) => e.cap <= CLAIM_TRACKING_MAX_CAP;
 const brandOut = (c: EngagementCfg, withLogo: boolean) => (c.brand ? { brand: withLogo ? c.brand : { name: c.brand.name, color: c.brand.color, ...(c.brand.logo ? { hasLogo: true } : {}) } } : {});
 /** When the game really ended: the phones' confirmed end, or the scheduled end RECOMPUTED now from the current schedule and only once it has passed (never a future time, never a stale stored value). A cancelled game has none; an erase is not an end. */
 const endedAtOf = async (env: Env, e: any, now: number): Promise<{ endedAtMs?: number }> => { try { if (e.cancelled_ms) return {}; const l = await env.DB.prepare("SELECT end_ms, end_src FROM life WHERE eid=?").bind(e.id).first<{ end_ms: number | null; end_src: string | null }>(); if (l && l.end_src === "phones" && Number(l.end_ms) > 0) return { endedAtMs: Number(l.end_ms) }; const bound = await endBoundMs(env, e); return Number.isFinite(bound) && bound > 0 && now >= bound ? { endedAtMs: bound } : {}; } catch { return {}; } };
-const pub = (e: any, withLogo = false) => { const c = cfgOf(e); return { ...(idGate(e) ? { idJoin: true } : {}), ...(owner28On(e) ? { winnersFixed: true } : {}), ...(usVoiceOn(e) ? { usVoice: true } : {}), ...(claimPressOn(e) ? { claimPress: true } : {}), ...(c.mark ? { mark: c.mark } : {}), joinPhone: c.join === "phone", tickets: c.tickets, rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), verify: idOnlyNow() ? "id" : c.verify ?? "mobile", employeesOnly: idOnlyNow() || !!c.employeesOnly, ...(idOnlyNow() ? { idOnly: true } : {}), idKind: c.idKind === "email" ? "email" : "emp", idClean: Number(e.created_ms) >= EMP_CLEAN_FROM_MS, roomMode: !!c.roomMode, ...brandOut(c, withLogo) }; };
-const cfgJson = (c: EngagementCfg) => JSON.stringify({ rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), ...(c.brand ? { brand: c.brand } : {}), ...(c.mark ? { mark: c.mark } : {}), ...(c.join ? { join: c.join } : {}), ...(c.tz ? { tz: c.tz } : {}), ...(c.verify ? { verify: c.verify } : {}), ...(c.employeesOnly ? { employeesOnly: true } : {}), ...(c.idKind === "email" ? { idKind: "email" } : {}), ...(c.roomMode ? { roomMode: true } : {}), ...(c.winnerCap ? { winnerCap: c.winnerCap } : {}) });
+const pub = (e: any, withLogo = false) => { const c = cfgOf(e); return { ...(idGate(e) ? { idJoin: true } : {}), ...(owner28On(e) ? { winnersFixed: true } : {}), ...(usVoiceOn(e) ? { usVoice: true } : {}), ...(claimPressOn(e) ? { claimPress: true } : {}), ...(hostCallOn(e) ? { callMode: "host" } : {}), ...(c.mark ? { mark: c.mark } : {}), joinPhone: c.join === "phone", tickets: c.tickets, rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), verify: idOnlyNow() ? "id" : c.verify ?? "mobile", employeesOnly: idOnlyNow() || !!c.employeesOnly, ...(idOnlyNow() ? { idOnly: true } : {}), idKind: c.idKind === "email" ? "email" : "emp", idClean: Number(e.created_ms) >= EMP_CLEAN_FROM_MS, roomMode: !!c.roomMode, ...brandOut(c, withLogo) }; };
+const cfgJson = (c: EngagementCfg) => JSON.stringify({ rewards: c.rewards, breaks: c.breaks, rounds: c.rounds, invites: c.invites, opening: c.opening, closing: c.closing, ...(c.name ? { name: c.name } : {}), ...(c.brand ? { brand: c.brand } : {}), ...(c.mark ? { mark: c.mark } : {}), ...(c.join ? { join: c.join } : {}), ...(c.tz ? { tz: c.tz } : {}), ...(c.verify ? { verify: c.verify } : {}), ...(c.employeesOnly ? { employeesOnly: true } : {}), ...(c.idKind === "email" ? { idKind: "email" } : {}), ...(c.roomMode ? { roomMode: true } : {}), ...(c.winnerCap ? { winnerCap: c.winnerCap } : {}), ...(c.callMode === "host" ? { callMode: "host" } : {}) });
 
 /** Privacy and lifecycle: sealed personal data, the role / inviter / invite kind / source of a seat, when each game ended, the winners record that outlives the personal data, and the votes that tell us a game is over. */
 export const PRIVACY_SCHEMA: string[] = [
@@ -218,7 +221,7 @@ export const SCHEMA: string[] = [
 const PATTERNS = new Set<string>([...HOUSE_ORDER, "lucky"]); // houses a phone may claim
 /** What the organizer set for this engagement (tickets per participant, reward lines, brand breaks); plain defaults when nothing was set. */
 const cfgOf = (e: { tickets?: number; config?: string | null }): EngagementCfg => {
-  try { const j = e.config ? JSON.parse(e.config) : {}; const v = validateCfg({ tickets: e.tickets ?? 1, rewards: j.rewards, breaks: j.breaks, rounds: j.rounds, invites: j.invites, opening: j.opening, closing: j.closing, name: j.name, brand: j.brand, mark: j.mark, join: j.join, tz: j.tz, verify: j.verify, employeesOnly: j.employeesOnly, idKind: j.idKind, roomMode: j.roomMode, winnerCap: j.winnerCap }, undefined, { stored: true }); if (v.ok) return v.cfg; } catch { /* fall through */ }
+  try { const j = e.config ? JSON.parse(e.config) : {}; const v = validateCfg({ tickets: e.tickets ?? 1, rewards: j.rewards, breaks: j.breaks, rounds: j.rounds, invites: j.invites, opening: j.opening, closing: j.closing, name: j.name, brand: j.brand, mark: j.mark, join: j.join, tz: j.tz, verify: j.verify, employeesOnly: j.employeesOnly, idKind: j.idKind, roomMode: j.roomMode, winnerCap: j.winnerCap, callMode: j.callMode }, undefined, { stored: true }); if (v.ok) return v.cfg; } catch { /* fall through */ }
   return defaultCfg();
 };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -1413,7 +1416,10 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!sub && req.method === "GET") return sharedRead(req, 1, async () => { // the pause file every phone asks for every few seconds: one answer per place per second is shared by all of them (far fewer database reads); a pause reaches phones at most a second later
       const f0 = await readPublished(kv, cid!);
       const holds = f0 ? await claimHolds(env, cid!, now) : []; /* claim holds ride in the file phones already poll */ const f = f0 && holds.length ? { ...f0, holds } : f0;
-      const ge = await env.DB.prepare("SELECT id, pack, start_round, cancelled_ms, unplayed_ms, cap, created_ms, rehearsal_of FROM engagement WHERE id=?").bind(cid).first<StartRow>();
+      const ge = await env.DB.prepare("SELECT id, pack, start_round, cancelled_ms, unplayed_ms, cap, created_ms, rehearsal_of, config FROM engagement WHERE id=?").bind(cid).first<StartRow & { config?: string | null }>();
+      // host-called game: a saved page from before 1.13.0 asks without "hc" and would call the numbers by itself, so it is told to hold
+      const hc = !!ge && hostCallOn(ge);
+      if (hc && new URL(req.url).searchParams.get("hc") !== "1" && !ge!.cancelled_ms && !ge!.unplayed_ms) return new Response(JSON.stringify({ ...(f ?? {}), locked: true }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } });
       const mst = ge ? await startState(env.DB, ge, now) : null; // manual start (manualstart.ts)
       if (ge?.cancelled_ms) return new Response(JSON.stringify({ ...(f ?? {}), cancelled: true }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); // phones and the big screen: "This game was cancelled by the organizer"
       if (ge?.unplayed_ms) return new Response(JSON.stringify({ ...(f ?? {}), didNotStart: true }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); // "This game did not start. Your details have been erased."
@@ -1428,18 +1434,33 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
         if (an) { const x = JSON.parse(an.v); return new Response(JSON.stringify({ ...f, ...rxm, ann: { id: x.id, text: x.text } }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); }
         if (rxr) return new Response(JSON.stringify({ ...f, ...rxm }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } });
       }
+      if (!f && hc) return new Response(JSON.stringify({ registered: false, callMode: "host" }), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } });
       return f ? new Response(JSON.stringify(f), { headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }) : json({ registered: false }, 404);
     });
     if (!sub && req.method === "POST") {
       const b = await body(req);
       if (!b) return json({ error: "Bad message." }, 400);
-      const r = await publishControl(kv, cid!, b.message, { nowRound: roundOfMs(now), // REG-S1292: a Host's message is checked against our own clock, and a removed Host is refused
-        hostKeyAllowed: () => storedHostOnTeam(env.DB, hostKeyByKey(cid!), false), mainKeyAllowed: () => storedHostOnTeam(env.DB, mainKeyByKey(cid!), true) });
+      let nextNotBefore: number | undefined, ckv: KV = kv;
+      const g = await env.DB.prepare("SELECT id, pack, start_round, cancelled_ms, unplayed_ms, created_ms, rehearsal_of, config FROM engagement WHERE id=?").bind(cid).first<any>();
+      const calls = !!g && hostCallOn(g);
+      if ((b.message as any)?.action === "next") { // a press: the game must be paid, open, started (a manual start: Start pressed) and the number must not come before the first number's time
+        if (!calls) return json({ error: NEXT_REFUSALS.auto }, 422);
+        if (g.pack === 0 || g.cancelled_ms || g.unplayed_ms) return json({ error: NEXT_REFUSALS.closed }, 422);
+        if (await isWaiting(env.DB, g)) return json({ error: NEXT_REFUSALS.start }, 422);
+        nextNotBefore = g.start_round + GRACE_ROUNDS;
+      }
+      if (calls) { // host-called: a press and a pause at the same instant must not overwrite each other, so the file is written only if it is still as it was read
+        let read: string | null = null;
+        ckv = { get: async (k) => (read = await kv.get(k)), put: async (k, v) => { const w = await env.DB.prepare("UPDATE kv SET v=? WHERE k=? AND v=?").bind(v, k, read).run(); if (!w.meta?.changes) throw new Error("control-changed"); } };
+      }
+      const r = await publishControl(ckv, cid!, b.message, { ...(nextNotBefore === undefined ? {} : { nextNotBefore }), nowRound: roundOfMs(now), // REG-S1292: a Host's message is checked against our own clock, and a removed Host is refused
+        hostKeyAllowed: () => storedHostOnTeam(env.DB, hostKeyByKey(cid!), false), mainKeyAllowed: () => storedHostOnTeam(env.DB, mainKeyByKey(cid!), true) })
+        .catch((x) => { if (String(x?.message) !== "control-changed") throw x; return { ok: false as const, status: 409, error: NEXT_REFUSALS.order }; });
       // The write guard is charged only for a message that was ACCEPTED (its signature held): anyone can post garbage here, and charging first let a script use up the day's budget and make every join answer "very busy". A pause or stop also still works on a day the budget is spent.
       if (r.ok && !(r as any).duplicate) { await spend(env, now); await mirrorControl(env, cid!); }
       return r.ok ? json(r) : json({ error: r.error }, r.status);
     }
-    const ce = await env.DB.prepare("SELECT id, org, cap, created_ms FROM engagement WHERE id=?").bind(cid).first<{ id: string; org: string | null; cap: number; created_ms: number | null }>();
+    const ce = await env.DB.prepare("SELECT id, org, cap, created_ms, rehearsal_of, tickets, config FROM engagement WHERE id=?").bind(cid).first<{ id: string; org: string | null; cap: number; created_ms: number | null; rehearsal_of: string | null; tickets: number; config: string | null }>();
     if (!ce) return json({ error: "No such game." }, 404);
     if (sub === "/key" && req.method === "PUT") { // only the organizer's own console registers the key that signs pauses
       if (!can(a, ce, true)) return deny(a);
@@ -1448,7 +1469,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       if (!(await spend(env, now))) return BUSY();
       const safety = safetyForCap(ce.cap, b.profile === "fast");
       if (!safety) return json({ error: `Pause is available for games of up to ${PAUSE_MAX_PARTICIPANTS.toLocaleString("en-IN")} participants. Larger ones run without it, which keeps every phone's traffic within the system's daily limit.` }, 409);
-      const r = await registerKey(kv, cid!, b.publicKey, safety);
+      const r = await registerKey(kv, cid!, b.publicKey, safety, undefined, hostCallOn(ce) ? hostSetupOf(cfgOf(ce)) : null);
       if (r.ok && a.kind === "host" && hostPauseAllowed(ce)) await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(mainKeyByKey(cid!), JSON.stringify(await hostRefOf(a, req))).run();
       if (r.ok) await mirrorControl(env, cid!);
       return r.ok ? json({ ok: true }) : json({ error: r.error }, 409);
@@ -1579,8 +1600,12 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!a.plat && a.org && !wantDemo) { const en = await env.DB.prepare("SELECT id FROM entitlement WHERE org=? AND eid IS NULL AND pack>=? ORDER BY pack, created_ms LIMIT 1").bind(a.org, b.cap).first<{ id: string }>(); const end = en ? await entitlementWindowEndMs(env.DB, en.id) : null; if (end) createCap = end - 1; }
     if (roundMs(b.startRound) > createCap) return json({ error: createCap > now + MAX_AHEAD_MS ? AFTER_PAID_WINDOW(createCap + 1) : TOO_FAR, code: createCap > now + MAX_AHEAD_MS ? "after-paid-window" : "too-far" }, 400);
     if (owner28On({ created_ms: now }) && !b.tz) b.tz = "America/New_York"; // only when neither the organizer nor their device gave a zone; any zone given is kept
-    const vc = validateCfg({ tickets: b.tickets, rewards: b.rewards, breaks: b.breaks, rounds: b.rounds, opening: b.opening, closing: b.closing, name: b.name, brand: b.brand, mark: b.mark, join: b.join, tz: b.tz, verify: b.verify === undefined ? NEW_GAME_VERIFY : b.verify, employeesOnly: b.employeesOnly, idKind: b.idKind, roomMode: b.roomMode, winnerCap: b.winnerCap }); // REG-S0424 / D-25 (WO-14, 1.9.4): a new game that does not say how people get in is an ID game (no mobile number, no name); the console already sends "id"
+    const vc = validateCfg({ tickets: b.tickets, rewards: b.rewards, breaks: b.breaks, rounds: b.rounds, opening: b.opening, closing: b.closing, name: b.name, brand: b.brand, mark: b.mark, join: b.join, tz: b.tz, verify: b.verify === undefined ? NEW_GAME_VERIFY : b.verify, employeesOnly: b.employeesOnly, idKind: b.idKind, roomMode: b.roomMode, winnerCap: b.winnerCap, callMode: b.callMode }); // REG-S0424 / D-25 (WO-14, 1.9.4): a new game that does not say how people get in is an ID game (no mobile number, no name); the console already sends "id"
     if (!vc.ok) return json({ error: vc.error }, 400);
+    if (vc.cfg.callMode === "host") {
+      if (!hostCallAllowed({ created_ms: now }) || env.CONTROL_R2) return json({ error: HOST_CALL_NOT_HERE_MSG }, 409); // a separately served control file would not carry the old-page hold
+      if (b.cap > HOST_CALL_MAX) return json({ error: HOST_CALL_LIMIT_MSG }, 409);
+    }
     const have = await env.DB.prepare("SELECT org FROM engagement WHERE id=?").bind(b.id).first<{ org: string | null }>();
     if (have) return json({ ok: true, existed: true }); // creating twice never overwrites (and never reveals whose it is)
     // an organizer needs a purchased engagement (entitlement) big enough for the limit they ask for; we (platform) do not. A demo game never uses up a bought pack.
@@ -1794,6 +1819,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ known: !!hit && hit.status !== "removed" });
   }
   if (action === "join" && req.method === "POST") {
+    if (hostCallOn(e) && url.searchParams.get("hc") !== "1") return json({ error: RELOAD_MSG, code: "reload" }, 423); // a saved page from before 1.13.0 cannot follow the Host
     const b = await body(req);
     // a personal link (/j/<token>) stands for one listed person: their number is then not typed at all. The strong proof is the secret in the link, a typed number is only matched to a list.
     let tok: PersonRow | null = null, tokPii: { phone: string; name: string | null } | null = null;
@@ -2076,7 +2102,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ results: (r.results ?? []).map((x: any) => ({ pattern: x.pattern, ordinal: x.ordinal, round: x.round, idx: x.idx, count: JSON.parse(x.pids).length, ...(JSON.parse(x.pids).length ? { winners: JSON.parse(x.pids) } : {}) })) });
   }
   if (action === "info" && req.method === "GET") return json({ ...(await rehearsalFacts(env, e, now)), ...(await endedAtOf(env, e, now)), ...(cancelled ? { cancelled: true, message: "This game was cancelled by the organizer.", cancelledMs: e.cancelled_ms } : {}), ...(didNotStart ? { message: DNS_MSG } : {}), ...(isDraft ? { draft: true } : {}), ...((await isDemo(env.DB, e.id)) ? { demo: true } : {}), ...(unpaid && !isDraft ? { ...(can(a, e) ? { unpaid: true } : {}), locked } : {}),
-    waitingFor: locked ? "organizer" : null, didNotStart, erasureMs: await erasureOf(env, e), ...(await creditFields(env, a, e, unpaid && !cancelled && !didNotStart, now)), ...(!unpaid && !cancelled && can(a, e) ? { moveUntilMs: await paidWindowEndMs(env.DB, e.id) } : {}), startMs: roundMs(e.start_round), cap: e.cap, startRound: e.start_round, callSeconds: e.call_seconds, trackClaims: tracks(e), controlUrl: controlUrl(env, e.id), whoCanJoin: e.closed ? "list" : "anyone", ...pub(e, true), maxInvites: maxInvitesFor(e), ...startInfo(e as StartRow, mst, can(a, e, true)), ...(can(a, e) && hostPauseAllowed(e) ? { hostPause: true } : {}) });
+    waitingFor: locked ? "organizer" : null, didNotStart, erasureMs: await erasureOf(env, e), ...(await creditFields(env, a, e, unpaid && !cancelled && !didNotStart, now)), ...(!unpaid && !cancelled && can(a, e) ? { moveUntilMs: await paidWindowEndMs(env.DB, e.id) } : {}), startMs: roundMs(e.start_round), cap: e.cap, startRound: e.start_round, callSeconds: e.call_seconds, trackClaims: tracks(e), controlUrl: controlUrl(env, e.id), whoCanJoin: e.closed ? "list" : "anyone", ...pub(e, true), maxInvites: maxInvitesFor(e), ...startInfo(e as StartRow, mst, can(a, e, true)), ...(can(a, e) && hostPauseAllowed(e) ? { hostPause: true } : {}), ...(can(a, e) && hostCallAllowed(e) && !env.CONTROL_R2 ? { hostCallAllowed: true, hostCallMax: HOST_CALL_MAX } : {}) });
 
   // everything below is for the organizer (or their AI, where allowed)
   if (action === "announce" && req.method === "POST") { // a message to every phone and the big screen. Organizer, their AI or a co-host; never a stranger
@@ -2120,7 +2146,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       waitingFor: locked ? "organizer" : null, didNotStart, erasureMs: await erasureOf(env, e), ...(startPending ? { startPending: true } : {}),
       credit: creditNow ? creditNow.activeTotalInr : null, creditExpiresMs: creditNow ? creditNow.nextExpiryMs : null, creditApplied: creditNow ? await creditAppliedFor(env.DB, e.id) : null, payable: creditNow ? payablePublic(await adjustAnyCur(env.DB, e.id, PACKS.find((x) => x[0] >= e.cap)?.[0] ?? null)) : null,
       status: didNotStart ? "did not start (closed)" : cancelled ? "cancelled by the organizer" : isDraft ? "draft" : unpaid ? (locked ? "published, NOT PAID, held because the start time passed" : "published, payment due before the start") : "published and paid",
-      startsAtIST: istTime(roundMs(e.start_round), tzOfRow(e)), tz: tzOfRow(e), startMs: roundMs(e.start_round), startRound: e.start_round, callSeconds: e.call_seconds, limit: e.cap, closed: !!e.closed, whoCanJoin: e.closed ? "list" : "anyone", coHostLimit: e.cohost_limit ?? COHOST_LIMIT_DEFAULT, guestInvites: cfgOf(e).invites,
+      startsAtIST: istTime(roundMs(e.start_round), tzOfRow(e)), tz: tzOfRow(e), startMs: roundMs(e.start_round), startRound: e.start_round, callSeconds: e.call_seconds, callMode: hostCallOn(e) ? "host" : "auto", limit: e.cap, closed: !!e.closed, whoCanJoin: e.closed ? "list" : "anyone", coHostLimit: e.cohost_limit ?? COHOST_LIMIT_DEFAULT, guestInvites: cfgOf(e).invites,
       tickets: c.tickets, rounds: c.rounds, rewards: c.rewards, breaks: c.breaks, opening: c.opening, closing: c.closing, invites: c.invites, verify: idOnlyNow() ? "id" : c.verify ?? "mobile", employeesOnly: idOnlyNow() || !!c.employeesOnly, ...(idOnlyNow() ? { idOnly: true } : {}), idKind: c.idKind === "email" ? "email" : "emp", idClean: Number(e.created_ms) >= EMP_CLEAN_FROM_MS, brandMomentsAllowed: brandMomentsFor(c.tickets), participants: n, ...(c.name ? { name: c.name } : {}), ...(c.brand ? { brand: c.brand } : {}),
       paid: !unpaid, payment, ...(unpaid ? { pack: PACKS.find((x) => x[0] >= e.cap)?.[0] ?? null, priceInr: PACKS.find((x) => x[0] >= e.cap) ? price(PACKS.find((x) => x[0] >= e.cap)![0], "INR").total : null, priceUsd: PACKS.find((x) => x[0] >= e.cap) ? price(PACKS.find((x) => x[0] >= e.cap)![0], "USD").total : null, startsAt: istTime(roundMs(e.start_round), tzOfRow(e)), payUntil: istTime(await erasureOf(env, e), tzOfRow(e)) } : { pack: e.pack }),
       gameMinutes: Math.round((75 * e.call_seconds * c.rounds + c.breaks.reduce((t: number, b: any) => t + b.seconds, 0) + (c.rounds - 1) * 90) / 60),
@@ -2324,7 +2350,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (b.coHostLimit !== undefined && (!Number.isInteger(b.coHostLimit) || b.coHostLimit < COHOST_LIMIT_MIN || b.coHostLimit > COHOST_LIMIT_MAX)) return json({ error: `A Co-host can list ${COHOST_LIMIT_MIN} to ${COHOST_LIMIT_MAX} people.` }, 400);
     const newRules = owner28On(e) && !(await isDemo(env.DB, eid!));
     if (newRules) { const no = inviteOnlyError(b); if (no) return json(no, 400); }
-    const vc = validateCfg({ tickets: b.tickets, rewards: b.rewards, breaks: b.breaks, rounds: b.rounds, invites: b.invites !== undefined ? b.invites : b.guestInvites, opening: b.opening, closing: b.closing, name: b.name, brand: b.brand, mark: b.mark, join: b.join, tz: b.tz, verify: b.verify, employeesOnly: b.employeesOnly, idKind: b.idKind, roomMode: b.roomMode, winnerCap: b.winnerCap }, cfgOf(e), { maxInvites: maxInvitesFor(e) }); // guestInvites is the console's name for invites
+    const vc = validateCfg({ tickets: b.tickets, rewards: b.rewards, breaks: b.breaks, rounds: b.rounds, invites: b.invites !== undefined ? b.invites : b.guestInvites, opening: b.opening, closing: b.closing, name: b.name, brand: b.brand, mark: b.mark, join: b.join, tz: b.tz, verify: b.verify, employeesOnly: b.employeesOnly, idKind: b.idKind, roomMode: b.roomMode, winnerCap: b.winnerCap, callMode: b.callMode }, cfgOf(e), { maxInvites: maxInvitesFor(e) }); // guestInvites is the console's name for invites
     if (!vc.ok) return json({ error: vc.error }, 400);
     const next = { start_round: b.startRound ?? e.start_round, call_seconds: b.callSeconds ?? e.call_seconds, cap: e.rehearsal_of ? e.cap : (b.cap ?? e.cap), closed: newRules || vc.cfg.employeesOnly ? 1 : b.whoCanJoin !== undefined ? (b.whoCanJoin === "list" ? 1 : 0) : b.closed === undefined ? e.closed : b.closed ? 1 : 0, cohost_limit: b.coHostLimit ?? e.cohost_limit ?? null }; // whoCanJoin "list" is the same switch as the older `closed`
     if (Number.isInteger(next.call_seconds) && !GAPS.includes(next.call_seconds)) return json({ error: GAP_MSG }, 400);
@@ -2340,6 +2366,13 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       if (roundMs(next.start_round) > cap) return json({ error: end ? AFTER_PAID_WINDOW(cap + 1) : TOO_FAR, code: end ? "after-paid-window" : "too-far" }, 400);
     }
     const have = await env.DB.prepare("SELECT COUNT(*) AS c FROM participant WHERE eid=?").bind(eid).first<{ c: number }>();
+    const wasHost = hostCallOn(e), isHost = vc.cfg.callMode === "host" && !e.rehearsal_of; // a rehearsal is never host-called
+    if (isHost) {
+      if (!hostCallAllowed(e) || env.CONTROL_R2) return json({ error: HOST_CALL_NOT_HERE_MSG }, 409);
+      if (next.cap > HOST_CALL_MAX) return json({ error: HOST_CALL_LIMIT_MSG }, 409);
+    }
+    // a published game: open phones need time to learn of the change (a game waiting for Start has not begun)
+    if (isHost !== wasHost && !isDraft && !mst?.waiting && roundMs(e.start_round) - now < HOSTCALL_CHOOSE_MS) return json({ error: HOST_CALL_LATE_MSG }, 409);
     if (!a.plat && e.pack !== 0 && next.cap > (e.pack ?? e.cap)) return json({ error: `Your pack allows up to ${e.pack ?? e.cap} people. For more people, make a new game like this one.` }, 402);
     const listed = await env.DB.prepare("SELECT COUNT(*) AS c FROM person WHERE eid=? AND status<>'removed'").bind(eid).first<{ c: number }>().catch(() => null); // people on the lists who have not come in yet count too
     if (next.cap < Math.max(have?.c ?? 0, listed?.c ?? 0)) return json({ error: "The limit cannot be lower than the people already on the list." }, 409);
@@ -2358,9 +2391,9 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       if (f && f.messages.length === 0 && (!sf || sf.leadRounds !== f.leadRounds)) {
         await env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`control/${eid}.json`).run();
         try { await env.CONTROL_R2?.delete(controlKey(eid!)); } catch { /* the object expires with its engagement anyway */ }
-      }
+      } else if (f && (await setFileHostCall(d1kv(env), eid!, isHost ? hostSetupOf(vc.cfg) : null))) await mirrorControl(env, eid!);
     }
-    return json({ ok: true, startRound: next.start_round, callSeconds: next.call_seconds, cap: next.cap, closed: !!next.closed, whoCanJoin: next.closed ? "list" : "anyone", coHostLimit: next.cohost_limit ?? COHOST_LIMIT_DEFAULT, guestInvites: vc.cfg.invites, tickets: vc.cfg.tickets, rewards: vc.cfg.rewards, breaks: vc.cfg.breaks, opening: vc.cfg.opening, closing: vc.cfg.closing, ...(vc.cfg.name ? { name: vc.cfg.name } : {}), ...(vc.cfg.brand ? { brand: vc.cfg.brand } : {}), rounds: vc.cfg.rounds, invites: vc.cfg.invites });
+    return json({ ok: true, callMode: isHost ? "host" : "auto", startRound: next.start_round, callSeconds: next.call_seconds, cap: next.cap, closed: !!next.closed, whoCanJoin: next.closed ? "list" : "anyone", coHostLimit: next.cohost_limit ?? COHOST_LIMIT_DEFAULT, guestInvites: vc.cfg.invites, tickets: vc.cfg.tickets, rewards: vc.cfg.rewards, breaks: vc.cfg.breaks, opening: vc.cfg.opening, closing: vc.cfg.closing, ...(vc.cfg.name ? { name: vc.cfg.name } : {}), ...(vc.cfg.brand ? { brand: vc.cfg.brand } : {}), rounds: vc.cfg.rounds, invites: vc.cfg.invites });
   }
   return json({ error: "Not found" }, 404);
 }

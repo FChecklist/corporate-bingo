@@ -46,7 +46,7 @@ const mkPhone = (n: number, o: { earlyEnd?: boolean; down?: () => boolean; block
   const mem = new Map<string, string>();
   const rt = new PhoneRuntime(o.eid ?? EID, {
     noEarlyEnd: !o.earlyEnd,
-    api: ((base) => (async (method: string, path: string, body?: unknown) => (o.onApi?.(path), o.locked?.() && /\/control$/.test(path) ? { locked: true } : base(method, path, body))) as PhoneDeps["api"])(api(o.down)), mono: () => t, store: { get: (k) => mem.get(k) ?? null, set: (k, v) => void mem.set(k, v) },
+    api: ((base) => (async (method: string, path: string, body?: unknown) => (o.onApi?.(path), o.locked?.() && /\/control(\?|$)/.test(path) ? { locked: true } : base(method, path, body))) as PhoneDeps["api"])(api(o.down)), mono: () => t, store: { get: (k) => mem.get(k) ?? null, set: (k, v) => void mem.set(k, v) },
     beacon: { fetcher: beaconFetcher({ blocked: o.blocked }), mirrors: ["https://a.test", "https://b.test", "https://c.test"], timeoutMs: 500 },
     verify: (x) => x.signature === "aa" && x.randomness === rnd(x.round),
   });
@@ -257,7 +257,7 @@ describe("pause, resume and stop", () => {
     const c = mkPhone(131);
     let controlDown = false;
     const realApi = a.rt.deps.api;
-    (a.rt.deps as any).api = async (m: string, p: string, b?: unknown) => { if (controlDown && p.endsWith("/control")) throw new Error("outage"); return realApi(m, p, b); };
+    (a.rt.deps as any).api = async (m: string, p: string, b?: unknown) => { if (controlDown && /\/control(\?|$)/.test(p)) throw new Error("outage"); return realApi(m, p, b); };
     await a.rt.boot(); await a.rt.join(a.phone); await c.rt.boot(); await c.rt.join(c.phone);
     for (let i = 0; i < 25; i++) await step([a, c]);
     expect(a.rt.view().mode).toBe("live");
@@ -309,7 +309,7 @@ describe("an engagement that was not paid for by its start", () => {
 });
 
 describe("the free plan: how often phones ask about a pause", () => {
-  const controlCalls = (log: string[]) => log.filter((p) => /\/control$/.test(p)).length;
+  const controlCalls = (log: string[]) => log.filter((p) => /\/control(\?|$)/.test(p)).length;
   test("an engagement nobody can pause is hardly asked about, and not at all once it has started", async () => {
     const log: string[] = []; const a = mkPhone(11, { onApi: (p) => log.push(p) });
     await a.rt.boot(); await a.rt.join(a.phone, "A");
@@ -380,7 +380,7 @@ describe("a late joiner who cannot hear about a pause", () => {
     // a phone joins now, with the control file unreachable for a while
     let controlDown = true;
     const realApi = b.rt.deps.api;
-    (b.rt.deps as any).api = async (m: string, p: string, x?: unknown) => { if (controlDown && p.endsWith("/control")) throw new Error("outage"); return realApi(m, p, x); };
+    (b.rt.deps as any).api = async (m: string, p: string, x?: unknown) => { if (controlDown && /\/control(\?|$)/.test(p)) throw new Error("outage"); return realApi(m, p, x); };
     for (let i = 0; i < 40; i++) { await step([a, b]); expect(b.rt.view().log).toEqual([]); expect(b.rt.view().mode).toBe("hold"); }
     controlDown = false;
     for (let i = 0; i < 12; i++) await step([a, b]);
@@ -401,7 +401,7 @@ describe("pause file read from a cached public copy", () => {
     const a = mkPhone(180);
     let viaApi = 0, viaPublic = 0;
     const realApi = a.rt.deps.api;
-    (a.rt.deps as any).api = async (m: string, p: string, x?: unknown) => { if (p.endsWith("/control")) viaApi++; if (p.endsWith("/info")) { const j = await realApi(m, p, x); return { ...j, controlUrl: "https://static.test/c/x.json" }; } return realApi(m, p, x); };
+    (a.rt.deps as any).api = async (m: string, p: string, x?: unknown) => { if (/\/control(\?|$)/.test(p)) viaApi++; if (p.endsWith("/info")) { const j = await realApi(m, p, x); return { ...j, controlUrl: "https://static.test/c/x.json" }; } return realApi(m, p, x); };
     (a.rt.deps as any).getPublic = async (url: string) => { viaPublic++; expect(url).toBe("https://static.test/c/x.json"); return realApi("GET", `/api/z/${EID}/control`); };
     await a.rt.boot(); await a.rt.join(a.phone);
     for (let i = 0; i < 30; i++) await step([a]);

@@ -10,7 +10,24 @@ import { ed25519 } from "@noble/curves/ed25519";
 
 export const PERIOD_SEC = 3; // drand quicknet period; the unit of every "round" below
 
-export type ControlAction = "pause" | "resume" | "extend" | "stop";
+/** "next" = the Host's or Organizer's press in a host-called game. The press only decides WHEN the next number is released: it is signed NEXT_LEAD_ROUNDS before the public beacon round
+ *  whose randomness makes the number, so nobody (the presser included) can know or choose the number. */
+export type ControlAction = "pause" | "resume" | "extend" | "stop" | "next";
+export const NEXT_LEAD_ROUNDS = 2; // 6 s: the round a press names is not published yet when the press is signed
+export const NEXT_MIN_GAP_ROUNDS = 2; // two numbers are never closer than 6 s (the fastest automatic speed), so there is always time to claim
+/** A wait the Host must leave before press number `at` (0-based over all rounds): a brand break, or the intermission before a later round. */
+export interface HostGap { at: number; rounds: number }
+export const NEXT_REFUSALS = {
+  auto: "In this game the numbers are called automatically, so there is no button to press.",
+  lead: "That press did not reach the game in time. Please press again.",
+  paused: "The game is paused. Press Resume first, then the next number.",
+  order: "One moment: the last number is still on its way to the phones.",
+  gap: "Please wait: the break is still on. The next number can come when it ends.",
+  done: "Every number has been called.",
+  early: "The first number cannot be called before the start time.",
+  start: "Press Start the game first. The numbers begin after Start.",
+  closed: "This game cannot take another number.",
+} as const;
 
 export interface UnsignedControl {
   engagementId: string;
@@ -33,6 +50,10 @@ export interface ControlConfig {
   hostKey?: string;
   /** An open-ended pause ends by itself after this many rounds, so a lost organizer cannot freeze a room forever. */
   maxPauseRounds: number;
+  /** Set only in a host-called game: nothing is called until a signed "next". Absent = the numbers are called automatically. */
+  callMode?: "host";
+  hostGaps?: HostGap[];
+  maxNexts?: number;
   /** Minimum distance, in rounds, between signing and a pause/stop/extend taking effect. See deriveSafety. */
   leadRounds: number;
 }
@@ -95,7 +116,7 @@ export const HOST_KEY_ENABLED = true;
 /** Who signed: the organizer's key (anything), or the Host key (pause and resume only). null = nobody. */
 export async function signerOf(cfg: ControlConfig, m: ControlMsg): Promise<"organizer" | "host" | null> {
   if (await verifyControlSig(cfg.pubKey, m)) return "organizer";
-  if (HOST_KEY_ENABLED && cfg.hostKey && (m.action === "pause" || m.action === "resume") && (await verifyControlSig(cfg.hostKey, m))) return "host";
+  if (HOST_KEY_ENABLED && cfg.hostKey && (m.action === "pause" || m.action === "resume" || (m.action === "next" && cfg.callMode === "host")) && (await verifyControlSig(cfg.hostKey, m))) return "host";
   return null;
 }
 
@@ -104,7 +125,7 @@ export async function signerOf(cfg: ControlConfig, m: ControlMsg): Promise<"orga
 const isInt = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
 export function wellFormed(x: any): x is ControlMsg {
   return !!x && typeof x === "object" && typeof x.engagementId === "string" && isInt(x.seq) && x.seq >= 1
-    && ["pause", "resume", "extend", "stop"].includes(x.action) && isInt(x.atBeaconRound) && isInt(x.signedAtRound)
+    && ["pause", "resume", "extend", "stop", "next"].includes(x.action) && isInt(x.atBeaconRound) && isInt(x.signedAtRound)
     && (x.untilRound === undefined || isInt(x.untilRound)) && typeof x.sig === "string";
 }
 
@@ -123,7 +144,7 @@ export async function acceptLogDetailed(cfg: ControlConfig, engagementId: string
   for (const m of known) bySeq.set(m.seq, m);
   const list = Array.isArray(incoming) ? incoming : [];
   let forged = 0;
-  for (const raw of list.slice(0, 500)) {
+  for (const raw of list.slice(0, 1000)) {
     if (!wellFormed(raw) || raw.engagementId !== engagementId) { forged++; continue; }
     const have = bySeq.get(raw.seq);
     if (have) { if (have.sig !== raw.sig) forged++; continue; } // a different message under a used seq is not believed
@@ -148,18 +169,33 @@ export interface ControlState {
   /** Messages that were validly signed but break a rule (too little lead, wrong state ...). They take no effect but still use their seq. */
   ignored: { seq: number; why: string }[];
   applied: number;
+  /** True in a host-called game. */
+  host?: boolean;
+  /** Host-called game: the beacon round of each number released so far, in order over all game rounds. */
+  nextRounds?: number[];
 }
 
 interface Cur { start: number; until: number | null; endedAt: number | null }
 const effEnd = (c: Cur, maxPause: number) => Math.min(c.endedAt ?? Infinity, c.until ?? c.start + maxPause);
 
 /** Why a message would take no effect, or null if it is valid in this state. Shared by the phone and the publisher. */
-function check(m: ControlMsg, cfg: ControlConfig, cur: Cur | null, stopped: boolean): string | null {
+function check(m: ControlMsg, cfg: ControlConfig, cur: Cur | null, stopped: boolean, all: readonly Cur[], nexts: readonly number[]): string | null {
   if (stopped) return "game already stopped";
   if (m.signedAtRound > m.atBeaconRound) return "takes effect before it was signed";
   const lead = m.atBeaconRound - m.signedAtRound;
   const paused = cur && cur.start <= m.atBeaconRound && m.atBeaconRound < effEnd(cur, cfg.maxPauseRounds);
   switch (m.action) {
+    case "next": {
+      if (cfg.callMode !== "host") return NEXT_REFUSALS.auto;
+      if (lead !== NEXT_LEAD_ROUNDS || m.untilRound !== undefined) return NEXT_REFUSALS.lead;
+      if (all.some((c) => c.start <= m.atBeaconRound && m.atBeaconRound < effEnd(c, cfg.maxPauseRounds))) return NEXT_REFUSALS.paused;
+      const k = nexts.length, prev = k ? nexts[k - 1]! : null;
+      if (k >= (cfg.maxNexts ?? 375)) return NEXT_REFUSALS.done;
+      if (prev !== null && m.atBeaconRound < prev + NEXT_MIN_GAP_ROUNDS) return NEXT_REFUSALS.order;
+      const gap = (cfg.hostGaps ?? []).find((g) => g.at === k);
+      if (gap && prev !== null && m.atBeaconRound < prev + 1 + gap.rounds) return NEXT_REFUSALS.gap; // the break (or intermission) is shown for its full length first
+      return null;
+    }
     case "pause":
       if (lead < cfg.leadRounds) return `pause needs at least ${cfg.leadRounds} rounds of lead`;
       if (cur && m.atBeaconRound < effEnd(cur, cfg.maxPauseRounds)) return "already paused";
@@ -203,17 +239,27 @@ function withHolds(ivs: PauseInterval[], holds: readonly PauseInterval[]): Pause
 export function resolveControl(cfg: ControlConfig, log: readonly ControlMsg[], holds: readonly PauseInterval[] = []): ControlState {
   const ivs: Cur[] = [];
   let cur: Cur | null = null, stop: number | null = null, applied = 0;
-  const ignored: ControlState["ignored"] = [];
+  const ignored: ControlState["ignored"] = [], nextRounds: number[] = [], host = cfg.callMode === "host";
   for (const m of [...log].sort((a, b) => a.seq - b.seq)) {
-    const why = check(m, cfg, cur, stop !== null);
+    const why = check(m, cfg, cur, stop !== null, ivs, nextRounds);
     if (why) { ignored.push({ seq: m.seq, why }); continue; }
     applied++;
     if (m.action === "pause") { cur = { start: m.atBeaconRound, until: m.untilRound ?? null, endedAt: null }; ivs.push(cur); }
     else if (m.action === "resume") cur!.endedAt = m.atBeaconRound;
     else if (m.action === "extend") cur!.until = m.untilRound!;
+    else if (m.action === "next") nextRounds.push(m.atBeaconRound);
     else stop = m.atBeaconRound;
   }
-  return { intervals: withHolds(ivs.map((c) => ({ start: c.start, end: effEnd(c, cfg.maxPauseRounds) })), holds), stopRound: stop, ignored, applied };
+  // claim holds never apply to a host-called game: the Host decides when the next number comes
+  return { intervals: withHolds(ivs.map((c) => ({ start: c.start, end: effEnd(c, cfg.maxPauseRounds) })), host ? [] : holds), stopRound: stop, ignored, applied, ...(host ? { host, nextRounds } : {}) };
+}
+/** The state of a host-called game before anybody has registered a key: nothing has been called. */
+export const emptyHostState = (): ControlState => ({ intervals: [], stopRound: null, ignored: [], applied: 0, host: true, nextRounds: [] });
+/** Host-called game: the beacon round of call `k` (0-based over all rounds). Infinity = not pressed yet (a round that never arrives), null = the game was ended before it. */
+export function hostCallRound(s: ControlState, k: number): number | null {
+  const r = s.nextRounds?.[k];
+  if (r !== undefined) return s.stopRound !== null && r >= s.stopRound ? null : r;
+  return s.stopRound !== null ? null : Infinity;
 }
 
 /** True while a pause is in force at the given beacon round. */
@@ -225,6 +271,7 @@ export const pausedAt = (s: ControlState, round: number) => s.intervals.some((i)
  * Returns null when the engagement was stopped before that call.
  */
 export function callRound(s: ControlState, startRound: number, strideRounds: number, k: number): number | null {
+  if (s.host) return hostCallRound(s, k);
   let a = startRound + k * strideRounds;
   for (const i of s.intervals) if (a >= i.start) a += i.end - i.start;
   return s.stopRound !== null && a >= s.stopRound ? null : a;
@@ -295,6 +342,12 @@ export class ControlTracker {
     this.resolved = resolveControl(cfg, []);
   }
   get state(): ControlState { return this.resolved; }
+  /** Who calls the numbers can still change before the start: take the new setting and work the log out again. */
+  setHostCall(h: Pick<ControlConfig, "callMode" | "hostGaps" | "maxNexts">) {
+    if (JSON.stringify([h.callMode, h.hostGaps, h.maxNexts]) === JSON.stringify([this.cfg.callMode, this.cfg.hostGaps, this.cfg.maxNexts])) return;
+    this.cfg = { ...this.cfg, callMode: h.callMode, hostGaps: h.hostGaps, maxNexts: h.maxNexts };
+    this.resolved = resolveControl(this.cfg, this.log, this.holds);
+  }
   /** `body` is the parsed JSON of the control endpoint (or anything at all if it lied). Returns true if it was a good, verifiable answer. */
   async ingest(nowRound: number, body: unknown): Promise<boolean> {
     const b = body as { engagementId?: unknown; messages?: unknown } | null;
@@ -320,21 +373,33 @@ export class ControlTracker {
 /* ---------------- publishing (shared by the local server and a Cloudflare Worker) ---------------- */
 
 export interface KV { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void> }
-export interface PublishedFile { v: 1; /** The claim holds in force (server-written, see claimhold.ts). */ holds?: PauseInterval[]; engagementId: string; pubKey: string; hostKey?: string; maxPauseRounds: number; leadRounds: number; messages: (ControlMsg & { by?: "organizer" | "host" })[] }
+export interface PublishedFile { v: 1; /** The claim holds in force (server-written, see claimhold.ts). */ holds?: PauseInterval[]; engagementId: string; pubKey: string; hostKey?: string; callMode?: "host"; hostGaps?: HostGap[]; maxNexts?: number; maxPauseRounds: number; leadRounds: number; messages: (ControlMsg & { by?: "organizer" | "host" })[] }
 
 const fileKey = (id: string) => `control/${id}.json`;
 export async function readPublished(kv: KV, engagementId: string): Promise<PublishedFile | null> {
   const t = await kv.get(fileKey(engagementId));
   return t ? (JSON.parse(t) as PublishedFile) : null;
 }
-export const cfgOf = (f: PublishedFile): ControlConfig => ({ pubKey: f.pubKey, ...(f.hostKey ? { hostKey: f.hostKey } : {}), maxPauseRounds: f.maxPauseRounds, leadRounds: f.leadRounds });
+export const cfgOf = (f: PublishedFile): ControlConfig => ({ pubKey: f.pubKey, ...(f.hostKey ? { hostKey: f.hostKey } : {}), ...(f.callMode === "host" ? { callMode: "host" as const, hostGaps: f.hostGaps ?? [], maxNexts: f.maxNexts } : {}), maxPauseRounds: f.maxPauseRounds, leadRounds: f.leadRounds });
 
+export interface HostSetup { hostGaps: HostGap[]; maxNexts: number }
+/** Keeps the stored file's "who calls the numbers" equal to the game's settings (settings can change only before the start). */
+export async function setFileHostCall(kv: KV, engagementId: string, hostCall: HostSetup | null): Promise<boolean> {
+  const f = await readPublished(kv, engagementId);
+  if (!f) return false;
+  const before = JSON.stringify(f);
+  delete f.callMode; delete f.hostGaps; delete f.maxNexts;
+  if (hostCall) Object.assign(f, { callMode: "host", ...hostCall });
+  if (JSON.stringify(f) === before) return false;
+  await kv.put(fileKey(engagementId), JSON.stringify(f));
+  return true;
+}
 /** Registers the engagement's public key, once. Nobody (including the server) can swap it afterwards. */
-export async function registerKey(kv: KV, engagementId: string, pubKeyHex: string, safety: Safety = SAFETY_STANDARD, maxPauseRounds = 600): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function registerKey(kv: KV, engagementId: string, pubKeyHex: string, safety: Safety = SAFETY_STANDARD, maxPauseRounds = 600, hostCall: HostSetup | null = null): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!/^[0-9a-f]{64}$/i.test(pubKeyHex)) return { ok: false, error: "The public key must be 32 bytes in hex." };
   if (!/^[A-Za-z0-9_-]{3,40}$/.test(engagementId)) return { ok: false, error: "Bad game id." };
   if (await readPublished(kv, engagementId)) return { ok: false, error: "A key is already registered for this game and cannot be changed." };
-  const f: PublishedFile = { v: 1, engagementId, pubKey: pubKeyHex.toLowerCase(), maxPauseRounds, leadRounds: safety.leadRounds, messages: [] };
+  const f: PublishedFile = { v: 1, engagementId, pubKey: pubKeyHex.toLowerCase(), maxPauseRounds, leadRounds: safety.leadRounds, messages: [], ...(hostCall ? { callMode: "host" as const, ...hostCall } : {}) };
   await kv.put(fileKey(engagementId), JSON.stringify(f));
   return { ok: true };
 }
@@ -359,7 +424,7 @@ export async function registerHostKey(kv: KV, engagementId: string, hostKeyHex: 
  * that would take no effect, so the console tells the organizer immediately.
  */
 /** What the store knows when a message arrives: its own current round, and whether the Host concerned is still on the team. */
-export interface PublishChecks { nowRound?: number; hostKeyAllowed?: () => Promise<boolean>; mainKeyAllowed?: () => Promise<boolean> }
+export interface PublishChecks { nowRound?: number; /** host-called game: the earliest round a number may be released in */ nextNotBefore?: number; hostKeyAllowed?: () => Promise<boolean>; mainKeyAllowed?: () => Promise<boolean> }
 /** How far a Host's round may be from the store's own: a few seconds of delay behind, a little ahead. */
 export const HOST_ROUNDS_BEHIND = 5;
 export const HOST_ROUNDS_AHEAD = 3;
@@ -381,13 +446,20 @@ export async function publishControl(kv: KV, engagementId: string, msg: unknown,
   const existing = f.messages.find((m) => m.seq === msg.seq);
   if (existing) return existing.sig === msg.sig ? { ok: true, seq: msg.seq, duplicate: true } : { ok: false, status: 409, error: "That sequence number is already used." };
   if (msg.seq !== f.messages.length + 1) return { ok: false, status: 409, error: `Next sequence number is ${f.messages.length + 1}.` };
-  if (by === "host") { // refused unless the store can check both: who, and when
+  if (msg.action === "next") {
+    // the same time bounds for everybody who presses: signed now, never back-dated (its number would already be public) and never saved for later
+    if (cfg.callMode !== "host") return { ok: false, status: 422, error: NEXT_REFUSALS.auto };
+    const now = checks.nowRound;
+    if (now === undefined || msg.atBeaconRound <= now || msg.signedAtRound < now - HOST_ROUNDS_BEHIND || msg.signedAtRound > now + HOST_ROUNDS_AHEAD) return { ok: false, status: 422, error: NEXT_REFUSALS.lead };
+    if (checks.nextNotBefore !== undefined && msg.atBeaconRound < checks.nextNotBefore) return { ok: false, status: 422, error: NEXT_REFUSALS.early };
+    if (by === "host" ? !(await checks.hostKeyAllowed?.()) : !!checks.mainKeyAllowed && !(await checks.mainKeyAllowed())) return { ok: false, status: 403, error: HOST_GONE_REFUSAL };
+  } else if (by === "host") { // refused unless the store can check both: who, and when
     if (!(await checks.hostKeyAllowed?.())) return { ok: false, status: 403, error: HOST_GONE_REFUSAL };
     if (checks.nowRound === undefined || !hostTimingOk(msg, checks.nowRound, f)) return { ok: false, status: 422, error: HOST_TIME_REFUSAL };
   } else if (checks.mainKeyAllowed && !(await checks.mainKeyAllowed())) return { ok: false, status: 403, error: HOST_GONE_REFUSAL };
   const after = resolveControl(cfg, [...f.messages, msg]);
   const bad = after.ignored.find((x) => x.seq === msg.seq);
-  if (bad) return { ok: false, status: 422, error: `Not accepted: ${bad.why}.` };
+  if (bad) return { ok: false, status: 422, error: msg.action === "next" ? bad.why : `Not accepted: ${bad.why}.` };
   f.messages.push({ ...msg, by });
   await kv.put(fileKey(engagementId), JSON.stringify(f));
   return { ok: true, seq: msg.seq };
@@ -407,7 +479,7 @@ export function describeControl(f: PublishedFile | null, nowRound?: number) {
 
 /** Builds the next message for the console. `nowRound` must come from the beacon (utcNow), never the device clock. */
 export function nextMessage(f: PublishedFile, nowRound: number, a: { action: ControlAction; inRounds?: number; pauseForRounds?: number; untilRound?: number; addRounds?: number }): UnsignedControl {
-  const lead = a.action === "resume" ? Math.max(1, a.inRounds ?? f.leadRounds) : Math.max(f.leadRounds, a.inRounds ?? 0);
+  const lead = a.action === "next" ? NEXT_LEAD_ROUNDS : a.action === "resume" ? Math.max(1, a.inRounds ?? f.leadRounds) : Math.max(f.leadRounds, a.inRounds ?? 0);
   const at = nowRound + lead;
   const m: UnsignedControl = { engagementId: f.engagementId, seq: f.messages.length + 1, action: a.action, atBeaconRound: at, signedAtRound: nowRound };
   if (a.action === "pause" && a.pauseForRounds) m.untilRound = at + a.pauseForRounds;

@@ -40,7 +40,7 @@ const TBControl = {
   /** Make sure this engagement has a key registered. Call once while the engagement is still open. Returns false if this browser lacks the key. */
   async ensureKey(code: string, a: Auth, profile: "standard" | "fast" = "standard"): Promise<{ ok: boolean; created?: boolean; reason?: string }> {
     const base = a.base ?? "";
-    const pub = await (await fetch(`${P(a)}/${code}/control`)).json().catch(() => null);
+    const pub = await (await fetch(`${P(a)}/${code}/control?hc=1`)).json().catch(() => null);
     const mine = await get(code);
     if (pub?.pubKey) return mine && mine.publicKeyHex === pub.pubKey ? { ok: true } : { ok: false, reason: "This game's signing key lives in another browser." };
     const k = await generateOrganizerKey(false);
@@ -52,7 +52,7 @@ const TBControl = {
   /** Build, sign and return the next control message (does not publish it). */
   async sign(code: string, a: Auth, action: ControlAction, o: { pauseForRounds?: number; untilRound?: number; addRounds?: number } = {}) {
     const base = a.base ?? "";
-    const f = (await (await fetch(`${P(a)}/${code}/control`, { cache: "no-store" })).json()) as PublishedFile;
+    const f = (await (await fetch(`${P(a)}/${code}/control?hc=1`, { cache: "no-store" })).json()) as PublishedFile;
     const k = await get(code);
     if (!k || k.publicKeyHex !== f.pubKey) throw new Error("This browser does not hold the signing key for this game.");
     return signControl(k.privateKey, nextMessage(f, await beaconRound(), { action, ...o }));
@@ -68,7 +68,7 @@ const TBControl = {
   async hostOffer(code: string, a: Auth): Promise<{ ok: boolean; approved?: boolean; reason?: string }> {
     let k = await get("host:" + code);
     if (!k) { k = await generateOrganizerKey(false); await put("host:" + code, k); }
-    const f = await (await fetch(`${P(a)}/${code}/control`, { cache: "no-store" })).json().catch(() => null);
+    const f = await (await fetch(`${P(a)}/${code}/control?hc=1`, { cache: "no-store" })).json().catch(() => null);
     if (f?.hostKey && f.hostKey === k.publicKeyHex) return { ok: true, approved: true };
     // the console looks again every few seconds: send the key at most once a minute, so waiting costs next to nothing
     if (Date.now() - (offered.get(code) ?? 0) < 60_000) return { ok: true, approved: false };
@@ -77,8 +77,8 @@ const TBControl = {
     return r.ok ? { ok: true, approved: false } : { ok: false, reason: (await r.json().catch(() => ({}))).error ?? "Could not send your key." };
   },
   /** Host console: sign and publish a pause or resume with the Host's own key. */
-  async hostPublish(code: string, a: Auth, action: "pause" | "resume", o: { pauseForRounds?: number } = {}) {
-    const f = (await (await fetch(`${P(a)}/${code}/control`, { cache: "no-store" })).json()) as PublishedFile;
+  async hostPublish(code: string, a: Auth, action: "pause" | "resume" | "next", o: { pauseForRounds?: number } = {}) {
+    const f = (await (await fetch(`${P(a)}/${code}/control?hc=1`, { cache: "no-store" })).json()) as PublishedFile;
     const k = await get("host:" + code);
     if (!k || !f.hostKey || k.publicKeyHex !== f.hostKey) throw new Error("The Organizer has not approved your key yet.");
     const message = await signControl(k.privateKey, nextMessage(f, await beaconRound(), { action, ...o }));
@@ -87,7 +87,7 @@ const TBControl = {
   },
   /** Organizer console: is a Host key waiting to be approved? */
   async hostWaiting(code: string, a: Auth): Promise<string | null> {
-    const f = await (await fetch(`${P(a)}/${code}/control`, { cache: "no-store" })).json().catch(() => null);
+    const f = await (await fetch(`${P(a)}/${code}/control?hc=1`, { cache: "no-store" })).json().catch(() => null);
     const r = await fetch(`${P(a)}/${code}/control/hostoffer`, { headers: hdr(a) });
     const o = r.ok ? (await r.json().catch(() => ({}))).offer : null;
     if (f?.messages?.some((m: { by?: string }) => m.by === "host")) return null; // a key already used in this game cannot be changed

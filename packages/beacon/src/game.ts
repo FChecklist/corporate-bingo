@@ -2,7 +2,7 @@
 // from the public beacon alone. Pure and deterministic: no server, no phone clock.
 import { generateTicket, type PatternId, type Ticket } from "../../shared/src/ticket";
 import { INTERMISSION_ROUNDS, PATTERN_ORDER, breakShift, defaultCfg, keysInPlay, linesFor, roundEid, type BreakCfg, type EngagementCfg, type PatternKey } from "./config";
-import type { ControlState } from "./control";
+import { hostCallRound, type ControlState, type HostSetup } from "./control";
 import { ticketCompletion, ticketStillNeeds } from "./house-rules";
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
@@ -167,6 +167,7 @@ export function unshiftedRound(start: number, stride: number, breaks: readonly B
 }
 /** The beacon round call k of round `round` uses, with the organizer's signed pauses applied. Null when the engagement was stopped before it. */
 export function callRoundR(st: ControlState | null, start: number, stride: number, breaks: readonly BreakCfg[], round: number, k: number): number | null {
+  if (st?.host) return hostCallRound(st, (round - 1) * NUMBERS + k); // host-called: the k-th press of the whole game
   let a = unshiftedRound(start, stride, breaks, round, k);
   if (st) { for (const i of st.intervals) if (a >= i.start) a += i.end - i.start; if (st.stopRound !== null && a >= st.stopRound) return null; }
   return a;
@@ -186,6 +187,7 @@ export function activeIntermission(st: ControlState | null, start: number, strid
   if (round < 2) return null;
   const prevLast = callRoundR(st, start, stride, breaks, round - 1, NUMBERS - 1), first = callRoundR(st, start, stride, breaks, round, 0);
   if (prevLast === null || first === null) return null;
+  if (first === Infinity) { if (prevLast === Infinity) return null; const end = prevLast + 1 + INTERMISSION_ROUNDS; return nowRound > prevLast && nowRound < end ? { endsAtRound: end } : null; } // host-called, not pressed yet
   return nowRound > prevLast && nowRound < first ? { endsAtRound: first } : null;
 }
 
@@ -198,6 +200,13 @@ export function activeBreak(st: ControlState | null, start: number, stride: numb
     if (nowRound >= from && nowRound < to) return { brk: b, endsAtRound: to };
   }
   return null;
+}
+
+/** Host-called game: what a press has to wait for (every brand break, and the intermission before each later round) and how many presses there can be. */
+export function hostSetupOf(cfg: Pick<EngagementCfg, "breaks" | "rounds">): HostSetup {
+  const hostGaps = cfg.breaks.map((b) => ({ at: b.after, rounds: b.seconds / 3 }));
+  for (let r = 2; r <= (cfg.rounds ?? 1); r++) hostGaps.push({ at: (r - 1) * NUMBERS, rounds: INTERMISSION_ROUNDS });
+  return { hostGaps: hostGaps.sort((a, b) => a.at - b.at), maxNexts: NUMBERS * (cfg.rounds ?? 1) };
 }
 
 /** A mirror that gave nothing for a past round (blocked, offline, hanging) is left out of the next 100 catch-up rounds, about one whole catch-up: a blocked network is waited on once, not once per mirror per round. Counted in rounds asked for, never in time: this code never reads the device clock. */

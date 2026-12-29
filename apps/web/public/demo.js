@@ -41,8 +41,8 @@
   };
   const info = () => ({ startRound: F - ZG.GRACE_ROUNDS, callSeconds: D.DEMO_CALL_SECONDS, cap: 3, trackClaims: false, tickets: 1, rounds: 1, rewards: cfg.rewards, breaks: cfg.breaks, opening: [], closing: [], invites: { on: false, per: 4, cats: ["family"] } });
   const api = async (method, path) => {
-    if (/\/info$/.test(path)) return info();
-    if (/\/control$/.test(path)) throw Object.assign(new Error("none"), { status: 404 }); // nothing can be paused in a demo
+    if (/\/info(\?|$)/.test(path)) return info();
+    if (/\/control(\?|$)/.test(path)) throw Object.assign(new Error("none"), { status: 404 }); // nothing can be paused in a demo
     if (/\/seats\?/.test(path)) return { ready: true, seats: [[1, D.DEMO_PID, 0]], upto: 1 };
     if (/\/results$/.test(path)) return { results: [] };
     if (/\/myprizes/.test(path)) return { prizes: [] };

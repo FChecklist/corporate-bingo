@@ -95,7 +95,7 @@ describe("joining: personal link, waiting, removed, cancelled", () => {
     const calls: Call[] = []; const p = await phoneAt(o, `/z?e=PG-TK1&t=${tokenOf(pr.link)}`, calls);
     await p.waitFor((x) => /Your personal link is ready/.test(x)); expect(!!p.$("#ph")).toBe(false); expect(!!p.$("#nm")).toBe(false);
     p.click("#go"); await p.waitFor((x) => SEEN.test(x));
-    const join = calls.find((c) => c.m === "POST" && /\/join$/.test(c.u))!; expect(join.b.token).toBe(tokenOf(pr.link));
+    const join = calls.find((c) => c.m === "POST" && /\/join(\?|$)/.test(c.u))!; expect(join.b.token).toBe(tokenOf(pr.link));
     expect(p.win.location.search).not.toContain("t="); expect(p.win.location.search).toContain("e=PG-TK1");
     expect(p.errors).toEqual([]);
   });
@@ -106,8 +106,8 @@ describe("joining: personal link, waiting, removed, cancelled", () => {
     await p.waitFor((x) => /Your personal link is ready/.test(x)); p.click("#go");
     await p.waitFor((x) => /already open on another phone/.test(x)); expect(!!p.$("#ph")).toBe(true);
     { const ph = p.$("#ph") as any; if (ph) ph.value = "9822211111"; const nm = p.$("#nm") as any; if (nm) nm.value = "Asha"; } p.click("#go");
-    await p.waitFor(() => calls.filter((c) => c.m === "POST" && /\/join$/.test(c.u)).length >= 2);
-    const again = calls.filter((c) => c.m === "POST" && /\/join$/.test(c.u))[1]!; expect(again.b.token).toBe(tk); expect(again.b.phone).toBe("9822211111");
+    await p.waitFor(() => calls.filter((c) => c.m === "POST" && /\/join(\?|$)/.test(c.u)).length >= 2);
+    const again = calls.filter((c) => c.m === "POST" && /\/join(\?|$)/.test(c.u))[1]!; expect(again.b.token).toBe(tk); expect(again.b.phone).toBe("9822211111");
   });
   test("an unlisted number waits calmly, the page asks 'me' until it is let in, then the card opens", async () => {
     const o = await organizer(); await listOnly(o, "PG-WT1");
@@ -128,7 +128,7 @@ describe("joining: personal link, waiting, removed, cancelled", () => {
     const w = await o.json(await o.api("GET", "/api/z/PG-WT3/waiting", undefined, o.token)); expect(w.waiting.length).toBe(1);
     await o.api("POST", `/api/z/PG-WT3/waiting/${w.waiting[0].id}`, { decision: "admit" }, o.token);
     await p.waitFor((x) => SEEN.test(x), 20_000);
-    expect(calls.some((c) => c.m === "POST" && /\/join$/.test(c.u) && c.b.phone === "9822266666")).toBe(true); // it joined with what was typed before the reload
+    expect(calls.some((c) => c.m === "POST" && /\/join(\?|$)/.test(c.u) && c.b.phone === "9822266666")).toBe(true); // it joined with what was typed before the reload
     expect(p.win.localStorage.getItem("cbz-wait-PG-WT3") || "").toBe(""); // and forgot the waiting note
     expect(p.errors).toEqual([]);
   });

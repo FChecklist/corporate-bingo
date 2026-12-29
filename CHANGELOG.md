@@ -2,6 +2,18 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.13.0 - 29 Dec 2026
+
+Not deployed by this change. No price, key setting, payment, mode or TEST_MODE change. No new secret. No D1 migration. `zgame.js` and `control.js` are rebuilt.
+
+- In a game made from 29 Dec 2026, 12:00 noon IST, with up to 100 people, the Organizer can choose that the numbers are called by hand: the Host or the Organizer presses Next number. It works with both ways of starting.
+- A press is a signed message that names a public random round that does not exist yet. It is accepted only at the present moment, never back-dated or saved for later.
+- A claim counts until the next number, and at the latest 10 minutes after its number.
+- A page saved on a phone before this version cannot join a host-called game: it asks to be reloaded and calls no number.
+- The limit for host-called games is 100 people while the service is on the free Workers plan. The rule is 1,000, to be restored once a paid plan is confirmed (`HOST_CALL_MAX`).
+- A host-called game's report and game log count the numbers really called.
+- Games made earlier, and games where the numbers come by themselves, are as before.
+
 ## 1.12.0 - 29 Dec 2026
 
 Not deployed by this change. No price, key setting, payment, mode or TEST_MODE change. No new secret. No D1 migration. `zgame.js` and `control.js` are rebuilt.

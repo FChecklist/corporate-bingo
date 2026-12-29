@@ -4,7 +4,8 @@
    - A claim counts only when it reaches the server before the next number is announced (the server's clock decides).
    - The server then works out the winners from the accepted claims, with the same public tie order the phones use.
    Winners are still decided by software: nobody can add, change or choose one here. */
-import { keysInPlay, linesFor, roundEid } from "../../../packages/beacon/src/config";
+import { hostCallOn } from "./hostcall";
+import { HOST_CLAIM_MAX_MS, keysInPlay, linesFor, roundEid } from "../../../packages/beacon/src/config";
 import { assignOrdinals } from "../../../packages/beacon/src/game";
 import { callTimeMs, claimSchedule, drandRandomnessMany, recordWinners, schedule } from "./lifecycle";
 import { makePrizeRows } from "./winners";
@@ -76,6 +77,11 @@ export async function warmRandomness(env: Env, e: any, nowRound: number): Promis
 /** The moment the claim window of call `idx` (0-based) closes: when the next number is announced; after the last number, one gap later. Null when that call never happens. */
 export async function claimClosesMs(env: Env, e: any, round: number, idx: number, sch: Awaited<ReturnType<typeof schedule>>): Promise<number | null> {
   const next = idx < 74 ? await callTimeMs(env, e, round, idx + 1, sch) : null;
+  if (hostCallOn(e) && idx < 74) { // closes at the next press, at the latest HOST_CLAIM_MAX_MS after this number; an ended game closes it one gap later
+    const at = await callTimeMs(env, e, round, idx, sch);
+    if (at !== null && next !== null) return Math.min(next, at + HOST_CLAIM_MAX_MS);
+    if (at !== null && (sch.st?.stopRound ?? null) === null) return at + HOST_CLAIM_MAX_MS;
+  }
   if (next !== null) return next;
   const own = await callTimeMs(env, e, round, idx, sch);
   return own === null ? null : own + Number(e.call_seconds) * 1000;
