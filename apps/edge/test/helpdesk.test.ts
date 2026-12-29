@@ -460,13 +460,15 @@ describe("Help Desk Host link renewal", () => {
     const w = await world();
     await makeGame(w.aiKey); await askAt(w, "HD-GAME-1"); await approveAndPublish(approvalToken());
     const id = (await j(await call("GET", "/api/org/team", undefined, org(w.master)))).hosts[0].id as string;
+    raw.query("UPDATE host_state SET verified_ms=NULL, spent=0").run(); // a new link is for a Host who has not finished setup
     const r = await call("POST", "/api/org/host/link", { id }, org(w.master));
     expect(r.status).toBe(200);
     const key = (await j(r)).hostKey as string;
     expect(key).toStartWith("cbh_");
     const row = raw.query("SELECT host_hash FROM helpdesk_link").get() as any;
     expect(raw.query("SELECT COUNT(*) c FROM organizer_key WHERE hash=? AND kind='host' AND revoked=0").get(row.host_hash)).toEqual({ c: 1 });
-    expect((await j(await call("GET", "/api/history", undefined, org(key)))).engagements.map((e: any) => e.id)).toEqual(["HD-GAME-1"]);
+    const { deskGames } = await import("../src/helpdesk");
+    expect(await deskGames(env.DB, row.host_hash)).toEqual(["HD-GAME-1"]);
     const { teamEmails } = await import("../src/credit");
     expect((await teamEmails(env, w.org, "HD-GAME-1")).hosts).toEqual(["asha@partner.example"]);
   });
