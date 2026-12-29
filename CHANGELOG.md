@@ -6,6 +6,7 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 
 Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-BGS4TRUST.
 
+- The visitor code on the public pages now lasts at most one year from the day it was made, then a new one is made.
 - The legal and Trust pages now say they were drafted with AI and reviewed by the management of IT Services by Rajat Agarwal.
 - The Trust page now says what is kept of a winner: participant data is auto-deleted within 24 hours after the game, except a winner's joining details, which are kept for 365 days with the prize record.
 - The AI assistant can show the payment page address with the amount to pay for a published game that is not yet paid. The organizer opens it and pays; the AI never pays.
