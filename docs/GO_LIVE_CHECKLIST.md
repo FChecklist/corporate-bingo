@@ -4,7 +4,7 @@ Rule: nothing goes live until EVERY row is ticked WITH EVIDENCE (test name, comm
 Order (owner): 1 all 5 games, 2 master console, 3 Lucky Draw.
 
 ## Status on 29 Dec 2026 (read this first)
-- Live before this change: Corporate Bingo 1.13.3. Version 1.13.4 is in the change that carries this note and is not marked deployed here.
+- This note is part of the change for version 1.13.4. Which version is live was not checked, and nothing here records a deployment.
 - This update was made from the files in this repository only. No screen was walked on the live site, no signed-in flow was run and no deployment was checked.
 - A row marked [~] 'code and named test present' means the test file exists; the GitHub Actions run on the pull request shows whether it passes. It does not mean the row is proven on the live site.
 - A row marked 'unverified' has no current evidence recorded here. It is not ticked.
@@ -90,10 +90,10 @@ Order (owner): 1 all 5 games, 2 master console, 3 Lucky Draw.
 - [ ] I2 Side-by-side compare against the mock for every screen, gap report all SAME or justified.
   - evidence: unverified (29 Dec 2026).
 ## J. Payment and data
-- [~] J1 Payee only IT Services by Rajat Agarwal via Razorpay; TEST games take no live payment; pay later link works 7 days.
-  - evidence: code and named test present: apps/edge/test/pay.test.ts, apps/web/test/partner-payee-line.test.ts (29 Dec 2026; not walked live).
-- [~] J2 Personal data gone within 24 h (incl. email key, rate-limit keys), game log 365 days (ticket numbers, organizer, winners, Host, Co-host), consent text/version consistent in every page, privacy/terms/DPA/trust pages truthful.
-  - evidence: code and named test present: apps/edge/test/gamelog.test.ts (29 Dec 2026; not walked live).
+- [ ] J1 Payee only IT Services by Rajat Agarwal via Razorpay; TEST games take no live payment; pay later link works 7 days.
+  - evidence: unverified (29 Dec 2026).
+- [ ] J2 Personal data gone within 24 h (incl. email key, rate-limit keys), game log 365 days (ticket numbers, organizer, winners, Host, Co-host), consent text/version consistent in every page, privacy/terms/DPA/trust pages truthful.
+  - evidence: unverified (29 Dec 2026).
 ## K. Tests (every release)
 - [ ] K1 unit, logic, wire, smoke; K2 regression of all earlier features; K3 streamed scenario matrix >= 1,000,000 REAL distinct scenarios; K4 one deliberate break per new rule (red then green); K5 full suites per folder on the CLOUD (results branch read); K6 typecheck 0 errors; K7 one-Chrome browser check 360/768/1280 light+dark; K8 skeptic audit with no open confirmed problem; K9 live-game gate = 0 and no campaign window; K10 deploy with rollback id noted; K11 live smoke on the real site; K12 version.json = commit; K13 register 150 + checklist updated.
   - evidence: unverified (29 Dec 2026).

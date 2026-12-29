@@ -18,6 +18,9 @@ describe("network values in counters", () => {
     expect(await netHash({ ...env, VISIT_KEY: "vk" }, "jip", "203.0.113.7")).not.toBe(a);
     expect(a).not.toBe(await plain("jip|203.0.113.7"));
   });
+  test("with no server key the value is what it was before, so the limits still count", async () => {
+    expect(await netHash({}, "jip", "203.0.113.7")).toBe(await plain("jip|203.0.113.7"));
+  });
   test("no source file makes a counter value from a network address without the key", () => {
     const dir = join(import.meta.dir, "..", "src");
     for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts") && !x.endsWith(".gen.ts")))

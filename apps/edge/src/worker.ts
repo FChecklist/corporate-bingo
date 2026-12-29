@@ -410,14 +410,14 @@ export const WRITE_PER_IP_DAY: Record<"claims" | "vote" | "over" | "funnel", num
 async function overvoteCount(env: Env, eid: string): Promise<number> { // how many over reports this game holds; a repeat adds none
   try { return Number((await env.DB.prepare("SELECT COUNT(*) AS c FROM overvote WHERE eid=?").bind(eid).first<{ c: number }>())?.c ?? 0); } catch { return 0; }
 }
-async function writeKey(req: Request, now: number, route: string): Promise<string> {
+async function writeKey(env: Env, req: Request, now: number, route: string): Promise<string> {
   const ip = (await netHash(env, "jip", (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16); // the same network key as the join limit above
   return `wlim/${route}/${new Date(now).toISOString().slice(0, 10)}/${ip}`;
 }
 /** Read only: true when this network has used up its allowance for the route today (or the office floor). Counts nothing. A counter that cannot be read lets the request through. */
 export async function writeOverFull(env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY, floor = 0): Promise<boolean> {
   try {
-    const k = await writeKey(req, now, route);
+    const k = await writeKey(env, req, now, route);
     const max = Math.max(WRITE_PER_IP_DAY[route], floor);
     const n = Number((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first<{ v: string }>())?.v ?? 0);
     return n >= max;
@@ -426,7 +426,7 @@ export async function writeOverFull(env: Env, req: Request, now: number, route: 
 /** Counts one request against this network's allowance. Call it only after the request has passed its own checks, so junk never uses an office's allowance. A counter that cannot be written never blocks a person. */
 export async function writeCharge(env: Env, req: Request, now: number, route: keyof typeof WRITE_PER_IP_DAY, n = 1): Promise<void> {
   try {
-    const k = await writeKey(req, now, route);
+    const k = await writeKey(env, req, now, route);
     // one statement adds n to the stored count, so two concurrent posts cannot read the same value and lose a charge
     await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=CAST(CAST(v AS INTEGER)+? AS TEXT)").bind(k, String(n), n).run();
   } catch { /* a counter that cannot be written never blocks a person */ }

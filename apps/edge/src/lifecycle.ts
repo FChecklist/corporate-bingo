@@ -402,7 +402,8 @@ async function baseData(env: LifeEnv, e: any, cfg: EngagementCfg, sch: Awaited<R
   // section 1 and section 3b give one figure: a game ended early keeps the winning call, otherwise the saved log's count of calls
   const numbersCalled = early ? Math.max(1, ...wrows.map((w: any) => (w.idx ?? 0) + 1)) : log?.numbersCalled ?? 75;
   if (log && early) log = { ...log, numbersCalled };
-  if (log && "numbersCalled" in hostFacts) log = { ...log, numbersCalled: hostFacts.numbersCalled! };
+  const hostNumbers = (hostFacts as { numbersCalled?: number }).numbersCalled;
+  if (log && hostNumbers !== undefined) log = { ...log, numbersCalled: hostNumbers };
   return {
     engagementId: eid, organizerEmail: email, sentAtMs: sentAt, scheduledMs: roundMs(e.start_round), firstNumberMs: first, endMs, wasHeld: held,
     endReason: held ? "The game did not start." : early ? "Every prize was awarded, so the game ended early." : "All numbers were called (or the organizer ended the game).",

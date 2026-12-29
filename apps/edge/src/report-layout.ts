@@ -134,7 +134,7 @@ export function layoutReport(d: ReportData): Uint8Array {
       won.length ? won.map(({ p, w }) => [`${d.rounds > 1 ? `Round ${p.round}: ` : ""}${p.label}`, w.seat === null ? "-" : String(w.seat), w.callNo === null ? "-" : String(w.callNo), w.atMs ? hm(w.atMs, d.tz) : "-"]) : [["No prize was won.", "", "", ""]]);
     pdf.h2("Every claim on record");
     pdf.para(log.claimsKept
-      ? "These are the claims the server stored. A claim that did not match the numbers called, or that was refused, is not stored and is not listed. A claim of a player whose data was deleted on request is not listed either."
+      ? "These are the claims the server stored. A claim that did not match the numbers called, or that was refused, is not stored and is not listed. A claim of a participant whose data was deleted on request is not listed either."
       : "No claim is stored for a game of this size: the winners are worked out from the public numbers.", { size: 9, gap: 4 });
     if (log.claimsKept) {
       const rows = log.claims.map((c) => [hm(c.atMs, d.tz), c.seat === null ? "-" : String(c.seat), `${d.rounds > 1 ? `Round ${c.round}: ` : ""}${c.prize}`, String(c.number), c.won ? "won this prize" : "not on the winners record for this prize"]);
