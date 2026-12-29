@@ -2,6 +2,16 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.13.2 - 29 Dec 2026
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-BGS4TRUST.
+
+- The legal and Trust pages now say they were drafted with AI and reviewed by the management of IT Services by Rajat Agarwal.
+- The Trust page now says what is kept of a winner: participant data is auto-deleted within 24 hours after the game, except a winner's joining details, which are kept for 365 days with the prize record.
+- The AI assistant can show the payment page address with the amount to pay for a published game that is not yet paid. The organizer opens it and pays; the AI never pays.
+- The fairness fact is now called Fair play and says the server checks each claim; the deletion text says the job runs at 20 hours.
+- The fact about what guests and Co-hosts give now matches what the game asks for.
+
 ## 1.13.1 - 29 Dec 2026
 
 Not deployed by this change. `zgame.js` carries the new limit. No price, key, payment, mode or TEST_MODE change. No D1 migration. Hosting notes now say Workers Paid plan (confirmed 29 Dec 2026). REG-S1290, REG-S1358, REG-S0491. Change id CHG-CORP_TAMBOLA-20261229-BGS4LEFT.

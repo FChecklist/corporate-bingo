@@ -459,7 +459,7 @@ describe("G. the organizer's AI", () => {
     expect(s.status).toBe("draft"); expect(s.limit).toBe(250); expect(s.callSeconds).toBe(9); expect(s.tickets).toBe(2); expect(s.rewards.length).toBe(1); expect(s.breaks[0].kind).toBe("lucky"); expect(s.startsAtIST).toMatch(/IST/); expect(s.shareUrl).toBeUndefined();
     await call("POST", "/api/z/SUM-1/publish", contact, o.h);
     s = await j(await call("GET", "/api/z/SUM-1/summary", undefined, o.ai));
-    expect(s.status).toMatch(/payment due before the start/); expect(s.shareUrl).toContain("/z.html?e=SUM-1"); expect(s.payUrl).toContain("/pay.html?e=SUM-1");
+    expect(s.status).toMatch(/payment due before the start/); expect(s.shareUrl).toContain("/z.html?e=SUM-1"); expect(s.payUrl).toContain("/?game=bingo&eid=SUM-1");
     const late = await j(await call("GET", "/api/z/SUM-1/summary", undefined, o.h, START_MS + 60_000)); expect(late.status).toMatch(/NOT PAID/);
     expect((await call("GET", "/api/z/SUM-1/summary")).status).toBe(403); expect((await call("GET", "/api/z/SUM-1/summary", undefined, other.h)).status).toBe(403);
     const hist = await j(await call("GET", "/api/history", undefined, o.ai)); expect(hist.engagements[0].startsAtIST).toMatch(/IST/);
@@ -484,7 +484,7 @@ describe("G2. the organizer's AI: round 2 findings", () => {
     const o = await organizer(); await call("POST", "/api/z", eng("LINK-1"), o.ai);
     const d = await j(await call("POST", "/api/z/LINK-1/publish", {}, o.ai)); expect(d.consoleUrl).toContain("/zc.html?e=LINK-1"); expect(d.payUrl).toBeUndefined();
     await call("POST", "/api/z/LINK-1/publish", contact, o.h);
-    const p = await j(await call("POST", "/api/z/LINK-1/publish", {}, o.ai)); expect(p.payUrl).toContain("/pay.html?e=LINK-1"); expect(p.shareUrl).toContain("/z.html?e=LINK-1");
+    const p = await j(await call("POST", "/api/z/LINK-1/publish", {}, o.ai)); expect(p.payUrl).toContain("/?game=bingo&eid=LINK-1"); expect(p.shareUrl).toContain("/z.html?e=LINK-1");
     expect((await j(await call("GET", "/api/z/LINK-1/summary", undefined, o.ai))).payUrl).toBe(p.payUrl); // the summary agrees
   });
   test("UC-66 the summary says what is due: pack, price, pay-before time, paid flag and the game length", async () => {

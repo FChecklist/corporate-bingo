@@ -70,17 +70,17 @@ describe("build first, pay to publish", () => {
     const r = await call("POST", "/api/z/PUB-1/publish", ok, h);
     expect(r.status).toBe(200);
     const j = await r.json() as any;
-    expect(j.published).toBe(true); expect(j.paid).toBe(false); expect(j.shareUrl).toBe("https://bingo.test/z.html?e=PUB-1"); expect(j.payUrl).toBe("https://bingo.test/pay.html?e=PUB-1");
+    expect(j.published).toBe(true); expect(j.paid).toBe(false); expect(j.shareUrl).toBe("https://bingo.test/z.html?e=PUB-1"); expect(j.payUrl).toBe("https://console.corporatetambola.com/?game=bingo&eid=PUB-1");
     expect((await call("POST", "/api/z/PUB-1/join", { phone: "9876543210" })).status).toBe(200); // everyone can join before the organizer has paid
     const info = await (await call("GET", "/api/z/PUB-1/info")).json() as any;
     expect(info.unpaid).toBeUndefined(); expect(info.locked).toBe(false); // participants are never told it is unpaid
     expect(((await (await call("GET", "/api/z/PUB-1/info", undefined, h)).json()) as any).unpaid).toBe(true); // the organizer is
     const mail = raw.prepare("SELECT subject, body FROM outbox WHERE to_addr=? ORDER BY id DESC LIMIT 1").get("boss@acme.com") as { subject: string; body: string };
     expect(mail.subject).toMatch(/payment pending/i); expect(mail.body).toMatch(/does not begin until it is paid/);
-    expect(mail.body).toContain("/pay.html?e=PUB-1"); expect(mail.body).toContain("/z.html?e=PUB-1");
+    expect(mail.body).toContain("/?game=bingo&eid=PUB-1"); expect(mail.body).toContain("/z.html?e=PUB-1");
     expect(mail.body).not.toMatch(/cba_|cbh_|\/ai\//); // the publish mail is forwardable: the AI work link has its own dedicated e-mail
     expect((await call("GET", "/api/history", undefined, { "x-organizer": ai })).status).toBe(200); // and the AI key already in use was not touched
-    expect((await call("GET", "/api/history", undefined, { "x-organizer": ai })).status).toBe(200); // and the AI key already in use was not cut off expect(mail.body).toContain("/pay.html?e=PUB-1"); expect(mail.body).toContain("/z.html?e=PUB-1");
+    expect((await call("GET", "/api/history", undefined, { "x-organizer": ai })).status).toBe(200); // and the AI key already in use was not cut off expect(mail.body).toContain("/?game=bingo&eid=PUB-1"); expect(mail.body).toContain("/z.html?e=PUB-1");
   });
   test("not paid by the start time: the engagement does not begin. Phones are told to hold, and the organizer is e-mailed once", async () => {
     const { h } = await organizer();
