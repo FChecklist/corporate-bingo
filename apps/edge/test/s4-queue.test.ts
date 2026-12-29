@@ -51,6 +51,33 @@ describe("legal hold", () => {
   });
 });
 
+describe("legal hold: a participant's data deleted by the Organizer (forget)", () => {
+  test("says it is on hold and deletes nothing", async () => {
+    const o = await organizer(); heldGame(o.org, "HELD-3");
+    const r = await call("POST", "/api/z/HELD-3/forget", { phone: "9844444444", seat: 1 }, { "x-organizer": o.token });
+    expect(r.status).toBe(423);
+    expect(((await r.json()) as any).code).toBe("legal-hold");
+    expect(untouched("HELD-3")).toEqual([1, 1]);
+  });
+});
+
+describe("no date is left behind for a 'seen' value that was dropped", () => {
+  test("a value pushed out of a full list takes its date with it", async () => {
+    const o = await organizer(), id = sha("key|" + o.aiKey).slice(0, 10);
+    const c = Array.from({ length: 40 }, (_, i) => "K" + i);
+    kv(`seen/${id}`, JSON.stringify({ c, p: [], u: [], at: Object.fromEntries(c.map((v) => ["c:" + v, T - DAY])) }));
+    expect((await call("GET", `/ai/${o.aiKey}/start`, undefined, { "cf-ipcountry": "IN" })).status).toBe(200);
+    const s = JSON.parse((raw.query("SELECT v FROM kv WHERE k=?").get(`seen/${id}`) as any).v);
+    expect([s.c.length, s.c.includes("K0"), s.c.includes("IN"), "c:K0" in s.at, s.at["c:IN"]]).toEqual([40, false, true, false, T]);
+  });
+  test("the sweep removes dates whose value is in no list, even when nothing is old", async () => {
+    raw.prepare("INSERT INTO organizer_key(hash,org,kind,revoked,created_ms,is_test) VALUES(?,'o1','ai',0,?,0)").run("orphan0000".padEnd(64, "0"), T - DAY);
+    kv("seen/orphan0000", JSON.stringify({ c: ["IN"], p: [], u: [], at: { "c:IN": T - DAY, "p:9.9.9": T - 400 * DAY } }));
+    await retentionSweep(env as Env, T);
+    expect(JSON.parse((raw.query("SELECT v FROM kv WHERE k='seen/orphan0000'").get() as any).v).at).toEqual({ "c:IN": T - DAY });
+  });
+});
+
 describe("'seen' records are kept at most 365 days, also for live keys", () => {
   test("old entries go, newer ones stay, an emptied record is removed", async () => {
     const key = (h: string, created: number) => raw.prepare("INSERT INTO organizer_key(hash,org,kind,revoked,created_ms,is_test) VALUES(?,'o1','ai',0,?,0)").run(h.padEnd(64, "0"), created);

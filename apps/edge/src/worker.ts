@@ -502,7 +502,7 @@ async function pruneSeen(db: Env["DB"], now: number): Promise<void> {
       if (when < limit) { dropped = true; continue; }
       out[d].push(v); if (seenAt !== undefined) out.at![`${d}:${v}`] = seenAt;
     }
-    if (!dropped) continue;
+    if (!dropped && Object.keys(s.at ?? {}).length === Object.keys(out.at!).length) continue; // nothing old, and no date left behind for a value that is in no list
     if (!out.c.length && !out.p.length && !out.u.length) await db.prepare("DELETE FROM kv WHERE k=?").bind(row.k).run();
     else await db.prepare("UPDATE kv SET v=? WHERE k=?").bind(JSON.stringify(out), row.k).run();
   }
@@ -522,8 +522,8 @@ async function noteUse(env: Env, org: string, kind: "ai" | "host", keyId: string
     const fresh = { c: !!country && !seen.c.includes(country), p: !!prefix && !seen.p.includes(prefix), u: !!fam && !seen.u.includes(fam) };
     const isNew = fresh.c || fresh.p || fresh.u;
     if (row && !isNew && !stale) return;
-    const add = (arr: string[], v: string) => { if (v && !arr.includes(v)) arr.push(v); if (arr.length > 40) arr.shift(); };
-    add(seen.c, country); add(seen.p, prefix); add(seen.u, fam);
+    const add = (d: "c" | "p" | "u", v: string) => { const arr = seen[d]; if (v && !arr.includes(v)) arr.push(v); if (arr.length > 40) delete at[`${d}:${arr.shift()}`]; }; // a value pushed out takes its date with it
+    add("c", country); add("p", prefix); add("u", fam);
     for (const [d, v] of [["c", country], ["p", prefix], ["u", fam]] as const) if (v) at[`${d}:${v}`] = now;
     await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(`seen/${keyId}`, JSON.stringify(seen)).run();
     if (!row || !isNew) return; // first use of this key is the baseline; a date refresh alone never alerts
@@ -2025,6 +2025,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   }
   if ((action === "person" || action === "forget") && req.method === "POST") { // a participant asks the organizer to see, or to delete, their own data: the organizer does it in the console (never an AI)
     if (!can(a, e, true)) return deny(a);
+    if (action === "forget" && (await isHeld(env.DB, eid!))) return json({ error: "This game is on hold for legal reasons. Nothing has been deleted. Please use the Contact page.", code: "legal-hold" }, 423); // legal hold: delete nothing
     const b = await body(req);
     const seatNo = Number.isInteger(b?.seat) && b.seat > 0 ? (b.seat as number) : 0; // a guest who joined with a name only has no number: the console names the card by its number
     const ph = seatNo ? "" : await phoneHash(b?.phone);
