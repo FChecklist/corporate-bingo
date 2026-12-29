@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.13.3",
+    "date": "2026-12-29",
+    "time": "10:22",
+    "commit": "unverified",
+    "title": "Legal hold, record age limit, help on the AI link and the claim rule",
+    "changes": [
+      "A game on legal hold is now kept when the Organizer asks to delete it, closes the account or confirms deletion by e-mail. The person is told it is on hold and nothing is deleted.",
+      "The records of the country, network prefix and program a Host, Co-host or AI link was used from are now deleted after 365 days, also while the link still works.",
+      "The Organizer's and Host's AI assistant link has a read-only help that answers how-to questions.",
+      "The game pages now say that Housie and Bingo are won by pressing Claim, and that a Lucky Draw needs no claim. The join screen and the Claim button say it too.",
+      "The Fair play words are now the same everywhere: the software, not any person, decides the winners."
+    ]
+  },
+  {
     "version": "1.13.2",
     "date": "2026-12-29",
     "time": "08:55",
