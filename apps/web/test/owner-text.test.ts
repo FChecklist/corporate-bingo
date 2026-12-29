@@ -31,9 +31,9 @@ describe("owner wording rules", () => {
     expect(readFileSync(join(SRC, "ai-facts.ts"), "utf8")).toContain("designed to follow US privacy laws, the EU GDPR and India's DPDP");
     expect(readFileSync(join(PUB, "trust.html"), "utf8")).toContain("designed to follow US privacy laws, the EU GDPR and India's DPDP");
   });
-  test("the fairness sentence is on the console and the home page, word for word", () => {
-    const S = "No one knows the next number: not the organizer, not the Host, not the Co-host, not the AI assistant and not the software.";
-    expect(readFileSync(join(PUB, "zc.js"), "utf8")).toContain(S); expect(readFileSync(join(PUB, "index.html"), "utf8")).toContain(S);
+  test("the fairness sentence is on the console and, without the AI assistant (B03), on the home page, word for word", () => {
+    const S = "No one knows the next number: not the organizer, not the Host, not the Co-host, not the AI assistant and not the software.", H = "No one knows the next number: not the organizer, not the Host, not the Co-host and not the software.";
+    expect(readFileSync(join(PUB, "zc.js"), "utf8")).toContain(S); expect(readFileSync(join(PUB, "index.html"), "utf8")).toContain(H);
   });
   test("no page promises a PDF by e-mail: the report e-mail carries a link and the PDF is made on the organizer's own device", () => {
     const hits = shipped.filter(([f]) => !/^(terms|privacy|dpa|legal|legal-position)\.html$/.test(f)).filter(([, s]) => /(PDF|report)[^.<>]{0,40}(attached|as an attachment)|attached[^.<>]{0,30}(PDF|report)|send[^.<>]{0,30}details[^.<>]{0,30}as a PDF/i.test(s)).map(([f]) => f);
