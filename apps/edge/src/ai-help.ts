@@ -47,7 +47,7 @@ async function load(now: number): Promise<HelpEntry[] | null> {
   return cache?.entries ?? null;
 }
 
-const SMALL = new Set("a an the is are am to of for in on at and or be do does can could how what who why when where i my me we our you your it its this that with get".split(" "));
+const SMALL = new Set("a an the is are am to of for in on at and or be do does can could how what who why when where i my me you your it its this that with get".split(" "));
 const words = (s: string): Set<string> => new Set((s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !SMALL.has(w)).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w)));
 const score = (q: Set<string>, v: Set<string>): number => { let n = 0; for (const w of q) if (v.has(w)) n++; return n ? n / Math.sqrt(q.size * v.size) : 0; };
 
