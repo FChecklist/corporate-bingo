@@ -13,6 +13,7 @@ import { testFlag } from "./mode";
 import { syncCommissions } from "./ledgerc";
 import { helperClosed } from "./helpdesk";
 import { signInMail } from "./mails";
+import { netHash } from "./net-hash";
 
 export const ATTRIBUTION_DAYS = 30;
 /** The commission every partner earns on the software price (no GST is charged) of a paid, referred purchase. Owner decision 2026-10-03: 50%. PARTNER_COMMISSION_RATE can lower it (never above 50%). */
@@ -85,9 +86,9 @@ export async function partnerRoute(req: Request, env: PayEnv, now: number, spend
   const busy = () => json({ error: "It is very busy right now. Please try again in a few minutes." }, 503);
   const origin = env.PUBLIC_ORIGIN ?? url.origin;
 
-  const ipHash = async () => (await sha("pip|" + (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16);
+  const ipHash = async () => (await netHash(env, "pip", (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16);
   const dayKey = new Date(now).toISOString().slice(0, 10);
-  /** Counts one try against a daily limit kept by network (a salted-free hash that is deleted after two days by the retention sweep). */
+  /** Counts one try against a daily limit kept by network (a keyed hash that is deleted after two days by the retention sweep). */
   const overLimit = async (kind: string, max: number): Promise<boolean> => {
     const k = `plim/${kind}/${dayKey}/${await ipHash()}`;
     const n = Number((await db.prepare("SELECT v FROM kv WHERE k=?").bind(k).first<{ v: string }>())?.v ?? 0);
