@@ -41,6 +41,6 @@ export function certText(c: Cert): string {
       `Participant records deleted: ${e.participants}`,
       `Invite list entries deleted: ${e.invited}`,
     ].join("\n")),
-    "Kept: the winners record (ticket number, prize, time) for 365 days; the organiser's own details and the game settings stay with the organiser's account.",
+    "Kept for 365 days: the winners record (ticket number, prize, time) and the name, mobile number (where given) or ID that each winner confirmed for the prize hand-over. The organiser's own details and the game settings stay with the organiser's account.",
   ].join("\n\n");
 }
