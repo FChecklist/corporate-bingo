@@ -5,6 +5,7 @@
 // Nothing here holds a name, number or address: the owed-notice note keeps only a time and a fingerprint of each address already written to.
 import { appendAudit } from "./audit";
 import { teamEmails } from "./credit";
+import { endBoundMs, reportLinkUntil } from "./lifecycle";
 import { sendMail } from "./pay";
 import { getMode } from "./mode";
 import { isPendingEmail } from "./payfirst";
@@ -17,7 +18,7 @@ export const reportNotSentSubject = (ids: string) => `Not deleted yet: participa
 export const reportNotSentBody = (ids: string) => `The report e-mail for ${ids} has not been sent yet, so nothing has been deleted. Please send your request again after the report e-mail has arrived.`;
 
 /** True when a game is over, people took part, and its report e-mail is still to come. `startMs` = when the game started.
- *  A game that did not start (not paid), a cancelled game, and a game with no e-mail address to send to have no report to wait for. */
+ *  A game that did not start (not paid), a cancelled game, a game with no e-mail address to send to, and a game whose report link has already closed (the report can no longer be opened) have nothing to wait for. */
 export async function reportStillOwed(env: any, e: any, startMs: number, now: number): Promise<boolean> {
   if (!e || e.pack === 0 || e.cancelled_ms || now < startMs) return false;
   const n = await env.DB.prepare("SELECT COUNT(*) AS c FROM participant WHERE eid=?").bind(e.id).first();
@@ -25,7 +26,8 @@ export async function reportStillOwed(env: any, e: any, startMs: number, now: nu
   const life = await env.DB.prepare("SELECT report_ms, report_state FROM life WHERE eid=?").bind(e.id).first();
   if (life?.report_ms || life?.report_state === "no-email") return false;
   const contact = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`contact/${e.id}`).first();
-  return !!(contact && JSON.parse(contact.v).email);
+  if (!contact || !JSON.parse(contact.v).email) return false;
+  return now < reportLinkUntil(await endBoundMs(env, e));
 }
 
 /** One row in the game's log saying that participant data was deleted, when, and by which route. The log never breaks the deletion. */
