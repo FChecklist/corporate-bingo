@@ -15,7 +15,7 @@ function open(hash = "", o: { gpc?: boolean; stored?: string; age?: number | nul
   wins.push(win);
   for (const n of ["Uint8Array", "Uint16Array", "Uint32Array", "Boolean", "Array", "Object", "String", "Number", "Math", "JSON", "Date", "Promise", "RegExp", "Blob", "URL", "URLSearchParams", "encodeURIComponent", "parseInt", "isFinite"]) if ((win as any)[n] === undefined) (win as any)[n] = (globalThis as any)[n];
   win.document.write(`<html><body><header id="top" data-sec="top">Top</header></body></html>`);
-  if (o.stored) { win.localStorage.setItem(KEY, o.stored); if (o.age !== null) win.localStorage.setItem("cbv_at", `${o.stored}.${Date.now() - (o.age ?? 0)}`); }
+  win.localStorage.setItem("tb-visit-choice", "ok"); if (o.stored) { win.localStorage.setItem(KEY, o.stored); if (o.age !== null) win.localStorage.setItem("cbv_at", `${o.stored}.${Date.now() - (o.age ?? 0)}`); }
   if (o.gpc) Object.defineProperty(win.navigator, "globalPrivacyControl", { configurable: true, value: true });
   const sent: any[] = [], pending: Promise<unknown>[] = [];
   Object.defineProperty(win.navigator, "sendBeacon", { configurable: true, value: (_u: string, blob: Blob) => { pending.push(blob.text().then((t) => { sent.push(JSON.parse(t)); })); return true; } });

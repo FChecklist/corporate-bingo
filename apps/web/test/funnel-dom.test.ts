@@ -20,6 +20,7 @@ async function site(o: { url?: string; html?: string; funnel?: boolean; gpc?: bo
     url: "http://localhost" + (o.url ?? "/"), html: o.html ?? "index.html", scripts: ["common.js", "site.js", ...(o.funnel === false ? [] : ["funnel.js"]), "v.js"],
     afterLoad: (win, file) => {
       if (file !== "common.js") return;
+      win.localStorage.setItem("tb-visit-choice", "ok");
       Object.defineProperty(win.navigator, "sendBeacon", { configurable: true, value: (u: string, data: string | Blob) => {
         const text = typeof data === "string" ? Promise.resolve(data) : data.text();
         pending.push(text.then((t) => { if (u === "/api/f/e") msgs.push(JSON.parse(t)); return handle(new Request("http://localhost" + u, { method: "POST", body: t, headers: { "content-type": "text/plain" } }), w.world.env, w.world.now); }));

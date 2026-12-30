@@ -25,7 +25,7 @@ async function site(url = "/", html = "index.html", o: { gpc?: boolean; scripts?
       win.IntersectionObserver = IO;
       Object.defineProperty(win.navigator, "sendBeacon", { configurable: true, value: (_u: string, blob: Blob) => { pending.push(blob.text().then((t) => { const b = JSON.parse(t); sent.push({ body: b }); return handle(new Request("http://localhost/api/v/b", { method: "POST", headers: { origin: "http://localhost", "user-agent": "Mozilla/5.0 (X11; Linux) Chrome/126.0", "cf-connecting-ip": "203.0.113.9" }, body: t }), w.world.env, w.world.now); })); return true; } });
       if (o.gpc) Object.defineProperty(win.navigator, "globalPrivacyControl", { configurable: true, value: true });
-      for (const [k, v] of Object.entries(o.storage ?? {})) win.localStorage.setItem(k, v);
+      win.localStorage.setItem("tb-visit-choice", "ok"); for (const [k, v] of Object.entries(o.storage ?? {})) win.localStorage.setItem(k, v);
     },
   });
   open.push(p);

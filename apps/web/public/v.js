@@ -8,6 +8,30 @@
   if (window.TBV) return;
   var nav = navigator, doc = document, MAX_PAGE_EVENTS = 150, BATCH = 20;
   var gpc = nav.globalPrivacyControl === true || nav.doNotTrack === "1" || window.doNotTrack === "1" || nav.msDoNotTrack === "1";
+  // Live check 30 Dec 2026 (REG-S0521): nothing is recorded before the visitor taps OK; With Do Not Track / Global Privacy Control no question is asked: no visitor id, anonymous counts only, as before.
+  var CHOICE = "tb-visit-choice", chosen = "";
+  try { chosen = localStorage.getItem(CHOICE) || ""; } catch (e) {}
+  if (!gpc && chosen === "no") return;
+  if (!gpc && chosen !== "ok") {
+    var ask = function () {
+      if (doc.getElementById("tb-visit-ask")) return;
+      var box = doc.createElement("div"); box.id = "tb-visit-ask"; box.setAttribute("role", "region"); box.setAttribute("aria-label", "Navigation data");
+      box.style.cssText = "margin:16px auto;max-width:34rem;padding:12px 16px;border:1px solid currentColor;border-radius:12px;text-align:center";
+      var line = doc.createElement("p"); line.textContent = "Navigation data is collected to improve the games."; box.appendChild(line);
+      [["ok", "OK"], ["no", "No, thanks"]].forEach(function (c) {
+        var b = doc.createElement("button"); b.type = "button"; b.setAttribute("data-visit", c[0]); b.textContent = c[1]; b.style.cssText = "min-height:44px;min-width:96px;margin:0 6px";
+        b.onclick = function () {
+          try { localStorage.setItem(CHOICE, c[0]); } catch (e) {}
+          box.parentNode.removeChild(box);
+          if (c[0] === "ok") { var again = doc.createElement("script"); again.src = "/v.js?ok"; (doc.head || doc.documentElement).appendChild(again); }
+        };
+        box.appendChild(b);
+      });
+      doc.body.appendChild(box); // in the page's own flow, so it never covers a button
+    };
+    if (doc.body) ask(); else doc.addEventListener("DOMContentLoaded", ask);
+    return;
+  }
   function rnd(n) { var a = new Uint8Array(n); (window.crypto || crypto).getRandomValues(a); var s = ""; for (var i = 0; i < a.length; i++) s += (a[i] < 16 ? "0" : "") + a[i].toString(16); return s; }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }
   function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) {} return null; }
