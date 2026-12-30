@@ -10,7 +10,7 @@ function open(dnt: boolean) {
   const sent: string[] = [];
   Object.defineProperty(win.navigator, "sendBeacon", { configurable: true, value: (u: string) => { sent.push(u); return true; } });
   if (dnt) Object.defineProperty(win.navigator, "doNotTrack", { configurable: true, value: "1" });
-  new Function("window", "document", "location", "navigator", "localStorage", "sessionStorage", "IntersectionObserver", CODE)(win, win.document, win.location, win.navigator, win.localStorage, win.sessionStorage, class { observe() {} disconnect() {} unobserve() {} });
+  new Function("window", "document", "location", "navigator", "localStorage", "sessionStorage", "IntersectionObserver", "innerHeight", "innerWidth", "addEventListener", "setInterval", "setTimeout", CODE)(win, win.document, win.location, win.navigator, win.localStorage, win.sessionStorage, class { observe() {} disconnect() {} unobserve() {} }, 800, 400, () => {}, () => 0, () => 0);
   return { win, sent };
 }
 
