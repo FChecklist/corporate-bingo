@@ -9,8 +9,8 @@
   var nav = navigator, doc = document, MAX_PAGE_EVENTS = 150, BATCH = 20;
   var gpc = nav.globalPrivacyControl === true || nav.doNotTrack === "1" || window.doNotTrack === "1" || nav.msDoNotTrack === "1";
   // Live check 30 Dec 2026 (REG-S0521): nothing is recorded before the visitor taps OK; With Do Not Track / Global Privacy Control no question is asked: no visitor id, anonymous counts only, as before.
-  var CHOICE = "tb-visit-choice", chosen = "";
-  try { chosen = localStorage.getItem(CHOICE) || ""; } catch (e) {}
+  var chosen = "";
+  try { chosen = localStorage.getItem("tb-visit-choice") || ""; } catch (e) {}
   if (!gpc && chosen === "no") return;
   if (!gpc && chosen !== "ok") {
     var ask = function () {
@@ -21,7 +21,7 @@
       [["ok", "OK"], ["no", "No, thanks"]].forEach(function (c) {
         var b = doc.createElement("button"); b.type = "button"; b.setAttribute("data-visit", c[0]); b.textContent = c[1]; b.style.cssText = "min-height:44px;min-width:96px;margin:0 6px";
         b.onclick = function () {
-          try { localStorage.setItem(CHOICE, c[0]); } catch (e) {}
+          try { localStorage.setItem("tb-visit-choice", c[0]); } catch (e) {}
           box.parentNode.removeChild(box);
           if (c[0] === "ok") { var again = doc.createElement("script"); again.src = "/v.js?ok"; (doc.head || doc.documentElement).appendChild(again); }
         };
