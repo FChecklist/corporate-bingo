@@ -423,7 +423,7 @@ describe("F. exceptions: what can go wrong", () => {
     expect((await j(await call("POST", "/api/z/ERASE-1/erase", {}, o.h))).erased).toBe(3);
     expect((raw.prepare("SELECT COUNT(*) AS c FROM participant WHERE eid='ERASE-1'").get() as any).c).toBe(0);
     await purgeOld(env as Env, T + 366 * DAY);
-    expect((raw.prepare("SELECT COUNT(*) AS c FROM kv WHERE k LIKE '%/ERASE-1'").get() as any).c).toBe(0);
+    expect((raw.prepare("SELECT COUNT(*) AS c FROM kv WHERE k LIKE '%/ERASE-1' AND k NOT LIKE 'delcert/%' /* G-01: the deletion certificate stays; it holds counts and times only */").get() as any).c).toBe(0);
   });
   test("UC-52 claims for patterns, positions or rounds that do not exist, or from non-participants, are not stored", async () => {
     const o = await organizer(); await call("POST", "/api/z", eng("CLAIM-1"), o.h); await call("POST", "/api/z/CLAIM-1/publish", contact, o.h);
