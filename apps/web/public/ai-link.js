@@ -7,6 +7,7 @@
   const WARN = "DO NOT FORWARD: this page shows your personal AI work link";
   let token = ss.get("cbz-org"), note = "";
   async function api(method, path, body, tk) {
+    if (window.CTHuman) body = await window.CTHuman.add(method, path, body); // optional human check (human.js)
     const r = await fetch(path, { method, headers: { "content-type": "application/json", "x-organizer": tk || token }, body: method === "GET" ? undefined : JSON.stringify(body || {}) });
     let j = {}; try { j = await r.json(); } catch {}
     if (!r.ok) { const e = new Error(j.error || "Something went wrong. Please try again."); e.status = r.status; throw e; }

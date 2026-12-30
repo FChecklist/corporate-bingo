@@ -34,9 +34,13 @@ const PAGES = [ // [clean path, csp, noindex]
   ["/changes", PLAINCSP, false], ["/partner", PLAINCSP, true], ["/helpdesk", PLAINCSP, false], ["/helpdesk-accept", PLAINCSP, true], ["/helpdesk-approve", PLAINCSP, true], ["/legal", PLAINCSP, false], ["/terms", PLAINCSP, false], ["/privacy", PLAINCSP, false], ["/legal-position", PLAINCSP, false], ["/about", PLAINCSP, false], ["/contact", PLAINCSP, false], ["/pricing", PLAINCSP, false], ["/refund-policy", PLAINCSP, false], ["/dpa", PLAINCSP, false], ["/subprocessors", PLAINCSP, false], ["/partner-terms", PLAINCSP, false], ["/organizer-guide", PLAINCSP, true], ["/guide", PLAINCSP, false], ["/how-it-works", PLAINCSP, false], ["/brochure", PLAINCSP, false], ["/404", PLAINCSP, true], ["/index", GOOGLECSP, false],
 ];
 writeChanges(OUT, "Corporate Bingo", import.meta.dir); // /changes: what is new, in plain words
+// the optional human check (30 Dec 2026): only the pages with a form that can ask for it name Cloudflare's address
+const CHECK_HOST = "https://challenges.cloudflare.com";
+const CHECK_PAGES = ["/index", "/partner", "/helpdesk-accept", "/ai-link"];
+const withCheck = (csp) => { const c = csp.replace(/script-src [^;]*/, (m) => `${m} ${CHECK_HOST}`); return /frame-src /.test(c) ? c.replace(/frame-src [^;]*/, (m) => `${m.replace(" 'none'", "")} ${CHECK_HOST}`) : c.replace("frame-ancestors", `frame-src ${CHECK_HOST}; frame-ancestors`); };
 let rules = "";
-for (const [path, csp, noindex] of PAGES) { const h = hdr(csp, noindex ? NOINDEX : ""); rules += `${path}.html${h}${path}${h}`; }
-rules += "/" + hdr(GOOGLECSP);
+for (const [path, csp, noindex] of PAGES) { const h = hdr(CHECK_PAGES.includes(path) ? withCheck(csp) : csp, noindex ? NOINDEX : ""); rules += `${path}.html${h}${path}${h}`; }
+rules += "/" + hdr(withCheck(GOOGLECSP));
 rules += "/*\n  Strict-Transport-Security: max-age=31536000" + PRIVATE_ROBOTS_HEADER + "\n"; // private site: never listed by a search engine (pages/private-site.mjs)
  // HTTPS only: a browser that has seen the site over HTTPS never tries plain HTTP again
 rules += "/version.json\n  Cache-Control: no-store\n";

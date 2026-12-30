@@ -29,6 +29,7 @@ try { localStorage.removeItem("cb-payer"); } catch (e) {}
 
   // ---- API: TB.api(method, path, body, {org:true}) -> JSON, throws Error(message) with .status ----
   TB.api = async (method, path, body, opt = {}) => {
+    if (window.CTHuman) body = await window.CTHuman.add(method, path, body); // optional human check (human.js)
     const headers = { "content-type": "application/json", "x-device": TB.device() };
     if (window.TBV && !window.TBV.gpc) { headers["x-cb-vs"] = window.TBV.sid; if (window.TBV.vid) headers["x-cb-vid"] = window.TBV.vid; } // visit tracking on the public pages (v.js): lets the server tie an account to the visit that led to it
     const tok = opt.org ? TB.orgToken() : null;

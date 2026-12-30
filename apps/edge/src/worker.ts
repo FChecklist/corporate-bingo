@@ -59,6 +59,7 @@ import { MODE_SCHEMA, modeRoute, orgIsTest, testFlag } from "./mode";
 import { purgeTestData } from "./test-data";
 import { frontDoorText, nextHint, GET_BODY_MAX, LINK_KEY, CONVERSATION, aiPaste, manualJson, manualText, type LinkRole } from "./ai-link";
 import { factsText } from "./ai-facts";
+import { HUMAN_CHECK_MESSAGE, humanCheckKey, humanCheckPassed, type HumanCheckEnv } from "./human-check";
 import { helpFor, helpText } from "./ai-help";
 import { mapJson, mapText } from "./ai-functions";
 import { goScreen, screenJson, screenText } from "./ai-go";
@@ -1088,7 +1089,9 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ ok: at > now, startRound, startMs: roundMs(startRound), startsInMinutes: Math.round((roundMs(startRound) - now) / 60_000), startsAtIST: istTime(roundMs(startRound), isTimeZone(url.searchParams.get("tz")) ? url.searchParams.get("tz")! : undefined), ...(at > now ? {} : { error: "That time has already passed. Pick a time in the future." }) }, at > now ? 200 : 400);
   }
   if (req.method === "POST" && p === "/api/start") {
-    const b = await body(req);
+    const b = await body(req, 8192);
+    // optional human check, before anything is looked up or sent; off (no settings) = no change
+    if (!(await humanCheckPassed(env as HumanCheckEnv, b?.turnstileToken, req.headers.get("cf-connecting-ip")))) return json({ error: HUMAN_CHECK_MESSAGE, code: "human-check" }, 400);
     const email = typeof b?.email === "string" ? accountEmail(b.email) : "";
     if (!/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(email)) return json({ error: "Please enter a valid e-mail address." }, 400);
     const eh = await sha("email|" + email);
@@ -1101,7 +1104,9 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ ok: true, token: made.token, aiKey: made.aiKey, aiMessage: made.aiMessage });
   }
   if (req.method === "POST" && p === "/api/auth/email") {
-    const b = await body(req);
+    const b = await body(req, 8192);
+    // optional human check, before anything is looked up or sent; off (no settings) = no change
+    if (!(await humanCheckPassed(env as HumanCheckEnv, b?.turnstileToken, req.headers.get("cf-connecting-ip")))) return json({ error: HUMAN_CHECK_MESSAGE, code: "human-check" }, 400);
     const email = typeof b?.email === "string" ? accountEmail(b.email) : "";
     if (!/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(email)) return json({ error: "Please enter a valid e-mail address." }, 400);
     const eh = await sha("email|" + email);
@@ -1124,7 +1129,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     }
     return json({ ok: true, ...(devCode ? { devCode, devToken } : {}) });
   }
-  if (req.method === "GET" && p === "/api/auth/config") return json({ google: googleClientId(env), ...(env as ConsoleEnv).LOGIN_VIA_CONSOLE === "1" ? { loginAt: { home: homeOrigin(env as ConsoleEnv) + "/", console: consoleOrigin(env as ConsoleEnv) + "/" } } : {} }); // the public Google client id, or null: the pages show "Continue with Google" only when it is there
+  if (req.method === "GET" && p === "/api/auth/config") return json({ google: googleClientId(env), ...(humanCheckKey(env as HumanCheckEnv) ? { turnstileSiteKey: humanCheckKey(env as HumanCheckEnv) } : {}), ...(env as ConsoleEnv).LOGIN_VIA_CONSOLE === "1" ? { loginAt: { home: homeOrigin(env as ConsoleEnv) + "/", console: consoleOrigin(env as ConsoleEnv) + "/" } } : {} }); // the public Google client id, or null: the pages show "Continue with Google" only when it is there
   if (req.method === "POST" && p === "/api/auth/google") { // "Continue with Google": proves the e-mail with Google, then does exactly what the e-mail code does (google.ts, hostsetup.ts)
     if (!googleClientId(env)) return json({ error: "Not found" }, 404);
     const b = await body(req, 8192);
