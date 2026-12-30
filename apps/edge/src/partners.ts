@@ -6,6 +6,7 @@
 //     taxable value recorded, and we apply a rate later (or set PARTNER_COMMISSION_RATE) without losing anything. Self-referral is blocked with a reason.
 //   - Attribution lasts ATTRIBUTION_DAYS from the click (kept in the buyer's own browser); the server only checks the code is a real, active partner.
 //   - Payouts are made by us, outside this Worker (KYC, TDS and the payout channel are decided separately); here we only record that a payout was made.
+import { HUMAN_CHECK_MESSAGE, humanCheckPassed, type HumanCheckEnv } from "./human-check";
 import type { D1, Env } from "./worker";
 import { accountEmail } from "./emailkey";
 import { sendMail, type PayEnv } from "./pay";
@@ -107,7 +108,9 @@ export async function partnerRoute(req: Request, env: PayEnv, now: number, spend
 
   // Step 1: the answer is the same whether or not the number or e-mail is already enrolled, so nobody can find out who is a partner.
   if (req.method === "POST" && p === "/api/partner/enroll") {
-    const b = await body(req);
+    const b = await body(req, 8192);
+    // optional human check, before anything is looked up or sent; off (no settings) = no change
+    if (!(await humanCheckPassed(env as HumanCheckEnv, b?.turnstileToken, req.headers.get("cf-connecting-ip")))) return json({ error: HUMAN_CHECK_MESSAGE, code: "human-check" }, 400);
     const digits = partnerCode(b?.phone), email = validEmail(b?.email);
     if (!b || !digits) return json({ error: "Enter a valid mobile number." }, 400);
     if (!email) return json({ error: "Enter a valid e-mail address. A code is sent to you." }, 400);
@@ -156,7 +159,9 @@ export async function partnerRoute(req: Request, env: PayEnv, now: number, spend
   // ---- signing in again (a new phone or laptop, or after "Sign out"): the e-mail is the only way in, with two ways to use the mail (6-digit code, or one tap) ----
   const mintDeviceKey = async (code: string) => { const key = "cbp_" + randHex(20); await db.prepare("INSERT INTO partner_key(key_hash,code,created_ms) VALUES(?,?,?)").bind(await sha("partner|" + key), code, now).run(); return key; };
   if (req.method === "POST" && p === "/api/partner/signin") { // the answer is the same whether or not the address is a partner's, so nobody can find out who is one
-    const b = await body(req); const email = validEmail(b?.email);
+    const b = await body(req, 8192);
+    // optional human check, before anything is looked up or sent; off (no settings) = no change
+    if (!(await humanCheckPassed(env as HumanCheckEnv, b?.turnstileToken, req.headers.get("cf-connecting-ip")))) return json({ error: HUMAN_CHECK_MESSAGE, code: "human-check" }, 400); const email = validEmail(b?.email);
     if (!email) return json({ error: "Please enter a valid e-mail address." }, 400);
     if (await overLimit("psignin", 10)) return json({ error: "Too many tries from this network today. Please try again tomorrow." }, 429);
     const eh = await sha("pemail|" + email);

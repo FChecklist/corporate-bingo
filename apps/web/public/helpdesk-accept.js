@@ -9,6 +9,7 @@
   let token = ss.get("cbz-org"), info = null;
   const state = { email: "", codeStep: false, newAcct: false, msg: "", done: "" };
   async function api(method, path, body, key) {
+    if (window.CTHuman) body = await window.CTHuman.add(method, path, body); // optional human check (human.js)
     const k = key === undefined ? token : key;
     const r = await fetch(path, { method, headers: { "content-type": "application/json", ...(k ? { "x-organizer": k } : {}) }, body: method === "GET" ? undefined : JSON.stringify(body || {}) });
     let j = {}; try { j = await r.json(); } catch {}
