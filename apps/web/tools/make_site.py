@@ -22,7 +22,7 @@ CUPS_TABLE = ('<table class="price"><thead><tr><th>Size</th><th>Participants</th
               '<tr><td>Large</td><td>Up to 500</td><td data-cup="500">&#8377;4,699</td></tr>'
               '</tbody></table>')
 TITLE_HOME = "Corporate Bingo | Online games for company events"
-DESC_HOME = "Corporate Bingo: 75-ball Bingo on every phone for US companies. Built for HR and People teams, all-hands, holiday parties and remote teams. Participants never pay, nothing to install. Free up to 10 people."
+DESC_HOME = "Corporate Bingo: 75-ball Bingo on every phone. Built for HR and People teams, all-hands, holiday parties and remote teams. Participants never pay, nothing to install. Free up to 10 people."
 
 
 # ---------------------------------------------------------------- landing
