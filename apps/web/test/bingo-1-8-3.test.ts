@@ -27,14 +27,14 @@ describe("fix 1: the Bingo Terms version is shown where consent is shown", () =>
 });
 
 describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept", () => {
-  test("zsw.js is on the current cache (cb-game-v65 since 1.13.6) and autoupdate.js keeps exactly that name", () => {
+  test("zsw.js is on the current cache (cb-game-v66 since 1.13.7) and autoupdate.js keeps exactly that name", () => {
     // Expected name is v49: 1.9.7 moved zsw.js and autoupdate.js to cb-game-v55 together (report.js and every page footer changed; 1.9.6 had moved them to v48).
-    expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v65");
-    expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v65");
+    expect(/const CACHE = "(cb-game-v\d+)"/.exec(rd("zsw.js"))?.[1]).toBe("cb-game-v66");
+    expect(/var GAME_CACHE = "(cb-game-v\d+)"/.exec(rd("autoupdate.js"))?.[1]).toBe("cb-game-v66");
   });
   test("when a new version is live, autoupdate deletes cb-game-v33/v34 (and ct-game-/tb-app-) but keeps the current cb-game-v55 and other caches (v35 cleared since 1.8.4)", async () => {
     // Seeded with v38 (the current cache); v37 was the previous current cache, so the seed now holds the live name and the test can see it kept.
-    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v40", "cb-game-v41", "cb-game-v42", "cb-game-v43", "cb-game-v44", "cb-game-v45", "cb-game-v46", "cb-game-v47", "cb-game-v48", "cb-game-v50", "cb-game-v52", "cb-game-v55", "cb-game-v56", "cb-game-v57", "cb-game-v65", "ct-game-v1", "tb-app-v2", "other-cache"]);
+    const store = new Set(["cb-game-v33", "cb-game-v34", "cb-game-v35", "cb-game-v36", "cb-game-v40", "cb-game-v41", "cb-game-v42", "cb-game-v43", "cb-game-v44", "cb-game-v45", "cb-game-v46", "cb-game-v47", "cb-game-v48", "cb-game-v50", "cb-game-v52", "cb-game-v55", "cb-game-v56", "cb-game-v57", "cb-game-v66", "ct-game-v1", "tb-app-v2", "other-cache"]);
     let reloaded = 0, calls = 0;
     const caches = { keys: async () => [...store], delete: async (k: string) => store.delete(k) };
     const fetch = async () => ({ ok: true, json: async () => ({ commit: "c" + ++calls, builtAt: "b", rev: "r" }) });
@@ -47,17 +47,17 @@ describe("fix 2 + 7: old cb-game-* copies are cleared, the current one is kept",
     const t0 = Date.now(); while (!reloaded && Date.now() - t0 < 5000) await new Promise((r) => setTimeout(r, 20));
     expect(reloaded).toBe(1);
     // Expected name is v49: 1.9.7 moved zsw.js and autoupdate.js to cb-game-v55 together; older copies (v48 included) are cleared.
-    expect([...store].sort()).toEqual(["cb-game-v65", "other-cache"]);
+    expect([...store].sort()).toEqual(["cb-game-v66", "other-cache"]);
   });
 });
 
-describe("1.13.6 version pin (strict)", () => {
-  test("version.json ships exactly 1.13.6, dated 2026-12-29, with its release time", () => {
+describe("1.13.7 version pin (strict)", () => {
+  test("version.json ships exactly 1.13.7, dated 2026-12-30, with its release time", () => {
     // Plain words: these are exact matches on the version number, the release date and the release time, not a check that two files agree with each other.
     // If someone changes the release number, date or time, these lines must be changed on purpose, so a silent drift cannot pass.
     const vj = JSON.parse(readFileSync(ROOT_VERSION_JSON, "utf8"));
-    expect(vj.version).toBe("1.13.6");
-    expect(vj.date).toBe("2026-12-29");
-    expect(vj.releasedAtIST).toBe("2026-12-29T22:18:00+05:30");
+    expect(vj.version).toBe("1.13.7");
+    expect(vj.date).toBe("2026-12-30");
+    expect(vj.releasedAtIST).toBe("2026-12-30T09:50:00+05:30");
   });
 });
