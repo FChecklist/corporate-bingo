@@ -42,6 +42,7 @@ import { REHEARSAL_SCHEMA, closeRehearsal, listRehearsals, rehearsalFacts, start
 import { CREDIT_SCHEMA, activeCreditSummary, creditAppliedFor, creditLastDay } from "./credit";
 import { cloneGame } from "./clone";
 import { acceptOver, acceptWon, endBoundMs, eraseEverything, erasePersonal, erasureOf, fullDeleteAt, lifecycleTick, MAX_AHEAD_MS, personalDeleteAt, SETTINGS_KEEP_MS, recordWinners, reportApi, reportLink } from "./lifecycle";
+import { REPORT_NOT_SENT, REPORT_NOT_SENT_CLOSE, reportNotSentBody, reportNotSentSubject, reportStillOwed } from "./deletion";
 import { PAY_SCHEMA, issueDueInvoices, payRoute, retryOutbox, sendMail, freeLaunch, payMode, FREE_CAP, MAX_DRAFTS, type PayEnv } from "./pay";
 import { PACKS, price } from "../../../packages/shared/src/pricing";
 import { gamePayLink, payInfo } from "./pay-ai";
@@ -1429,6 +1430,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const engs = (await env.DB.prepare("SELECT * FROM engagement WHERE org=?").bind(a.org).all<any>()).results ?? [];
     for (const g of engs) if (now >= roundMs(g.start_round) && now < (await endBoundMs(env as any, g))) return json({ error: "A game is running. Close the account after it ends." }, 409);
     for (const g of engs) if (await isHeld(env.DB, g.id)) return json({ error: "One of your games is on hold for legal reasons, so your account was not closed. Nothing has been deleted. Please use the Contact page.", code: "legal-hold" }, 423); // legal hold: delete nothing at all
+    for (const g of engs) if (await reportStillOwed(env, g, roundMs(g.start_round), now)) return json({ error: REPORT_NOT_SENT_CLOSE, code: "report-not-sent" }, 409);
     if (!(await spend(env, now, 8 + engs.length * 4))) return BUSY();
     const forfeited = (await activeCreditSummary(env.DB, a.org, now)).activeTotalInr; // closing the account ends its credit (no refunds); the credit records stay with the payment and invoice records
     for (const g of engs) await eraseEverything(env as any, g.id);
@@ -1686,7 +1688,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const text = `${b?.subject ?? ""}\n${b?.text ?? ""}`;
     if (!from || !/\bdelete\b|\berase\b/i.test(text)) return json({ ok: true, action: "none" });
     // The sender field of an e-mail can be forged, so it is never enough: the first mail only makes us send a 6-digit code to the registered address; the deletion happens when a reply carrying that code arrives.
-    const done: string[] = [], asked: string[] = [], held: string[] = [];
+    const done: string[] = [], asked: string[] = [], held: string[] = []; const owed: string[] = [];
     const codes = [...new Set(text.match(/\b\d{6}\b/g) ?? [])].slice(0, 5);
     for (const tok of [...new Set(text.match(/[A-Za-z0-9_-]{4,40}/g) ?? [])].slice(0, 80)) {
       const c = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(`contact/${tok}`).first<{ v: string }>();
@@ -1697,6 +1699,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
       let confirmed = false;
       if (pv && pv.x > now) for (const cd of codes) if ((await sha(`delcode|${tok}|${cd}`)) === pv.c) confirmed = true;
       if (confirmed && (await isHeld(env.DB, tok))) { await env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`delreq/${tok}`).run(); held.push(tok); continue; } // legal hold: delete nothing, tell the person
+      if (confirmed) { const g = await env.DB.prepare("SELECT * FROM engagement WHERE id=?").bind(tok).first<any>(); if (await reportStillOwed(env, g, g ? roundMs(g.start_round) : 0, now)) { owed.push(tok); continue; } } // the report goes out before its data is deleted
       if (confirmed) { await erasePersonal(env, tok, now, "email"); await env.DB.prepare("DELETE FROM kv WHERE k=?").bind(`delreq/${tok}`).run(); done.push(tok); continue; }
       if (pv && pv.x > now && now - pv.t < 300_000) continue; // a code was sent a moment ago: do not send another
       const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900000));
@@ -1706,7 +1709,8 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     }
     if (done.length) await sendMail(env as PayEnv, env.DB, from, `Deleted: participant data of ${done.join(", ")}`, `Done. All participant data was deleted for: ${done.join(", ")}.\n\nThe winners record (card, prize, round, time) and winners' prize hand-over details are kept for up to 365 days. Your organizer details are kept too.`, now);
     if (held.length) await sendMail(env as PayEnv, env.DB, from, `On hold: participant data of ${held.join(", ")}`, `Your request to delete participant data for ${held.join(", ")} is on hold for legal reasons. Nothing has been deleted.\n\nPlease use the Contact page if you have a question.`, now);
-    return json({ ok: true, action: done.length ? "deleted" : held.length ? "on-hold" : asked.length ? "confirm-sent" : "no-match", engagements: done, ...(held.length ? { onHold: held } : {}) });
+    if (owed.length) await sendMail(env as PayEnv, env.DB, from, reportNotSentSubject(owed.join(", ")), reportNotSentBody(owed.join(", ")), now);
+    return json({ ok: true, action: done.length ? "deleted" : held.length ? "on-hold" : owed.length ? "report-not-sent" : asked.length ? "confirm-sent" : "no-match", engagements: done, ...(held.length ? { onHold: held } : {}) });
   }
   if (req.method === "GET" && p === "/api/notices") { // our public news list: the same for everyone, nothing about the reader is stored or asked
     const raw = (await env.DB.prepare("SELECT v FROM kv WHERE k='notices'").first<{ v: string }>())?.v ?? "[]";
@@ -2346,6 +2350,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (!can(a, e, true)) return deny(a);
     if (await isHeld(env.DB, eid!)) return json({ error: "This game is on hold for legal reasons. Nothing has been deleted. Please use the Contact page.", code: "legal-hold" }, 423); // legal hold: delete nothing
     if (!mst?.waiting && now >= roundMs(e.start_round) && now < (await endBoundMs(env as any, e)) && !e.cancelled_ms) return json({ error: "The game is being played right now. You can delete the participants' data as soon as it ends.", code: "game-running" }, 409); // erasing mid-game would wipe every card and the Co-host keys under the players' feet
+    if (await reportStillOwed(env, e, roundMs(e.start_round), now)) return json({ error: REPORT_NOT_SENT, code: "report-not-sent" }, 409); // the report is made from this data: it goes out first
     const n = await env.DB.prepare("SELECT COUNT(*) AS c FROM participant WHERE eid=?").bind(eid).first<{ c: number }>();
     if (!(await spend(env, now, (n?.c ?? 0) + 1))) return BUSY();
     await erasePersonal(env, eid!, now, "organizer");

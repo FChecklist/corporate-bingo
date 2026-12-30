@@ -1,5 +1,7 @@
 # Knowledge file: Corporate Bingo (read this first)
 
+**Version 1.13.7** (30 Dec 2026, not deployed by this change): A finished game's report e-mail is sent before its participant data can be deleted by hand. The e-mail that says participant data was deleted is sent again if it does not go the first time. See `apps/edge/src/deletion.ts`.
+
 **Version 1.13.6** (29 Dec 2026, not deployed by this change): Narrower access to participant details.
 
 **Version 1.13.5** (29 Dec 2026, not deployed by this change): Page and speed measurements now respect Global Privacy Control and Do Not Track.
