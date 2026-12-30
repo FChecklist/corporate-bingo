@@ -201,3 +201,11 @@ select#pack,.pwho select#pack{min-height:48px}
 
 /* 1.8.5 (UAT): the retention table of the legal pages. document.css is not linked by any page, so the rule lives here. Fixed columns and wrapping words: a 360 px phone never scrolls sideways. */
 .legal-doc table.retention{width:100%;table-layout:fixed;border-collapse:collapse}.legal-doc table.retention th,.legal-doc table.retention td{overflow-wrap:anywhere;word-break:break-word;vertical-align:top}
+
+/* 30 Dec 2026, live check REG-S0481: in dark mode the price cards kept a white background under near-white text */
+@media (prefers-color-scheme:dark){
+  :root:not([data-mode=light]):not([data-theme=light]) .price tr,:root:not([data-mode=light]):not([data-theme=light]) .price td{background:var(--paper);border-color:var(--line);color:var(--ink)}
+  :root:not([data-mode=light]):not([data-theme=light]) .price th{color:var(--muted)}
+}
+:root[data-theme=dark] .price tr,:root[data-theme=dark] .price td,:root[data-mode=dark] .price tr,:root[data-mode=dark] .price td{background:var(--paper);border-color:var(--line);color:var(--ink)}
+:root[data-theme=dark] .price th,:root[data-mode=dark] .price th{color:var(--muted)}
