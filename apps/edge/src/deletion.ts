@@ -3,6 +3,7 @@
 //   2. Every deletion of participant data is written in the game's log.
 //   3. The "your data has been deleted" e-mail is remembered as owed until the mail service has taken it, and tried again later if not.
 // Nothing here holds a name, number or address: the owed-notice note keeps only a time and a fingerprint of each address already written to.
+import { certText, readCert } from "./delcert";
 import { appendAudit } from "./audit";
 import { teamEmails } from "./credit";
 import { endBoundMs, reportLinkUntil } from "./lifecycle";
@@ -64,6 +65,8 @@ export async function deliverNotice(env: any, e: { id: string; org: string | nul
   let all = false;
   try {
     const tos = await teamEmails(env, e.org, e.id);
+    const cert = await readCert(env, e.id);
+    if (cert) text += "\n\n" + certText(cert) + "\n\nYou can also download this certificate from the organiser page of the game."; // G-01
     const list = [...new Set([tos.organizer, ...tos.hosts].map((x) => String(x ?? "").trim().toLowerCase()).filter(Boolean))];
     const testMode = (await getMode(env)) === "TEST"; // in TEST mode an address off the owner's list is never written to, so there is nothing to try again
     all = list.length > 0;
