@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { type Env } from "../src/worker";
 import { handle } from "./with-terms";
 import { withDevice } from "./device";
-import { endBoundMs, lifecycleTick, personalDeleteAt } from "../src/lifecycle";
+import { endBoundMs, lifecycleTick, personalDeleteAt, PURGE_AFTER_MS } from "../src/lifecycle";
+import { noticePass } from "../src/cancel";
 import { makeD1 } from "./d1-sqlite";
 
 const T = Date.UTC(2026, 9, 1, 10, 0, 0), MIN = 60_000, START = T + 3 * 3_600_000;
@@ -83,6 +84,50 @@ describe("the deletion e-mail is tried again until it goes", () => {
     expect(notices().map((m) => m.to)).toEqual(["boss@acme.com"]);
     expect(owed()).toBe(0);
     await tick(due + 60 * MIN);
+    expect(notices().length).toBe(1);
+  });
+});
+
+describe("an early delete does not switch off the automatic deletion", () => {
+  test("people who register after a delete made before the game is over are deleted by the job", async () => {
+    const { key, end } = await playedGame();
+    expect((await call("POST", "/api/z/DEL-1/erase", {}, key)).status).toBe(200);
+    expect(people()).toBe(0);
+    expect(count("SELECT COUNT(*) AS c FROM life WHERE eid='DEL-1' AND purged_ms IS NOT NULL")).toBe(0);
+    expect((await call("POST", "/api/z/DEL-1/join", { phone: "9876500003", name: "Later" })).status).toBe(200);
+    expect(people()).toBe(1);
+    await tick(personalDeleteAt(end) + 5 * MIN);
+    expect(people()).toBe(0);
+  });
+  test("a row that appears after a finished game was deleted goes too, once it is as old as the deletion wait", async () => {
+    const { key, end } = await playedGame();
+    for (let i = 1; i <= 4; i++) await tick(end + i * 5 * MIN);
+    expect((await call("POST", "/api/z/DEL-1/erase", {}, key, end + 30 * MIN)).status).toBe(200);
+    const late = end + 60 * MIN;
+    raw.prepare("INSERT INTO participant(eid,pid,phone_hash,joined_ms) VALUES('DEL-1','late','late-hash',?)").run(late);
+    await tick(late + PURGE_AFTER_MS - MIN);
+    expect(people()).toBe(1);
+    await tick(late + PURGE_AFTER_MS + MIN);
+    expect(people()).toBe(0);
+  });
+});
+
+describe("the deletion e-mail has a limit and is never sent twice at once", () => {
+  const tried = () => count("SELECT COUNT(*) AS c FROM outbox WHERE to_addr='boss@acme.com' AND subject LIKE '%personal data has been deleted%'");
+  test("after 8 failed tries the note is dropped", async () => {
+    const { end } = await playedGame();
+    mailUp = false;
+    for (let i = 0; i < 9; i++) await tick(personalDeleteAt(end) + 5 * MIN + i * 7 * 60 * MIN);
+    expect(tried()).toBe(8);
+    expect(owed()).toBe(0);
+  });
+  test("two jobs running together send one e-mail", async () => {
+    const { end } = await playedGame();
+    mailUp = false;
+    const due = personalDeleteAt(end) + 5 * MIN;
+    await tick(due);
+    mailUp = true;
+    await Promise.all([noticePass(env, due + 10 * MIN), noticePass(env, due + 10 * MIN)]);
     expect(notices().length).toBe(1);
   });
 });

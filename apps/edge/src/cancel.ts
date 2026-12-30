@@ -195,11 +195,11 @@ export async function mailDataDeleted(env: PayEnv, e: { id: string; org: string 
     const m = JSON.parse(owed.v) as Notice, at = m.at; // the e-mail always gives the time of the deletion, also on a later try
     let name = e.id; try { name = JSON.parse(e.config ?? "{}").name || e.id; } catch { /* the id */ }
     if (m.dns) {
-      await deliverNotice(env, e, m, `Your game did not start: ${name}`, [`Your game did not start. The guest list was auto-deleted at ${istStamp(at, tzOfRow(e))}.`, `For the game "${name}" (${e.id}), every guest's name and mobile number was auto-deleted, as promised. The game is now closed: nobody can join or pay for it.`, "Your own details and your settings stay. Open the game and tap Create a new game like this one to start again with the same settings."].join("\n\n"), now);
+      await deliverNotice(env, e, `Your game did not start: ${name}`, [`Your game did not start. The guest list was auto-deleted at ${istStamp(at, tzOfRow(e))}.`, `For the game "${name}" (${e.id}), every guest's name and mobile number was auto-deleted, as promised. The game is now closed: nobody can join or pay for it.`, "Your own details and your settings stay. Open the game and tap Create a new game like this one to start again with the same settings."].join("\n\n"), now);
       return;
     }
     const text = [`Your guests' personal data has been deleted.`, `For the game "${name}" (${e.id}), every guest's name and mobile number was auto-deleted on ${istStamp(at, tzOfRow(e))}, as promised.`, "Nothing more is needed from you. The winners record (card number, prize, time) stays for your records, as explained in your Terms."].join("\n\n");
-    await deliverNotice(env, e, m, `Your guests' personal data has been deleted: ${name}`, text, now);
+    await deliverNotice(env, e, `Your guests' personal data has been deleted: ${name}`, text, now);
   } catch { /* the deletion already happened; the owed note stays and noticePass tries again */ }
 }
 

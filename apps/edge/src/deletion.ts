@@ -46,9 +46,20 @@ export const noticeStatement = (db: any, eid: string, now: number, didNotStart: 
 
 const fingerprint = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 
-/** Sends an owed notice to the Organizer and each Host who has not had it yet. The note is removed once all have; otherwise the next try waits longer each time (5 minutes, up to 6 hours). */
-export async function deliverNotice(env: any, e: { id: string; org: string | null }, m: Notice, subject: string, text: string, now: number): Promise<void> {
+export const NOTICE_TRIES = 8;
+
+/** Sends an owed notice to the Organizer and each Host who has not had it yet. The note is claimed first (one compare-and-change in the database), so two jobs never send it at the same time.
+ *  The next try waits longer each time (5 minutes, up to 6 hours); after NOTICE_TRIES tries the note is dropped. */
+export async function deliverNotice(env: any, e: { id: string; org: string | null }, subject: string, text: string, now: number): Promise<void> {
   const key = NOTICE_MARK + e.id;
+  const row = await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(key).first();
+  if (!row) return;
+  const m = JSON.parse(row.v) as Notice;
+  if (m.next > now) return;
+  m.next = now + Math.min(6 * 3_600_000, 300_000 * 2 ** m.n);
+  m.n++;
+  const claim = await env.DB.prepare("UPDATE kv SET v=? WHERE k=? AND v=?").bind(JSON.stringify(m), key, row.v).run();
+  if (!claim.meta?.changes) return; // another run has it
   const save = () => env.DB.prepare("UPDATE kv SET v=? WHERE k=?").bind(JSON.stringify(m), key).run();
   let all = false;
   try {
@@ -64,8 +75,5 @@ export async function deliverNotice(env: any, e: { id: string; org: string | nul
       if (ok || testMode) { m.done.push(who); await save(); } else all = false;
     }
   } catch { all = false; }
-  if (all) { await env.DB.prepare("DELETE FROM kv WHERE k=?").bind(key).run(); return; }
-  m.next = now + Math.min(6 * 3_600_000, 300_000 * 2 ** Math.min(m.n, 10));
-  m.n++;
-  await save();
+  if (all || m.n >= NOTICE_TRIES) await env.DB.prepare("DELETE FROM kv WHERE k=?").bind(key).run();
 }
