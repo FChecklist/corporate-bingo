@@ -31,7 +31,7 @@ def landing():
         '<section class="ck-hero g-bingo"><div class="ck-wrap ck-hero-in"><div>\n'
         '<span class="ck-kicker">For HR and People teams</span>\n'
         '<h1>This week, which teams will you invite to a <span class="ck-hl">close group online Bingo?</span></h1>\n'
-        '<p class="ck-lead">Numbers are called out loud. Every participant gets a card on their phone, and the software finds every winner. Made for HR and People teams in the USA: all-hands, holiday parties and remote teams.</p>\n'
+        '<p class="ck-lead">Numbers are called out loud. Every participant gets a card on their phone, and the software finds every winner. Made for HR and People teams: all-hands, holiday parties and remote teams.</p>\n'
         f'<div class="ck-btn-row"><a class="ck-btn main" href="{DEMO}">Free up to 10 people</a><a class="ck-btn" href="/how-it-works">See how it works</a></div>\n'
         '<p class="ck-hero-contact">Talk to a person: <a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a></p>\n'
         '</div>\n'
@@ -57,7 +57,7 @@ def landing():
         '<p class="ck-lead">Choose patterns like Line, Four Corners, X, Frame or Blackout. If two cards finish on the same number, a fixed public rule puts them in order and each prize goes to one card. You provide the prizes.</p></div></div></section>')
     faq_items = [
         ("How do you set up a game?", "Sign in with your e-mail and use the organizer console to build the draft. Nothing is charged for building and publishing."),
-        ("Do participants pay or install anything?", "No. Participants never pay and there is no app. They open your link, type their name and get a Bingo card."),
+        ("Do participants pay or install anything?", "No. Participants never pay and there is no app. They open your link, enter their ID and get a Bingo card."),
         ("Who gives the prizes?", "You do, the organizer. Corporate Bingo is software only. Prize money always stays with the organizer; Corporate Bingo handles none of it."),
         ("Who decides the winners?", "The software, not any person, decides the winners. Numbers are drawn using public random numbers. When a player presses Claim, the server checks the claim against the numbers called and settles ties by a fixed public rule. The Organizer, a Host, a Co-host and the service cannot choose, change or remove a winner, a number or a card. The system makes cheating very hard, not impossible. No one knows the next number: not the organizer, not the Host, not the Co-host and not the software."),
         ("How does the game play?", "You pick the prizes, such as Line, Four Corners, X or Blackout. A number is shown and spoken every few seconds, like G 52. The center square is FREE. The game ends when every prize is won or all 75 numbers are called."),
@@ -93,7 +93,7 @@ def how():
     steps = [
         ("Create your game", "Sign in with your e-mail. Pick the time, the number of participants and the prizes. Nothing is charged for building and publishing."),
         ("Share one link", "Send it only to the people you invite: WhatsApp, e-mail, Teams, Slack or your intranet."),
-        ("Participants join with a name", "They open the link, type a name and get their own 5 by 5 card. No app to install. Participants never pay."),
+        ("Participants join with a name", "They open the link, enter their ID and get their own 5 by 5 card. No app to install. Participants never pay."),
         ("Numbers are called", "A number is shown and spoken every few seconds, like G 52. The center square is FREE."),
         ("Winners and report", "The software finds every winner. You give the prizes. A report arrives by e-mail after the game."),
     ]
