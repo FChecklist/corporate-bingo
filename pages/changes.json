@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.13.8",
+    "date": "31 Dec 2026",
+    "changes": [
+      "A claim for a prize the game does not offer is not stored.",
+      "Joining and saving are counted per network, so the limits work fairly and cannot be passed by sending many requests at once.",
+      "Server secrets are compared in a safer way."
+    ]
+  },
+  {
     "version": "1.13.7",
     "date": "30 Dec 2026",
     "changes": [
