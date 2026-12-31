@@ -8,7 +8,6 @@
   "use strict";
   var D = W.document;
   if (!D || W.OrgState || !W.fetch) return;
-  var KEY = "cbz-org", NEXT = "cbz-next";
   var real = W.fetch, pressed = false, clicked = null, clickedAt = 0, busy = null, pending = 0, release = 0;
   var OUT = "Your sign-in has run out. Please sign in again.", NONE = "You are not signed in. Please sign in.";
 
@@ -34,8 +33,8 @@
     b.style.cssText = "min-height:48px;width:100%;font:inherit;font-weight:700;border:0;border-radius:10px;background:#0B3D91;color:#fff;cursor:pointer";
     b.textContent = hasKey ? "Sign in again" : "Sign in";
     b.onclick = function () {
-      try { if (W.CTK) W.CTK.set(KEY, ""); else W.sessionStorage.setItem(KEY, ""); } catch (e) { /* the sign-in page still opens */ }
-      try { W.sessionStorage.setItem(NEXT, W.location.pathname + W.location.search); } catch (e) { /* optional */ }
+      try { if (W.CTK) W.CTK.set("cbz-org", ""); else W.sessionStorage.setItem("cbz-org", ""); } catch (e) { /* the sign-in page still opens */ }
+      try { W.sessionStorage.setItem("cbz-next", W.location.pathname + W.location.search); } catch (e) { /* optional */ }
       W.location.href = "/#login";
     };
     box.appendChild(p);
