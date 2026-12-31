@@ -716,6 +716,7 @@
     let ctl = null; // the terms ticks, whichever way this game draws them (see mountConsent)
     box.append(consent);
     const go = el("button", { type: "button", class: "zf-go", id: "zf-publish", "data-needs": "K1", onclick: async () => {
+      const box2 = document.getElementById("zf-pphone"); if (box2 && window.PhoneField) pub.phone = window.PhoneField.value(box2); // step 11: with the country code
       const bad = contactProblems(pub.email, pub.phone);
       if (bad.length) { msg.textContent = bad[0]; return; }
       if (!state.eid) { msg.textContent = "Please save step 1 first."; return; }

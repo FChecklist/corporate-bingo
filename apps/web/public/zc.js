@@ -1620,6 +1620,7 @@
     if ($("pubEmail")) $("pubEmail").oninput = (e) => { S.contact.email = e.target.value; };
     if ($("pubPhone")) $("pubPhone").oninput = (e) => { S.contact.phone = e.target.value; };
     if ($("pubgo")) $("pubgo").onclick = async () => {
+      if (window.PhoneField && $("pubPhone")) S.contact.phone = PhoneField.value($("pubPhone")); // step 11: the number with its country code
       if (!blankOk()) { S.pubOpen = false; S.blankAsk = true; return redraw(); } // never publish silently with a blank prize
       if (!CBConsent.all($app, "K1")) { S.pubNote = "Please press the button again to go on."; return redraw(); }
       const consent = CBConsent.payload($app, "K1");
@@ -1655,7 +1656,7 @@
     };
     // the team
     const person = async (kind) => {
-      const val = (id) => (($(id) || {}).value || "").trim(), name = val(kind + "label");
+      const val = (id) => (window.PhoneField && /phone$/.test(id) && $(id) ? PhoneField.value($(id)) : ($(id) || {}).value || "").trim(), name = val(kind + "label");
       S.tv = { [kind + "label"]: name, [kind + "phone"]: val(kind + "phone"), ...(kind === "host" ? { hostemail: val("hostemail") } : {}) }; // what was typed stays on the screen if something needs a correction
       let body;
       if (kind === "host") {
@@ -1699,7 +1700,7 @@
     if ($("copybig9")) $("copybig9").onclick = async () => { const ok = await copyText(bigLink()); $("copybig9").textContent = ok ? "Link copied" : "Press and hold the link to copy"; };
     if ($("copybig")) $("copybig").onclick = async () => { const ok = await copyText(bigLink()); $("copybig").textContent = ok ? "Copied" : "Select and copy it"; };
     if ($("logtoggle")) $("logtoggle").onclick = async () => { const P = S.pp; P.logOpen = !P.logOpen; if (P.logOpen) await loadInviteLog(); redraw(); };
-    if ($("gadd")) $("gadd").onclick = () => { const n = $("gname").value.trim(), p = $("gphone").value.trim(), e = ($("gemp") || {}).value || ""; addPeople(p || n || e.trim() ? [{ name: n, phone: p, empId: e }] : []); };
+    if ($("gadd")) $("gadd").onclick = () => { const n = $("gname").value.trim(), p = (window.PhoneField ? PhoneField.value($("gphone")) : $("gphone").value).trim(), e = ($("gemp") || {}).value || ""; addPeople(p || n || e.trim() ? [{ name: n, phone: p, empId: e }] : []); };
     if ($("gtemplate")) $("gtemplate").onclick = () => { const vm = vmode(), head = vm === "mobile" ? "Name,Mobile" : vm === "id" ? "Name,Mobile (optional)," + idLabel() : "Name,Mobile," + idLabel(), ex = vm === "mobile" ? ["Asha Rao,98765 43210", "Ravi Shah,98765 43211"] : vm === "id" ? ["Asha Rao,,E101", "Ravi Shah,98765 43211,E102"] : ["Asha Rao,98765 43210,E101", "Ravi Shah,98765 43211,E102"]; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + [head].concat(ex).join("\r\n") + "\r\n"], { type: "text/csv" })); a.download = "people-sheet.csv"; document.body.appendChild(a); a.click(); a.remove(); };
     if ($("gpdf")) $("gpdf").onchange = async () => { const f = $("gpdf").files && $("gpdf").files[0]; if (!f) return; S.pdfRows = null; S.pdfNote = "Reading your PDF…"; redraw(); try { const rows = parseList(await pdfText(f)); S.pdfRows = rows.filter((r) => r.phone || r.empId); S.pdfNote = S.pdfRows.length ? "" : "No names and numbers could be found in this PDF. Please save it from Excel (File, Save as, PDF), not as a photo or a scan."; } catch (e) { S.pdfNote = (e && e.message) || "This PDF could not be read. Please save it again from Excel, or paste the list instead."; } redraw(); };
     if ($("pdfno")) $("pdfno").onclick = () => { S.pdfRows = null; S.pdfNote = ""; redraw(); };
@@ -1762,7 +1763,7 @@
     };
     if ($("myph")) $("myph").oninput = () => { S.myPhone = $("myph").value; };
     const mineErr = (e) => { if (e.status === 400 && (e.code === "need-phone" || /mobile/i.test(e.message))) { S.pp.meNeed = true; S.pp.mineNote = "Type your own mobile number, then press the button again."; } else S.pp.mineNote = friendly(e); };
-    const typedMine = () => { const t = $("myph") ? $("myph").value.trim() : ""; if (t) S.myPhone = t; return t; };
+    const typedMine = () => { const t = $("myph") ? (window.PhoneField ? PhoneField.value($("myph")) : $("myph").value).trim() : ""; if (t) S.myPhone = t; return t; };
     if ($("playnow")) $("playnow").onclick = async () => {
       let w = null; try { w = window.open("", "_blank"); if (w) w.opener = null; } catch { /* the pop-up was blocked */ }
       S.pp.mineNote = "";
@@ -1885,7 +1886,7 @@
     };
     for (const fid of ["setupemail", "setupcode", "setupmobile"]) { const el = $(fid); if (el) el.oninput = () => { (S.sv = S.sv || {})[fid] = el.value; }; } // what a Host has typed survives any redraw of the page
     if ($("setupverify")) $("setupverify").onclick = () => { const v = $("setupcode").value.trim(); if (!/^\d{6}$/.test(v)) { S.setupMsg = "The code has 6 digits."; return redraw(); } setupStep("/api/host/setup/email/verify", { code: v }); };
-    if ($("setupmobilego")) $("setupmobilego").onclick = () => { const v = $("setupmobile").value.trim(); if (!cleanPhone(v)) { S.setupMsg = "Please check your mobile number."; return redraw(); } setupStep("/api/host/setup/mobile", { mobile: v }); };
+    if ($("setupmobilego")) $("setupmobilego").onclick = () => { const v = (window.PhoneField ? PhoneField.value($("setupmobile")) : $("setupmobile").value).trim(); if (!cleanPhone(v)) { S.setupMsg = "Please check your mobile number."; return redraw(); } setupStep("/api/host/setup/mobile", { mobile: v }); };
     if ($("gbtn")) mountGoogle(secret ? "host" : "signin");
   }
 
