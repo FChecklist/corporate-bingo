@@ -35,6 +35,7 @@ test("a saved number, a number typed with +, and an empty box keep working", () 
   const w = page('<input id="ph" value="+65 91234567">');
   expect(list(w).value).toBe("SG");
   expect(box(w).value).toBe("91234567");
+  expect(w.PhoneField.value(box(w))).toBe("+65 91234567"); // untouched: as saved
   box(w).value = "+971 501234567";
   expect(w.PhoneField.value(box(w))).toBe("+971 501234567");
   box(w).value = "";
@@ -54,6 +55,13 @@ test("a number typed with the country code but without + is not given the code t
   const w = page('<input id="ph">');
   box(w).value = "919876543210";
   expect(w.PhoneField.value(box(w))).toBe("+919876543210");
+});
+
+test("a saved number written without a space is split and, untouched, sent as saved", () => {
+  const w = page('<input id="ph" value="+447700900123">');
+  expect(list(w).value).toBe("GB");
+  expect(box(w).value).toBe("7700900123");
+  expect(w.PhoneField.value(box(w))).toBe("+447700900123");
 });
 
 test("a page with its own country list is left alone", () => {
