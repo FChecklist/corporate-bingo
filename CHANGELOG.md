@@ -2,6 +2,14 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.13.8 - 31 Dec 2026
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261231-REL2.
+
+- A claim for a prize the game does not offer is not stored.
+- Joining and saving are counted per network, so the limits work fairly and cannot be passed by sending many requests at once.
+- Server secrets are compared in a safer way.
+
 ## 1.13.7 - 30 Dec 2026
 
 Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261230-S4ERASE.
