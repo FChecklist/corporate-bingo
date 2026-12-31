@@ -4,6 +4,7 @@
 //  * only a key the console itself made is a console key (label "console" AND a creator that starts "c:<person>" or "r:<role>"): never a Host, Co-host, Help Desk or ordinary organizer key, whatever it is named;
 //  * a game that is over gives the organizer ONE more key, read-only, for that game, until the report period ends (REPORT_LINK_MS);
 //  * with PAY_VIA_CONSOLE written and not "1" (this site's setting is "0") the console takes no money: no payable item, no waiting-for-payment rows (console-pay.ts consolePayOff).
+import { sameSecret } from "./secret-compare";
 import type { Env } from "./worker";
 import type { KeyAuth, RoleRow } from "./console-bridge/bridge";
 import { PACKS } from "../../../packages/shared/src/pricing";
@@ -112,7 +113,7 @@ export const consoleRevokeKeys = async (env: Env, createdBy: string): Promise<vo
 /** the console routes accept ONLY a key the console itself made: a Host's, Co-host's, Help Desk or approval key can never be turned into a console key (which would be wider, and would outlive its retirement). A results-only key is never handed on. */
 export async function consoleAuthOfKey(env: Env, key: string, now: number): Promise<KeyAuth | null> {
   if (!key) return null;
-  if (env.ORGANIZER_SECRET && key === env.ORGANIZER_SECRET) return { org: null, kind: "platform", eid: null };
+  if (env.ORGANIZER_SECRET && sameSecret(key, env.ORGANIZER_SECRET)) return { org: null, kind: "platform", eid: null };
   const r = await env.DB.prepare("SELECT org, kind, eid, label, created_by FROM organizer_key WHERE hash=? AND revoked=0 AND (expires_ms IS NULL OR expires_ms>?)").bind(await sha("key|" + key), now).first<any>();
   if (!r || r.label !== CONSOLE_KEY_LABEL || !consoleMade(r.created_by, r.org)) return null;
   if (r.eid && (await keyGameEnded(env, r.eid, now))) return null;

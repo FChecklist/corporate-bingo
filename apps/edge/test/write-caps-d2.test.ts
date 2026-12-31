@@ -31,7 +31,7 @@ const BUSY = { error: "It is busy right now. Please try again in a few minutes."
 async function published(id: string) {
   const x = await j(await call("POST", "/api/start", { email: "boss" + id + "@acme.com" }, { "cf-connecting-ip": "10.3.0." + id.length }));
   const h = { "x-organizer": x.token as string };
-  await call("POST", "/api/z", { id, startRound: roundAt(T) + 1200, callSeconds: 6, cap: 500 }, h);
+  await call("POST", "/api/z", { id, startRound: roundAt(T) + 1200, callSeconds: 6, cap: 500, rewards: ["line","twolines","corners","plus","x","frame","stamp","blackout"].map((pattern) => ({ pattern, ordinal: 1 })) }, h);
   await call("POST", "/api/z/" + id + "/publish", { email: "boss" + id + "@acme.com", phone: "98765 43210" }, h);
   return h;
 }
