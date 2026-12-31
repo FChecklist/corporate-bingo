@@ -33,7 +33,7 @@
       <button class="zbtn" id="pub"${C ? ' data-needs="K1"' : ""}>Publish</button></div>`);
     if (C) C.wire(app, "K1", {});
     document.getElementById("pub").onclick = async (ev) => {
-      const b = ev.target; form = { email: document.getElementById("em").value.trim(), phone: document.getElementById("ph").value.trim() };
+      const b = ev.target; form = { email: document.getElementById("em").value.trim(), phone: window.PhoneField ? PhoneField.value(document.getElementById("ph")) : document.getElementById("ph").value.trim() };
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email)) { msg = "Please enter a valid e-mail."; return view(); }
       if (form.phone.replace(/\D/g, "").length < (/^\s*(\+|00)/.test(form.phone) ? 8 : 10)) { msg = "Please enter your mobile number."; return view(); }
       b.disabled = true; msg = "";

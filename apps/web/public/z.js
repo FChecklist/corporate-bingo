@@ -387,6 +387,7 @@
     if (nm) nm.oninput = () => { CF.name = nm.value; CF.edited = true; };
     if (ph) ph.oninput = () => { CF.phone = ph.value; CF.edited = true; };
     if (go) go.onclick = async () => {
+      if (ph && window.PhoneField) CF.phone = PhoneField.value(ph);
       CF.busy = true; CF.note = ""; paint();
       try { const r = await api("POST", `/api/z/${EID}/confirm`, { pid: v.pid, device: myDevice(), name: CF.name, ...(INFO.idOnly ? {} : { phone: CF.phone }) }); CF.confirmed = true; CF.editing = false; CF.edited = false; CF.note = ""; CF.last = 0; }
       catch (e) { CF.note = (e && e.message) || "Could not save. Please try again."; }
@@ -569,7 +570,7 @@
     };
     if (add) CBConsent.wire(document, "K6", MI.k6); // the person who adds a name and number ticks that they may use them
     if (add) add.onclick = () => {
-      const name = (nm.value || "").trim(), phone = ph ? (ph.value || "").trim() : "";
+      const name = (nm.value || "").trim(), phone = ph ? (window.PhoneField ? PhoneField.value(ph) : ph.value || "").trim() : "";
       if (!CBConsent.all(document, "K6")) { MI.bad = true; MI.note = "Please press the button again to go on."; return paint(); }
       const consent = CBConsent.payload(document, "K6");
       if (name.length < 2) { MI.bad = true; MI.note = "Please type their name."; return paint(); }
@@ -797,7 +798,7 @@
       go.disabled = true;
       if (window.TBAudio) TBAudio.unlock();
       const ph = document.getElementById("ph"), nm = document.getElementById("nm"), em = document.getElementById("emp");
-      J.phone = ph ? ph.value : J.phone; J.emp = em ? em.value.trim() : J.emp; J.name = nm ? nm.value.trim() : J.name; const lc = document.getElementById("loc"); J.loc = lc ? lc.value.trim() : J.loc;
+      J.phone = ph ? (window.PhoneField ? PhoneField.value(ph) : ph.value) : J.phone; J.emp = em ? em.value.trim() : J.emp; J.name = nm ? nm.value.trim() : J.name; const lc = document.getElementById("loc"); J.loc = lc ? lc.value.trim() : J.loc;
       if ((INFO.verify || "mobile") === "id" && !INFO.idOnly && !personal0() && !J.emp) { rt.error = "Please type your ID."; go.disabled = false; paint(); return; } // the ID game asks for the ID and nothing else
       await doJoin(); // shows the card screen at once on success: the first tick may take a few seconds on a slow network
     };

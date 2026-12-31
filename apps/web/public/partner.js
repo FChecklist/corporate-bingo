@@ -95,7 +95,7 @@
       $("join").disabled = true;
       try {
         S.email = $("em").value.trim();
-        await api("POST", "/api/partner/enroll", { phone: $("ph").value, email: S.email, name: $("nm").value.trim(), consent: true, source: q.get("from") === "card" ? "card" : "direct" });
+        await api("POST", "/api/partner/enroll", { phone: (window.PhoneField ? PhoneField.value($("ph")) : $("ph").value), email: S.email, name: $("nm").value.trim(), consent: true, source: q.get("from") === "card" ? "card" : "direct" });
         draw(codeView());
       } catch (e) { S.err = e.message; draw(enrollView()); }
     };
