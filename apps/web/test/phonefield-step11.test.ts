@@ -64,6 +64,12 @@ test("a saved number written without a space is split and, untouched, sent as sa
   expect(w.PhoneField.value(box(w))).toBe("+447700900123");
 });
 
+test("a number that is too short gets no code, so the page's check still refuses it", () => {
+  const w = page('<input id="ph">');
+  box(w).value = "12345678";
+  expect(w.PhoneField.value(box(w))).toBe("12345678");
+});
+
 test("a page with its own country list is left alone", () => {
   const w = page('<select id="cc"></select><input id="ph">');
   expect(list(w)).toBeNull();
