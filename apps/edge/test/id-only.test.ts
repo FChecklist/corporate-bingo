@@ -5,6 +5,7 @@ import { type Env } from "../src/worker";
 import { handle } from "./with-terms";
 import { openPii, sealPii } from "../src/pii";
 import { makeD1 } from "./d1-sqlite";
+import { fromCodeOf } from "../src/people";
 
 const T = Date.UTC(2026, 9, 1, 10, 0, 0);
 const GEN = 1692803367;
@@ -96,5 +97,18 @@ describe("ID-only joining", () => {
     await game("IDO-6");
     expect((await j(await call("GET", "/api/z/IDO-6/info"))).idOnly).toBeUndefined();
     expect((await call("POST", "/api/z/IDO-6/join", { name: "Maya Lopez", device: dev(1) })).status).toBe(200);
+  });
+});
+
+describe("waiting list by role", () => {
+  test("Co-host view of a request", async () => {
+    const h = await game("IDO-R");
+    const co = (await j(await call("POST", "/api/org/cohost", { label: "Ravi", phone: "9876500002", e: "IDO-R" }, h))).cohostKey as string;
+    const from = fromCodeOf("c:" + (raw.query("SELECT substr(hash,1,7) h FROM organizer_key WHERE kind='cohost'").get() as any).h);
+    expect((await call("POST", "/api/z/IDO-R/join", { location: "Pune", empId: "E9001", device: dev(1), from })).status).toBe(403);
+    const seen = (await j(await call("GET", "/api/z/IDO-R/waiting", undefined, { "x-organizer": co }))).waiting;
+    expect(seen).toHaveLength(1);
+    expect(seen[0].name).toBeUndefined(); expect(seen[0].loc).toBeUndefined(); expect(seen[0].empId).toBeUndefined();
+    expect((await call("POST", `/api/z/IDO-R/waiting/${seen[0].id}`, { decision: "admit" }, { "x-organizer": co })).status).toBe(200);
   });
 });

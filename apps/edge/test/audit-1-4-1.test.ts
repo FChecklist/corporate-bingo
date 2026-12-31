@@ -69,7 +69,7 @@ describe("words", () => {
   test("the AI helper is not told it can make a pay link that anyone can open", () => {
     const src = readFileSync(join(import.meta.dir, "../src/worker.ts"), "utf8");
     expect(src).not.toMatch(/pay link that anyone can open/i);
-    expect(src).toMatch(/an AI key never pays or makes a pay link/);
+    expect(src).toMatch(/an AI key never pays\)/);
   });
   test("the organizer's ID box says an ID is matched to the list and does not prove who types it", () => {
     const zc = readFileSync(join(import.meta.dir, "../../web/public/zc.js"), "utf8");

@@ -25,6 +25,8 @@ export interface ReportData {
   personalDeleteAtMs: number; fullDeleteAtMs: number;
   /** Totals about the people, when the list itself is spread over several PDFs. */
   agg?: Agg; omitPeople?: boolean; totalPeople?: number;
+  /** What is on record for section 3b (report-log.ts): claims by card number, the numbers really called and the saved game log. Absent for a game that did not start. */
+  log?: { claimsKept: boolean; claims: { atMs: number; seat: number | null; prize: string; round: number; number: number; won: boolean }[]; claimsMore: number; numbersCalled: number | null; events: { atMs: number; text: string }[] };
   /** The organizer's own company name and logo (a data URL). The report page turns the logo into raw pixels (`logoPix`) before laying the PDF out. */
   brand?: { name?: string; logo?: string }; logoPix?: { w: number; h: number; hex: string };
 }
@@ -111,7 +113,37 @@ export function layoutReport(d: ReportData): Uint8Array {
     pdf.h2(`Lucky draw  -  ${l.title}`);
     pdf.table([{ head: "Card", width: 5, align: "r" }], l.winners.map((w) => [w.seat === null ? "-" : String(w.seat)]));
   }
-  pdf.para("Every winner here was worked out by the software from the public numbers, and was accepted only when several different phones reported exactly the same result ('Agreed by: phones'). Neither you nor anyone at Corporate Bingo can choose, change or remove a winner or a number.", { size: 8.5 });
+  pdf.para("The software, not any person, decides the winners. Numbers are drawn using public random numbers. When a player presses Claim, the server checks the claim against the numbers called and settles ties by a fixed public rule. The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a card. The system makes cheating very hard, not impossible.", { size: 8.5 });
+
+  // ---- 3b the game log and the claims on record (card numbers only)
+  if (d.log) {
+    const log = d.log;
+    const won = d.prizes.flatMap((p) => p.winners.map((w) => ({ p, w })));
+    const onRecord = log.claims.length + log.claimsMore;
+    pdf.h1("3b. At a glance, every claim, and what happened");
+    pdf.table([{ head: "Item", width: 32 }, { head: "Detail", width: 78 }], [
+      ["Game started", d.noNumberCalled ? "No number was called" : istFull(d.firstNumberMs, d.tz)],
+      ["Completed", istFull(d.endMs, d.tz)],
+      ["Participants", String((d.agg ?? aggOf(d.people)).joined)],
+      ["Numbers called in the last round", log.numbersCalled === null ? "not on record" : String(log.numbersCalled)],
+      ["Prizes awarded", String(won.length)],
+      ["Claims on record", log.claimsKept ? String(onRecord) : "none are stored for a game of this size"],
+    ]);
+    pdf.h2("Prizes (card numbers only)");
+    pdf.table([{ head: "Prize", width: 34 }, { head: "Card", width: 8, align: "r" }, { head: "At call", width: 14, align: "r" }, { head: "Time", width: 20 }],
+      won.length ? won.map(({ p, w }) => [`${d.rounds > 1 ? `Round ${p.round}: ` : ""}${p.label}`, w.seat === null ? "-" : String(w.seat), w.callNo === null ? "-" : String(w.callNo), w.atMs ? hm(w.atMs, d.tz) : "-"]) : [["No prize was won.", "", "", ""]]);
+    pdf.h2("Every claim on record");
+    pdf.para(log.claimsKept
+      ? "These are the claims the server stored. A claim that did not match the numbers called, or that was refused, is not stored and is not listed. A claim of a participant whose data was deleted on request is not listed either."
+      : "No claim is stored for a game of this size: the winners are worked out from the public numbers.", { size: 9, gap: 4 });
+    if (log.claimsKept) {
+      const rows = log.claims.map((c) => [hm(c.atMs, d.tz), c.seat === null ? "-" : String(c.seat), `${d.rounds > 1 ? `Round ${c.round}: ` : ""}${c.prize}`, String(c.number), c.won ? "won this prize" : "not on the winners record for this prize"]);
+      if (log.claimsMore) rows.push(["", "", `... and ${log.claimsMore} more claims`, "", ""]);
+      pdf.table([{ head: "Recorded", width: 11 }, { head: "Card", width: 7, align: "r" }, { head: "Prize", width: 24 }, { head: "At call", width: 9, align: "r" }, { head: "What came of it", width: 49 }], rows.length ? rows : [["No claim.", "", "", "", ""]]);
+    }
+    pdf.h2("What happened during the game");
+    pdf.table([{ head: "Time", width: 12 }, { head: "What", width: 88 }], log.events.length ? log.events.map((e) => [hm(e.atMs, d.tz), e.text]) : [["", "No game log is on record for this game."]]);
+  }
 
   // ---- 4 statistics
   const total = d.prizes.length, won = d.prizes.filter((p) => p.winners.length).length;

@@ -358,6 +358,7 @@ describe("asking for deletion", () => {
   test("an e-mail to us asking for a deletion works only from the organizer's registered address and with the right secret", async () => {
     (env as any).INBOUND_SECRET = "in-secret";
     await create("PRV-MAIL"); await setContact("PRV-MAIL", "boss@acme.com"); await joinAs(1, "Asha", "PRV-MAIL"); await joinAs(2, "Bala", "PRV-MAIL");
+    raw.run("INSERT OR REPLACE INTO life(eid,end_ms,end_src,report_ms,report_state) VALUES('PRV-MAIL',0,'schedule',1,'sent')"); // the report e-mail has already gone
     const inbound = (b: unknown, secret = "in-secret") => call("POST", "/api/inbound-email", b, { "x-inbound-secret": secret });
     expect((await inbound({ from: "boss@acme.com", subject: "Delete PRV-MAIL" }, "wrong")).status).toBe(403);
     expect((await j(await inbound({ from: "Someone <stranger@evil.com>", subject: "Please delete PRV-MAIL", text: "delete everything" }))).action).toBe("no-match"); // not the organizer

@@ -76,7 +76,8 @@ const violations = (file: string, source?: string) => {
     const oneToken = !/\s/.test(text) && !/^[A-Z]/.test(text) && !/[<=]/.test(raw); // a one-word code, key or class name; a word inside markup (alt="players") is read
     for (const r of RULES) {
       if (oneToken && !r.names) continue;
-      const t = r.strip ? text.replace(r.strip, " ") : text;
+      const own = text.replace(/When a player presses Claim/g, " "); // the owner's own wording of fact 6 (29 Dec 2026), quoted word for word
+      const t = r.strip ? own.replace(r.strip, " ") : own;
       if (r.re.test(t)) found.push(`${file.slice(ROOT.length + 1)}:${line} [${r.id}] ${text.slice(0, 110)}`);
     }
   }
@@ -115,7 +116,7 @@ describe("customer words on the static pages: no 'players' and no free wording b
     expect(PAGES.length).toBeGreaterThan(35);
     const bad: string[] = [];
     for (const f of PAGES) {
-      const t = visible(readFileSync(join(PUB, f), "utf8")).replace(/Free up to 10 people/g, " ").replace(/free from any claim/g, " ");
+      const t = visible(readFileSync(join(PUB, f), "utf8")).replace(/Free up to 10 people/g, " ").replace(/free from any claim/g, " ").replace(/When a player presses Claim/g, " ");
       if (/\b[Pp]layers?\b/.test(t)) bad.push(`${f}: players`);
       if (/\b[Ff]ree\b/.test(t)) bad.push(`${f}: free`);
     }

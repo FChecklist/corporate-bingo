@@ -21,6 +21,8 @@
    No cookies, no IP address, no query string, no personal data. Sent to /api/telemetry on our own domain. */
 (function () {
   if (!navigator.sendBeacon || !window.PerformanceObserver) return;
+  // Global Privacy Control or Do Not Track: nothing is measured and nothing is sent.
+  if (navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || window.doNotTrack === "1") return;
   var q = [], sent = 0, MAX = 30, lcp = 0, cls = 0, inp = 0, done = false;
   function push(k, n, v, d) { if (sent + q.length >= MAX) return; q.push({ k: k, p: location.pathname, n: n || "", v: v == null ? null : Math.round(v * 1000) / 1000, d: d ? String(d).slice(0, 200) : "" }); }
   function flush() { if (!q.length) return; var b = JSON.stringify({ e: q }); sent += q.length; q = []; try { navigator.sendBeacon("/api/telemetry", new Blob([b], { type: "application/json" })); } catch (e) {} }

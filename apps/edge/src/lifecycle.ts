@@ -28,9 +28,11 @@ import { cfgOf as controlCfg, readPublished, resolveControl, type KV } from "../
 import { seatOfPid } from "../../../packages/beacon/src/unique-ticket";
 import { emailKey } from "./emailkey";
 import { openText, sealText, type PiiEnv } from "./pii";
+import { CLAIM_TRACKING_MAX_CAP, reportLog } from "./report-log";
 import { layoutReport, layoutPeoplePart, istDate, istFull, emptyAgg, type Agg, type ReportData, type ReportPerson, type ReportPrize, type ReportWinner } from "./report-layout";
 import { purgeOutbox, retryOutbox, sendReportMail, type PayEnv } from "./pay";
-import { eraseCohostsSql, mailDataDeleted, mailErasureHeadsUp } from "./cancel";
+import { eraseCohostsSql, mailDataDeleted, mailErasureHeadsUp, noticePass } from "./cancel";
+import { noticeStatement, recordErasure } from "./deletion";
 import { creditTick } from "./credit";
 import { recordFun } from "./funnel";
 import type { D1, Env } from "./worker";
@@ -211,9 +213,17 @@ async function roleErasePass(env: Env, now: number): Promise<void> {
   for (const s of BRIDGE_SCHEMA) await env.DB.prepare(s).run();
   for (const x of marked) await eraseRoles(env, x.k.slice(ROLE_ERASE.length), now);
 }
+/** True when the game is over (or cancelled), so nobody new is expected. A delete made by hand before that leaves the game unmarked,
+ *  so the automatic deletion still runs for whoever registers afterwards. */
+async function gameIsOver(env: Env, eid: string, now: number): Promise<boolean> {
+  const e = await env.DB.prepare("SELECT * FROM engagement WHERE id=?").bind(eid).first<any>();
+  if (!e || e.cancelled_ms) return true;
+  return (now >= (await endBoundMs(env, e)));
+}
 /** Deletes every participant's name, number, seat, invite record, card link and working copy of the report, and crypto-shreds the participants' personal part of the audit log (unless the owner set a legal hold). The winners record, the prize hand-over record, the organizer's details and the engagement itself stay. */
-export async function erasePersonal(env: Env, eid: string, now: number, by: string): Promise<void> {
+export async function erasePersonal(env: Env, eid: string, now: number, by: string, notice?: { didNotStart: boolean }): Promise<void> {
   await eraseRoles(env, eid, now); // Host / Co-host invitations: their sealed e-mail rows and keys go with the game
+  const over = (by !== "organizer" && by !== "email") || (await gameIsOver(env, eid, now)); // the job's own routes run only when the game is over
   await env.DB.batch([
     env.DB.prepare("DELETE FROM claim WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM settled WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM rvote WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM rcand WHERE eid=?").bind(eid),
     env.DB.prepare("DELETE FROM participant WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM consent_log WHERE kind='K4' AND ref=?").bind(eid), env.DB.prepare("DELETE FROM seat WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM person WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM waiting WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM overvote WHERE eid=?").bind(eid), env.DB.prepare("DELETE FROM data_request WHERE eid=?").bind(eid), // players' data requests (rights.ts) go with the people they are about
@@ -221,9 +231,11 @@ export async function erasePersonal(env: Env, eid: string, now: number, by: stri
     env.DB.prepare("DELETE FROM kv WHERE (k >= ? AND k < ?) OR (k >= ? AND k < ?) OR (k >= ? AND k < ?) OR (k >= ? AND k < ?)").bind(`present/${eid}/`, prefixEnd(`present/${eid}/`), `ckfail/${eid}/`, prefixEnd(`ckfail/${eid}/`), `idx/${eid}/`, prefixEnd(`idx/${eid}/`), `idmiss/${eid}/`, prefixEnd(`idmiss/${eid}/`)), // idx = the ID look-ups of the people on the list; idmiss = the waiting-room counters per network (hashed network address, 30-minute window) // the check-in records of every participant go with their data (the winners' evidence, wev/, stays with the winners record for 365 days)
     env.DB.prepare("DELETE FROM kv WHERE k >= ? AND k < ?").bind(`press/${eid}/`, prefixEnd(`press/${eid}/`)), // press-Claim arrival marks (they carry card ids)
     env.DB.prepare(eraseCohostsSql).bind(eid), // the game's Co-hosts: name, mobile number and key go with the participants' data
-    env.DB.prepare("INSERT INTO life(eid,end_ms,end_src,purged_ms,report_state) VALUES(?,?, 'organizer', ?, ?) ON CONFLICT(eid) DO UPDATE SET purged_ms=?, report_state=COALESCE(life.report_state, ?)").bind(eid, now, now, by, now, by),
+    ...(over ? [env.DB.prepare("INSERT INTO life(eid,end_ms,end_src,purged_ms,report_state) VALUES(?,?, 'organizer', ?, ?) ON CONFLICT(eid) DO UPDATE SET purged_ms=?, report_state=COALESCE(life.report_state, ?)").bind(eid, now, now, by, now, by)] : []),
+    ...(notice ? [noticeStatement(env.DB, eid, now, notice.didNotStart)] : []), // "the deletion e-mail is owed" (deletion.ts)
   ]);
   await shredParticipantAudit(env as any, eid, now); // best effort inside: a held engagement keeps its log until the hold is lifted, then the tick shreds it
+  if (by !== "retention" && by !== "test-purge") await recordErasure(env, eid, now, by); // the log says when and how; the 365-day removal closes the log itself
 }
 /** Everything about an engagement, at the end of its 365 days (or for a draft nobody published). */
 export async function eraseEverything(env: Env, id: string, now = Date.now()): Promise<void> {
@@ -329,7 +341,7 @@ const bodyFor = (eid: string, d: ReportData, link: string) => [
   `- For 365 days only these are kept: the organizer, host and co-host details, the log of what your AI assistant did, and the winners record (which prize, which round, what time, which card, and the name and mobile number each winner confirmed so the prize can be handed over, with whether it was given).`,
   `- Everything about this game is auto-deleted at 00:00 hours IST on ${istDate(d.fullDeleteAtMs)} (the end of the 365th day). Billing data is kept for audit and tax reasons.`,
   ``,
-  `The winners were worked out by the software from the public numbers and accepted only when several different phones agreed. You cannot choose or change a winner or a number, and neither can Corporate Bingo.`, ``,
+  `The software, not any person, decides the winners. Numbers are drawn using public random numbers. When a player presses Claim, the server checks the claim against the numbers called and settles ties by a fixed public rule. The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a card. The system makes cheating very hard, not impossible.`, ``,
   `You can ask for everything to be deleted sooner: press Delete in your console, ask your AI assistant to request it (you confirm in your console), or reply to this e-mail from your registered address.`, ``,
   `Corporate Bingo is built to follow India's DPDP Act, the EU and UK GDPR and US privacy laws (including CCPA / CPRA): only what is needed to run your game is collected, it is protected with encryption, kept for the shortest time possible and never sold, and every request to see, correct or delete data is honoured.`, ``,
   `Sent on ${istFull(d.sentAtMs)} to ${d.organizerEmail}.`,
@@ -395,10 +407,18 @@ async function baseData(env: LifeEnv, e: any, cfg: EngagementCfg, sch: Awaited<R
     hostCalled: true, endReason: hostEndWords(pressed.length, cfg.rounds, stoppedByOrganizer, everyPrize), numbersCalled: pressed.length - (lastRoundNo - 1) * 75,
     firstNumberMs: pressed.length ? roundMs(pressed[0]!) : first, ...(pressed.length ? {} : { noNumberCalled: true }), timeline: st.tl.filter((t) => t.atMs > 0),
   } : {};
+  // section 3b: only what is on record. A read that fails leaves the section out; the report is still sent.
+  let log: ReportData["log"];
+  if (!held) try { log = await reportLog(env, eid, { tz: cfg.tz, claimsKept: claimPressOn(e) || e.cap <= CLAIM_TRACKING_MAX_CAP, winners: wrows, prizeName: (p) => NAMES[p] ?? p }); } catch { /* no log section */ }
+  // section 1 and section 3b give one figure: a game ended early keeps the winning call, otherwise the saved log's count of calls
+  const numbersCalled = early ? Math.max(1, ...wrows.map((w: any) => (w.idx ?? 0) + 1)) : log?.numbersCalled ?? 75;
+  if (log && early) log = { ...log, numbersCalled };
+  const hostNumbers = (hostFacts as { numbersCalled?: number }).numbersCalled;
+  if (log && hostNumbers !== undefined) log = { ...log, numbersCalled: hostNumbers };
   return {
     engagementId: eid, organizerEmail: email, sentAtMs: sentAt, scheduledMs: roundMs(e.start_round), firstNumberMs: first, endMs, wasHeld: held,
     endReason: held ? "The game did not start." : early ? "Every prize was awarded, so the game ended early." : "All numbers were called (or the organizer ended the game).",
-    rounds: cfg.rounds, callSeconds: e.call_seconds, ticketsPerPerson: cfg.tickets, cap: e.cap, inviteOnly: !!e.closed, numbersCalled: early ? Math.max(1, ...wrows.map((w: any) => (w.idx ?? 0) + 1)) : 75,
+    rounds: cfg.rounds, callSeconds: e.call_seconds, ticketsPerPerson: cfg.tickets, cap: e.cap, inviteOnly: !!e.closed, numbersCalled, ...(log ? { log } : {}),
     agg: st.agg, people: [], prizes, lucky, timeline: st.tl, breaks: cfg.breaks.map((b) => ({ after: b.after, kind: b.kind, title: b.title })),
     personalDeleteAtMs: personalDeleteAt(endMs), fullDeleteAtMs: fullDeleteAt(endMs), tz: cfg.tz,
     ...(cfg.brand ? { brand: { name: cfg.brand.name, ...(cfg.brand.logo ? { logo: cfg.brand.logo } : {}) } } : {}),
@@ -437,7 +457,7 @@ export async function unplayedPass(env: LifeEnv, now: number): Promise<number> {
         if (seen?.v !== String(erase)) { await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(flag, String(erase)).run(); await mailErasureHeadsUp(env as any, e, erase, now); }
       }
       if (now >= erase && !(await isHeld(env.DB, e.id))) {
-        await erasePersonal(env, e.id, now, "unplayed");
+        await erasePersonal(env, e.id, now, "unplayed", published ? { didNotStart: true } : undefined);
         if (published) {
           await env.DB.prepare("UPDATE engagement SET unplayed_ms=? WHERE id=? AND unplayed_ms IS NULL AND pack=0").bind(now, e.id).run();
           if ((await env.DB.prepare("SELECT pack FROM engagement WHERE id=?").bind(e.id).first<{ pack: number }>())?.pack === 0) await restoreCreditUses(env.DB, e.id, now); // a game that never started and closed: credit applied to it comes back
@@ -468,7 +488,7 @@ export async function lifecycleTick(env: LifeEnv, now: number): Promise<{ checke
     try {
       if (e.cancelled_ms) { // a cancelled game: no report; the 23-hour clock runs from the cancel time
         await env.DB.prepare("INSERT INTO life(eid,end_ms,end_src) VALUES(?,?,'cancel') ON CONFLICT(eid) DO UPDATE SET end_ms=excluded.end_ms, end_src='cancel' WHERE life.purged_ms IS NULL").bind(e.id, e.cancelled_ms).run();
-        if (now >= personalDeleteAt(e.cancelled_ms) && !(await isHeld(env.DB, e.id))) { await erasePersonal(env, e.id, now, "cancel"); out.purged++; await mailDataDeleted(env as any, e, now); }
+        if (now >= personalDeleteAt(e.cancelled_ms) && !(await isHeld(env.DB, e.id))) { await erasePersonal(env, e.id, now, "cancel", { didNotStart: false }); out.purged++; await mailDataDeleted(env as any, e, now); }
         continue;
       }
       let life = await env.DB.prepare("SELECT * FROM life WHERE eid=?").bind(e.id).first<any>();
@@ -485,7 +505,7 @@ export async function lifecycleTick(env: LifeEnv, now: number): Promise<{ checke
       if (claimPressOn(e)) await settlePressed(env as any, e, now); // a last claim nobody looked at again is settled before the log and the report
       await keepGameLog(env, e, life, now); // B26: the game log is saved the moment the game is over, before and apart from the report e-mail
       if (!e.npart) { // a game that was played with nobody joined (only a people list): no report to make; the list goes 23 hours after the end like everyone's data
-        if (now >= personalDeleteAt(life.end_ms) && !(await isHeld(env.DB, e.id))) { await erasePersonal(env, e.id, now, "auto"); out.purged++; await mailDataDeleted(env as any, e, now); }
+        if (now >= personalDeleteAt(life.end_ms) && !(await isHeld(env.DB, e.id))) { await erasePersonal(env, e.id, now, "auto", { didNotStart: false }); out.purged++; await mailDataDeleted(env as any, e, now); }
         continue;
       }
       if (!life.report_ms && life.report_state !== "no-email") {
@@ -494,7 +514,7 @@ export async function lifecycleTick(env: LifeEnv, now: number): Promise<{ checke
         else await env.DB.prepare("UPDATE life SET tries=tries+1 WHERE eid=?").bind(e.id).run();
       }
       if (life.report_ms && now >= reportLinkUntil(life.end_ms) - 6 * 3_600_000 && now < reportLinkUntil(life.end_ms)) await remindReport(env, e, life, now);
-      if (now >= personalDeleteAt(life.end_ms) && !(await isHeld(env.DB, e.id))) { await erasePersonal(env, e.id, now, "auto"); out.purged++; await mailDataDeleted(env as any, e, now); } // an owner-set legal hold suspends this too
+      if (now >= personalDeleteAt(life.end_ms) && !(await isHeld(env.DB, e.id))) { await erasePersonal(env, e.id, now, "auto", { didNotStart: false }); out.purged++; await mailDataDeleted(env as any, e, now); } // an owner-set legal hold suspends this too
     } catch { /* this engagement is tried again at the next tick; the others still run */ }
   }
   // the permanent settings record (gamerecord.ts) also for the games the pass above does not look at (free and demo games), and for any game that has no record yet or whose ending is not in its record yet
@@ -541,6 +561,13 @@ export async function lifecycleTick(env: LifeEnv, now: number): Promise<{ checke
     const d = new Date(now).toISOString().slice(0, 10), last = await env.DB.prepare("SELECT v FROM kv WHERE k='visit_sweep_day'").first<{ v: string }>();
     if (last?.v !== d) { await env.DB.prepare("INSERT INTO kv(k,v) VALUES('visit_sweep_day',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(d).run(); await sweepVisits(env, now); }
   } catch { /* tried again at the next tick */ }
+  // a game already marked as deleted can receive new rows (someone opens the link later): each goes once it is as old as the deletion wait
+  try {
+    const late = (await env.DB.prepare("SELECT l.eid AS eid FROM life l WHERE l.purged_ms IS NOT NULL AND (EXISTS (SELECT 1 FROM participant p WHERE p.eid=l.eid AND p.joined_ms > l.purged_ms AND p.joined_ms <= ?1) OR EXISTS (SELECT 1 FROM waiting w WHERE w.eid=l.eid AND w.at_ms > l.purged_ms AND w.at_ms <= ?1) OR EXISTS (SELECT 1 FROM person q WHERE q.eid=l.eid AND q.added_ms > l.purged_ms AND q.added_ms <= ?1)) LIMIT 25").bind(now - PURGE_AFTER_MS).all<{ eid: string }>()).results ?? [];
+    for (const x of late) if (!(await isHeld(env.DB, x.eid))) { await erasePersonal(env, x.eid, now, "auto"); out.purged++; }
+  } catch { /* tried again at the next tick */ }
+  // last: a deletion e-mail the mail service did not take is tried again (deletion.ts)
+  try { await noticePass(env as any, now); } catch { /* tried again at the next tick */ }
   return out;
 }
 

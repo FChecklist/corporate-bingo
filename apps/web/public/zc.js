@@ -630,7 +630,7 @@
     const extra = [p.role ? "This is your own card (" + (WHO[p.role] || p.role) + ")" : "", p.inviter && canRun() && !p.role ? "Invited through " + p.inviter : "", p.approvedBy ? "Let in by " + p.approvedBy : "", sent && !gone ? "Sent on WhatsApp" : ""].filter(Boolean).map(esc).join(" &middot; ");
     let btns = "";
     if (!gone) {
-      btns += sent ? `<button type="button" class="zc-mini" data-resend="${id}">Send again</button>` : href ? `<a class="zc-mini" data-wa="${id}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>` : "";
+      btns += p.other ? "" : sent ? `<button type="button" class="zc-mini" data-resend="${id}">Send again</button>` : href ? `<a class="zc-mini" data-wa="${id}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>` : "";
       if (canRemove() && !p.role) btns += `<button type="button" class="zc-mini zc-danger" data-rmask="${id}" aria-label="Remove ${esc(idGame() && p.empId ? p.empId : p.name || "this person")}">Remove</button>`;
     }
     return `<div class="zc-prow" data-pid="${id}"><div class="zc-split"><span><b>${esc(idGame() && p.empId ? p.empId : p.name || "No name")}</b> <span class="zc-small zc-nomargin">${idGame() && p.empId ? "" : esc(p.maskedPhone || "") + (p.empId ? " " + esc(p.empId) : "")}</span></span><span class="zc-stt zc-stt-${st.toLowerCase()}">${st}</span></div>${extra ? `<div class="zc-small zc-nomargin">${extra}</div>` : ""}${btns ? `<div class="zc-chips zc-gap">${btns}</div>` : ""}${S.pp.confirm === p.id && !gone ? removeBox(p) : ""}</div>`;
@@ -871,7 +871,7 @@
     const L = (S.cfg && S.cfg.breaks || []).filter((b) => b.kind === "lucky");
     if (!L.length) return "";
     return `<div class="zc-block"><h3>Lucky draws</h3>${L.map((b, i) => { const d = S.lucky && S.lucky[i]; const done = (S.published || []).some((r) => r.pattern === "lucky" && r.ordinal === i + 1); return rowl(`${esc(b.title)} · ${b.winners || 3} ${(b.winners || 3) === 1 ? "person" : "people"}`, done ? `<b>Decided</b>` : d ? `<b>Being confirmed by the phones</b>` : `<span class="zc-small zc-nomargin">after the break ends</span>`); }).join("")}
-      ${small("The software picks the winners from everyone who joined, using public random numbers. Neither you nor Corporate Bingo can choose them. A winner is confirmed when several phones agree.")}</div>`;
+      ${small("The software, not any person, decides the winners. Numbers are drawn using public random numbers. The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a card. The system makes cheating very hard, not impossible.")}</div>`;
   }
   /** B28: Bingo has no claim button; the phones report their own wins. Say what is true: never "all match" when nothing is stored, and say so for a game too large to store them. */
   function phoneReports(bad) {
@@ -885,7 +885,7 @@
     const bad = S.checked ? S.checked.bad.length : 0;
     return `<div class="zc-block"><h3>Rewards, from the public number log</h3>${S.settledPreview.length ? S.settledPreview.map((s) => rowl(`${esc(lineLabel(s))} · call ${s.idx + 1}`, s.checking ? `<b>Being confirmed by the phones</b>` : `<b>${s.pids.length} participant${s.pids.length === 1 ? "" : "s"}${s.names ? " · " + esc(s.names) : ""}</b>`)).join("") : small(S.info && S.info.claimPress ? "No prize has been claimed and confirmed yet." : "No pattern is complete yet.")}
       ${small(phoneReports(bad))}
-      ${small(`No one knows the next number: not the organizer, not the Host, not the Co-host, not the AI assistant and not the software. Numbers come from a public random beacon. ${S.info && S.info.claimPress ? "A correct claim wins, and the first claim for a prize is the winner." : "Winners are confirmed when several phones agree."} Confirmed so far: ${(S.published || []).filter((r) => r.pattern !== "lucky").length}.`)}
+      ${small(`No one knows the next number: not the organizer, not the Host, not the Co-host, not the AI assistant and not the software. Numbers come from a public random beacon. The software, not any person, decides the winners. ${S.info && S.info.claimPress ? "When a player presses Claim, the server checks the claim against the numbers called and settles ties by a fixed public rule. " : ""}The Organizer, a Host, a Co-host, the AI assistant and the service cannot choose, change or remove a winner, a number or a card. The system makes cheating very hard, not impossible. Confirmed so far: ${(S.published || []).filter((r) => r.pattern !== "lucky").length}.`)}
       <button type="button" class="zc-mini" id="csv"${S.settledPreview.length && !S.shield ? "" : " disabled"}>Download report</button></div>`;
   }
   /** Host-called game: the Next number button and, in plain words, why it can or cannot be pressed now. */

@@ -2,6 +2,55 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.13.7 - 30 Dec 2026
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261230-S4ERASE.
+
+- A finished game's report e-mail is sent before its participant data can be deleted by hand.
+- The e-mail that says participant data was deleted is sent again if it does not go the first time.
+
+## 1.13.6 - 29 Dec 2026
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-S4GUEST.
+
+- Narrower access to participant details.
+
+## 1.13.5 - 29 Dec 2026
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-S4GPC.
+
+- Page and speed measurements now respect Global Privacy Control and Do Not Track.
+
+## 1.13.4 - 29 Dec 2026
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-S4SWEEP.
+
+- The game report now has a section with the prizes, the claims on record and what happened during the game.
+- Internal housekeeping of the counters that limit repeated requests.
+- The counters that limit repeated requests from one network start again once when this release goes out.
+- The go-live checklist says what is current and what is unverified.
+
+## 1.13.3 - 29 Dec 2026
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-S4QUEUE.
+
+- A game on legal hold is now kept when the Organizer asks to delete it, closes the account or confirms deletion by e-mail. The person is told it is on hold and nothing is deleted.
+- The records of the country, network prefix and program a Host, Co-host or AI link was used from are now deleted after 365 days, also while the link still works.
+- The Organizer's and Host's AI assistant link has a read-only help that answers how-to questions.
+- The game pages now say that Housie and Bingo are won by pressing Claim, and that a Lucky Draw needs no claim. The join screen and the Claim button say it too.
+- The Fair play words are now the same everywhere: the software, not any person, decides the winners.
+
+## 1.13.2 - 29 Dec 2026
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261229-BGS4TRUST.
+
+- The visitor code on the public pages now lasts at most one year from the day it was made, then a new one is made.
+- The legal and Trust pages now say they were drafted with AI and reviewed by the management of IT Services by Rajat Agarwal.
+- The Trust page now says what is kept of a winner: participant data is auto-deleted within 24 hours after the game, except a winner's joining details, which are kept for 365 days with the prize record.
+- The AI assistant can show the payment page address with the amount to pay for a published game that is not yet paid. The organizer opens it and pays; the AI never pays.
+- The fairness fact is now called Fair play and says the server checks each claim; the deletion text says the job runs at 20 hours.
+- The fact about what guests and Co-hosts give now matches what the game asks for.
+
 ## 1.13.1 - 29 Dec 2026
 
 Not deployed by this change. `zgame.js` carries the new limit. No price, key, payment, mode or TEST_MODE change. No D1 migration. Hosting notes now say Workers Paid plan (confirmed 29 Dec 2026). REG-S1290, REG-S1358, REG-S0491. Change id CHG-CORP_TAMBOLA-20261229-BGS4LEFT.

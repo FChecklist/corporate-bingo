@@ -44,7 +44,7 @@ export const WAITING_MAX = 500;
 export const WAITING_PER_NETWORK = 100;
 /** Counts one new waiting request against this network for this game. ONE database statement, so parallel requests cannot all read the same old number. True = over the cap. The key lives under `idmiss/<game>/`, so it is erased with the game's data (lifecycle.ts); it holds only a hash of the network group, never the address or the typed ID. */
 export async function waitingNetworkOver(env: Env, eid: string, now: number, ip: string | null | undefined, kind = ""): Promise<boolean> {
-  const ipk = (await sha("jip|" + ipGroup(ip))).slice(0, 16), bucket = Math.floor(now / WAIT_LIMIT_MS), k = `${kind}idmiss/${eid}/wait/${bucket}/${ipk}`;
+  const ipk = (await netHash(env, "jip", ipGroup(ip))).slice(0, 16), bucket = Math.floor(now / WAIT_LIMIT_MS), k = `${kind}idmiss/${eid}/wait/${bucket}/${ipk}`;
   const r = await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,'1') ON CONFLICT(k) DO UPDATE SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) RETURNING v").bind(k).first<{ v: string }>();
   return Number(r?.v ?? 0) > WAITING_PER_NETWORK;
 }
@@ -105,6 +105,7 @@ export const verifyOf = (e: { config?: string | null }): { mode: "mobile" | "id"
 export { cleanPhone, maskedPhone, keptPhone, phoneDigits, keptFromClean } from "./phonekit";
 export type { Cleaned } from "./phonekit";
 import { cleanPhone, maskedPhone, keptFromClean, phoneDigits } from "./phonekit";
+import { netHash } from "./net-hash";
 /** A name as kept: no control or invisible characters, no markup characters, and nothing at the front that a spreadsheet would run as a formula (= + - @). Also the server's answer to a hand-made request: the page already sends only tidy names. */
 export const cleanName = (n: unknown) => (typeof n === "string" ? Array.from(n).filter((ch) => { const c = ch.charCodeAt(0); return !(c < 32 || c === 127 || (c >= 0x200b && c <= 0x200f) || c === 0x2028 || c === 0x2029 || c === 0xfeff); }).join("").replace(/[<>`]/g, "").replace(/\s+/g, " ").replace(/^[=+\-@\s]+/, "").trim().slice(0, 60).replace(/[\uD800-\uDBFF]$/, "").trim() : ""); // cut to 60, then drop half an emoji and any blank the cut left at the end (smoke rules P-10, P-11, T-73)
 
@@ -193,8 +194,12 @@ async function labelsOf(c: Ctx): Promise<(id: string | null) => string> {
   return (id) => (!id ? "" : id === "o" ? "Organizer" : id.startsWith("s:") ? `Guest (card ${id.slice(2)})` : m.get(id) ?? (id.startsWith("h:") ? "Host" : "Co-host"));
 }
 
-export interface PersonView { id: string; name: string; maskedPhone: string; status: "invited" | "joined" | "waiting" | "removed"; empId?: string; link: string | null; waLink: string | null; role?: string; inviter?: string; approvedBy?: string }
-async function viewOf(c: Ctx, r: PersonRow, label: (id: string | null) => string, showInviter: boolean): Promise<PersonView> {
+/** Was this row entered by the inviter? */
+export const typedByInviter = (r: { approved_by: string | null; added_ms: number; joined_ms: number | null }): boolean => !r.approved_by && !(r.joined_ms != null && r.added_ms === r.joined_ms);
+export interface PersonView { other?: boolean; id: string; name: string; maskedPhone: string; status: "invited" | "joined" | "waiting" | "removed"; empId?: string; link: string | null; waLink: string | null; role?: string; inviter?: string; approvedBy?: string }
+async function viewOf(c: Ctx, r: PersonRow, label: (id: string | null) => string, showInviter: boolean, hide = false): Promise<PersonView> {
+  // Participant details follow who added the row.
+  if (hide) return { id: r.id, name: "", maskedPhone: "", status: r.status, link: null, waLink: null, other: true, ...(r.role ? { role: r.role } : {}), ...(r.approved_by ? { approvedBy: label(r.approved_by) } : {}) };
   const pii = await openPii(c.env, r.pii);
   const token = r.status === "removed" ? null : await openText(c.env, r.tok_sealed);
   const link = token ? `${c.origin}/j/${token}` : null;
@@ -293,7 +298,7 @@ async function listPeople(c: Ctx, who: Caller): Promise<Response> {
     : c.env.DB.prepare(`SELECT ${PERSON_COLS} FROM person WHERE eid=? AND inviter=? ORDER BY added_ms, rowid LIMIT ? OFFSET ?`).bind(c.eid, who.id, limit, offset)).all<PersonRow>();
   const label = await labelsOf(c);
   const people: PersonView[] = [];
-  for (const r of rows.results ?? []) people.push(await viewOf(c, r, label, who.all));
+  for (const r of rows.results ?? []) people.push(await viewOf(c, r, label, who.all, !who.all && !typedByInviter(r)));
   const used = await listCount(c.env.DB, c.eid, who.id);
   const waitingCount = (await waitingRows(c, who, 1000)).length;
   const code = fromCodeOf(who.id);
@@ -356,7 +361,7 @@ async function addPeople(c: Ctx, who: Caller, b: any): Promise<Response> {
   for (const t of todo) {
     const p = persons.get(t.ph);
     if (!p && t.lph && persons.has(t.lph)) { duplicates++; duplicateRows.push({ raw: t.typed || t.empId || t.digits, name: t.name, why: DUP_WHY }); continue; } // already listed under the older form of the same ID
-    if (p) { if (p.status === "removed" && (who.all || (p.inviter === who.id && p.removed_by === who.id))) revive.push(t); /* an Organizer or Host puts anyone back; a Co-host or guest only takes back a person they removed themselves */ else if (p.status === "removed") invalid.push({ raw: `${t.name} ${t.digits ? "+" + phoneDigits(t.digits) : ""}`.trim(), why: "This person was removed. Ask the Organizer or a Host to put them back." }); else { duplicates++; duplicateRows.push({ raw: t.typed || t.empId || t.digits, name: t.name, why: DUP_WHY }); } continue; }
+    if (p) { if (p.status === "removed" && (who.all || (p.inviter === who.id && p.removed_by === who.id))) revive.push(t); /* an Organizer or Host puts anyone back; a Co-host or guest only takes back a person they removed themselves */ else { duplicates++; duplicateRows.push({ raw: t.typed || t.empId || t.digits, name: t.name, why: DUP_WHY }); } continue; }
     if (seats.has(t.ph)) { duplicates++; duplicateRows.push({ raw: t.typed || t.empId || t.digits, name: t.name, why: DUP_WHY }); continue; } // a seat from an older flow (a loaded list): already in the game
     fresh.push(t);
   }
@@ -379,8 +384,8 @@ async function addPeople(c: Ctx, who: Caller, b: any): Promise<Response> {
   for (const t of revive) { // an Organizer / Host puts a removed person back
     const token = newToken(); toks.set(t.ph, token); ids.set(t.ph, persons.get(t.ph).id);
     const hasSeat = seats.has(t.ph);
-    stmts.push(db.prepare("UPDATE person SET status=?, inviter=?, pii=?, tok_hash=?, tok_sealed=?, approved_by=?, approved_ms=?, removed_ms=NULL, removed_by=NULL WHERE eid=? AND ph=? AND status='removed'")
-      .bind(hasSeat ? "joined" : "invited", who.id, await sealPii(c.env, { phone: t.digits, name: t.name || null, empId: t.empId }), await tokenHash(token), await sealText(c.env, token), who.id, c.now, c.eid, t.ph));
+    stmts.push(db.prepare("UPDATE person SET status=?, inviter=?, pii=?, tok_hash=?, tok_sealed=?, approved_by=?, approved_ms=?, added_ms=COALESCE(?, added_ms), removed_ms=NULL, removed_by=NULL WHERE eid=? AND ph=? AND status='removed'")
+      .bind(hasSeat ? "joined" : "invited", who.id, await sealPii(c.env, { phone: t.digits, name: t.name || null, empId: t.empId }), await tokenHash(token), await sealText(c.env, token), who.all ? who.id : null, who.all ? c.now : null, who.all ? null : c.now, c.eid, t.ph));
     if (hasSeat) stmts.push(db.prepare("UPDATE seat SET blocked=NULL WHERE eid=? AND ph=?").bind(c.eid, t.ph));
   }
   // someone who was waiting and is now put on a list is admitted by whoever listed them
@@ -466,6 +471,7 @@ async function removePerson(c: Ctx, who: Caller, id: string, b: any): Promise<Re
 async function resendPerson(c: Ctx, who: Caller, id: string, b: any): Promise<Response> {
   const got = await personFor(c, who, id);
   if ("res" in got) return got.res;
+  if (!who.all && !typedByInviter(got.row)) return c.json({ error: "No such person on your list." }, 404);
   const row = got.row, db = c.env.DB;
   if (row.status === "removed") return c.json({ error: "That person was removed. Add them again first." }, 409);
   if (c.started && !who.all) return c.json({ error: "Once the game has started only the Organizer or a Host can send a link again." }, 403);
@@ -543,7 +549,7 @@ async function listWaiting(c: Ctx, who: Caller): Promise<Response> {
   const label = await labelsOf(c), out = [];
   for (const r of await waitingRows(c, who, 200)) {
     const p = await openPii(c.env, r.pii), first = (p?.name ?? "").trim().split(/\s+/)[0] ?? "";
-    out.push({ id: r.id, firstName: first, last4: (p?.phone ?? "").slice(-4), ...(who.all || idOnlyNow() ? { name: (p?.name ?? "").trim(), ...(p?.loc ? { loc: p.loc } : {}), ...(p?.empId ? { empId: p.empId } : {}) } : {}), via: r.via, at: r.at_ms, ...(who.all ? { inviter: label(r.inviter), overLimit: !!r.overlimit, ...(p?.empId ? { empId: p.empId } : {}) } : {}) , ...(p?.empId && !who.all && !idOnlyNow() && !first && !p.phone ? { empId: p.empId } : {}) }); // the ID is shown to the Organizer and the Hosts, and to whoever must say yes to a request that carries nothing but an ID (a family host)
+    out.push({ id: r.id, firstName: first, last4: (p?.phone ?? "").slice(-4), ...(who.all ? { name: (p?.name ?? "").trim(), ...(p?.loc ? { loc: p.loc } : {}), ...(p?.empId ? { empId: p.empId } : {}) } : {}), via: r.via, at: r.at_ms, ...(who.all ? { inviter: label(r.inviter), overLimit: !!r.overlimit, ...(p?.empId ? { empId: p.empId } : {}) } : {}) , ...(p?.empId && !who.all && !idOnlyNow() && !first && !p.phone ? { empId: p.empId } : {}) }); // which details are sent depends on the role of the caller
   }
   return c.json({ waiting: out });
 }
@@ -658,6 +664,8 @@ async function meRoute(c: Ctx): Promise<Response> {
   if (pid) {
     const s = await db.prepare("SELECT seq, role, inv, blocked FROM seat WHERE eid=? AND pid=?").bind(c.eid, pid).first<{ seq: number; role: string | null; inv: number | null; blocked: number | null }>();
     if (!s) return c.json({ error: "Not a participant of this game." }, 404);
+    // This answer is for the ticket's own phone.
+    if (!(await deviceMatches(c.env, c.eid, pid, c.url.searchParams.get("device") || c.req.headers.get("x-ct-dev")))) return c.json({ error: "This ticket belongs to another phone.", code: "other-phone" }, 403);
     const p = await db.prepare("SELECT inviter, approved_by FROM person pe JOIN seat se ON se.eid=pe.eid AND se.ph=pe.ph WHERE se.eid=? AND se.pid=?").bind(c.eid, pid).first<{ inviter: string; approved_by: string | null }>().catch(() => null);
     const ownList = s.inv === null && !s.role;
     return c.json({ state: s.blocked ? "removed" : "playing", removed: !!s.blocked, role: s.role ?? null, seat: s.seq, canInvite: !s.blocked && ownList && c.invites.on, per: c.invites.per, used: ownList ? await listCount(db, c.eid, "s:" + s.seq) : 0, whoCanJoin: c.e.closed ? "list" : "anyone", ...(p ? { listed: true } : {}) });

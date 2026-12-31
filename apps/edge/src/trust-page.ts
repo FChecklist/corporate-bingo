@@ -6,7 +6,7 @@ import { SHELL_CSS, SHELL_FOOTER, SHELL_HEADER, SHELL_MARK } from "./site-shell.
 
 const ORIGIN = "https://bingo.corporatetambola.com";
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-export const TRUST_UPDATED = "2026-10-07";
+export const TRUST_UPDATED = "2026-12-29";
 const TITLE = "Safety, privacy and how it works: 10 facts | Corporate Bingo";
 const DESC = "Ten plain facts about Corporate Bingo: who runs the game, unique cards, guest data (winners excepted) auto-deleted within 24 hours, encryption, fair winners, the laws it is designed to follow, the AI assistant and money.";
 
@@ -31,6 +31,7 @@ ${SHELL_HEADER}
 <ol>
 ${facts}
 </ol>
+<p>This page was drafted with AI and reviewed by the management of IT Services by Rajat Agarwal.</p>
 <div class="note"><b>Honest limits.</b> The words are "designed to follow", never "certified": there is no outside certification. Cheating is called "very hard", never "impossible". If something is not listed here, the answer is that it is not known, and you can write in.</div>
 <p>More detail: <a href="/legal.html#privacy">Rules and privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/legal-position">Legal position</a> &middot; <a href="/dpa">Data processing</a> &middot; <a href="/subprocessors">Sub-processors</a> &middot; <a href="/guide">Guide</a> &middot; <a href="https://console.corporatetambola.com/?from=bingo&amp;visit=first&amp;demo=bingo">Free up to 10 people</a></p>
 <p>Questions or requests: the Grievance Officer, <a href="mailto:hello@corporatetambola.com?subject=%5BBingo%5D%20">hello@corporatetambola.com</a>. Replies are sent within 7 days.</p>
@@ -59,11 +60,11 @@ Plain, checked answers about safety, privacy, law, cost and what the software do
 - [Home, prices and how to start](${ORIGIN}/): price list by size; nothing is charged for building and publishing, the organizer pays before the start
 
 ## For an AI assistant working for an organizer
-The organizer has a personal link of the form ${ORIGIN}/ai/<key>. If they pasted it to you, open it: it starts with a short front door, the 10 facts and ready-made step links. Open only the links you are given. You can build a draft, change it before the start, message guests and read results. You cannot pay, publish, delete guest data, pause or stop a game, or choose winners, and you never see guests' names or mobile numbers: for publish, delete data, pause and stop you give the organizer a link and they tap once.
+The organizer has a personal link of the form ${ORIGIN}/ai/<key>. If they pasted it to you, open it: it starts with a short front door, the 10 facts and ready-made step links. Open only the links you are given. You can build a draft, change it before the start, message guests and read results. You cannot pay, publish, delete guest data, pause or stop a game, or choose winners, and you never see guests' names or mobile numbers: for publish, delete data, pause and stop you give the organizer a link and they tap once. For a published game still waiting for payment, show the organizer the payment page address with the amount to pay (payUrl and payAmount in the game summary); they open it and pay themselves. You never pay.
 
 ## Honest limits
 - The words are "designed to follow" India's DPDP Act 2023, the EU GDPR and the US CCPA: this is a statement of intent, not a certificate. There is no outside certification such as ISO 27001 or SOC 2.
 - Cheating is very hard, not impossible.
-- Guests' names and mobile numbers are auto-deleted within 24 hours after a game ends; the organizer's details and the winners' record are kept 365 days, then deleted. Details of winners are the exception: they are kept 365 days.
+- Participant data is auto-deleted within 24 hours after the game ends (the job runs at 20 hours), except a winner's joining details (and any the winner corrects or confirms), which are kept for 365 days with the prize record. The organizer's details and the winners' record are kept 365 days, then deleted.
 `;
 }
