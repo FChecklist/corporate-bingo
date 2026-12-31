@@ -41,8 +41,18 @@ test("a saved number, a number typed with +, and an empty box keep working", () 
   expect(w.PhoneField.value(box(w))).toBe("");
 });
 
-test("a number saved with its code but without + is not given the code twice", () => {
-  const w = page('<input id="ph" value="919876543210">');
+test("a number already saved without a code is sent as it was, unless the person changes it", async () => {
+  const w = page('<input id="ph" value="9876543210">', "US");
+  await new Promise((r) => setTimeout(r, 20));
+  expect(w.PhoneField.value(box(w))).toBe("9876543210");
+  list(w).value = "IN";
+  list(w).dispatchEvent(new w.Event("change"));
+  expect(w.PhoneField.value(box(w))).toBe("+91 9876543210");
+});
+
+test("a number typed with the country code but without + is not given the code twice", () => {
+  const w = page('<input id="ph">');
+  box(w).value = "919876543210";
   expect(w.PhoneField.value(box(w))).toBe("+919876543210");
 });
 
