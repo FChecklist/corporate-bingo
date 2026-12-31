@@ -199,7 +199,8 @@ export interface RazorpayConfig { keyId: string; keySecret: string; webhookSecre
 const basic = (c: RazorpayConfig) => "Basic " + Buffer.from(`${c.keyId}:${c.keySecret}`).toString("base64");
 const base = (c: RazorpayConfig) => c.baseUrl ?? "https://api.razorpay.com/v1";
 
-export interface CreatedOrder { id: string; amount: number; currency: string; receipt: string; status: string }
+// Removed as dead code (31 Dec 2026, REG-S0353 / REG-S0528): the unused shape of a new order (the order, capture and checkout-signature calls were already gone).
+// Payment runs only product > console > Moneypenny Credits > payee > gateway. What is left below serves money already paid: reading it back and checking Razorpay's signed notice.
 // There is deliberately NO refund call here: the service does not give refunds (a cancelled paid game becomes credit, docs/ROLES_AND_CONSOLE_SPEC_6.md).
 export async function fetchPayment(cfg: RazorpayConfig, paymentId: string): Promise<any> {
   const r = await fetch(`${base(cfg)}/payments/${encodeURIComponent(paymentId)}`, { headers: { authorization: basic(cfg) } });
