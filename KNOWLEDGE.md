@@ -2,8 +2,6 @@
 
 Central theme (29 Dec 2026): see KNOWLEDGE.md in FChecklist/corporate-home.
 
-**Version 1.13.1** (29 Dec 2026, not deployed by this change): Games where the Host or the Organizer presses for each number can now have up to 1,000 people (it was 100). The fairness sentence now says that not even a Co-host or an AI assistant knows the next number. The game page has a small Rules row at the bottom. `zgame.js` carries the new limit. No price, key, payment, mode or TEST_MODE change. No D1 migration. Hosting notes now say Workers Paid plan (confirmed 29 Dec 2026). REG-S1290, REG-S1358, REG-S0491.
-
 **Version 1.13.7** (30 Dec 2026, not deployed by this change): A finished game's report e-mail is sent before its participant data can be deleted by hand. The e-mail that says participant data was deleted is sent again if it does not go the first time. See `apps/edge/src/deletion.ts`.
 
 **Version 1.13.6** (29 Dec 2026, not deployed by this change): Narrower access to participant details.
