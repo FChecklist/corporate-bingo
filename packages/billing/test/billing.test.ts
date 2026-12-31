@@ -91,7 +91,7 @@ describe("no GST (the seller is not registered, owner decision 2026-10-09)", () 
   });
 });
 
-describe("Razorpay signatures (the checkout and webhook rules from the public docs)", () => {
+describe("Razorpay signatures (the webhook rule from the public docs)", () => {
   const secret = "test_secret_value";
   test("webhook signature = HMAC_SHA256(raw body)", () => {
     const body = JSON.stringify({ event: "payment.captured", payload: {} });
