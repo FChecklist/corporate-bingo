@@ -11,6 +11,8 @@
 import { SAFETY_FAST, SAFETY_STANDARD, publishControl, registerKey, type KV } from "../../packages/beacon/src/control";
 
 export interface R2Like { get(key: string): Promise<{ text(): Promise<string> } | null>; put(key: string, value: string, opts?: unknown): Promise<unknown> }
+/** Same time wherever the two differ, so timing tells a guesser nothing (audit BNG-14). This tool is deployed on its own, so it keeps its own copy. */
+const sameSecret = (a: string, b: string): boolean => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 export interface Env { BUCKET: R2Like; REGISTER_SECRET?: string }
 
 const kvOf = (b: R2Like): KV => ({
@@ -32,7 +34,7 @@ export default {
     const kv = kvOf(env.BUCKET);
     if (m[2]) {
       if (req.method !== "PUT") return j({ error: "Use PUT." }, 405);
-      if (!env.REGISTER_SECRET || req.headers.get("x-register-secret") !== env.REGISTER_SECRET) return j({ error: "Not allowed." }, 403);
+      if (!env.REGISTER_SECRET || !sameSecret(req.headers.get("x-register-secret") ?? "", env.REGISTER_SECRET)) return j({ error: "Not allowed." }, 403);
       const r = await registerKey(kv, m[1]!, String(body.publicKey ?? ""), body.profile === "fast" ? SAFETY_FAST : SAFETY_STANDARD);
       return r.ok ? j({ ok: true }) : j({ error: r.error }, 409);
     }

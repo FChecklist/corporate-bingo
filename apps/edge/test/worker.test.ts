@@ -119,6 +119,18 @@ describe("claims", () => {
     const r = await (await claim({ pid, claims: [{ pattern: "bingo", idx: 3 }, { pattern: "line", idx: 75 }, { pattern: "line", idx: -1 }, { pattern: "line", idx: 1.5 }, { pattern: "x", idx: 40 }, null, "x"] })).json() as any;
     expect(r.stored).toBe(1);
   });
+  test("BNG-11: a claim for a prize this game does not offer is not stored", async () => {
+    const r = await (await claim({ pid, claims: [{ pattern: "twolines", idx: 30 }, { pattern: "line", idx: 30 }] })).json() as any; // a new game offers Line but not Two Lines
+    expect(r.stored).toBe(1);
+    expect(raw.query("SELECT pattern FROM claim").all()).toEqual([{ pattern: "line" }]);
+  });
+  test("BNG-13: joins sent at the same moment cannot all pass under the per-network limit", async () => {
+    env.JOIN_PER_IP_MINUTE = "3"; raw.run("UPDATE engagement SET pack=1 WHERE id='ENG1'"); // a paid pack would lift the limit to its size, so make the pack tiny
+    raw.run("DELETE FROM kv WHERE k LIKE 'jbm/%'");
+    const statuses = await Promise.all([60, 61, 62, 63, 64, 65].map(async (i) => (await join(i)).status));
+    expect(statuses.filter((x) => x === 200).length).toBe(3);
+    expect(statuses.filter((x) => x === 429).length).toBe(3);
+  });
   test("a huge claims list is capped", async () => {
     expect((await claim({ pid, claims: Array.from({ length: 5000 }, (_, i) => ({ pattern: "line", idx: i % 75 })) })).status).toBe(400); // oversized body refused outright
     const r = await (await claim({ pid, claims: Array.from({ length: 60 }, (_, i) => ({ pattern: "line", idx: i })) })).json() as any;
@@ -230,7 +242,7 @@ describe("free-plan guard and scale", () => {
     expect((raw.query("SELECT writes w FROM usage").get() as any).w).toBe(79994); // 1 create + 1 entitlement-free + 10,000 joins at what a join really writes (about 8 units, the same figure Corporate Tambola counts)
   }, 300_000);
   test("a small engagement (up to 500) stores claims once each, even when sent twice", async () => {
-    await create({ cap: 500 });
+    await create({ cap: 500, rewards: ["line","twolines","corners","plus","x","frame","blackout"].map((pattern) => ({ pattern, ordinal: 1 })) }); // every prize these claims name must be in play (audit BNG-11)
     const pids: string[] = [];
     for (let i = 0; i < 300; i++) pids.push(((await (await join(i)).json()) as any).pid);
     const pats = ["line", "twolines", "corners", "plus", "x", "frame", "blackout"];

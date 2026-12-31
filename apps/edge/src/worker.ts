@@ -12,10 +12,11 @@
 //   Winners: nobody posts them. Phones report what they worked out and a result is accepted when several different phones agree (winners.ts, quorumFor).
 //   nobody        - phones: join, send claims, read results counts, read the engagement info and the signed control file.
 
+import { sameSecret } from "./secret-compare";
 import { NOT_FOR_THIS_MSG, NOT_STARTED_MSG, STARTED_MSG, START_LIMIT_MSG, START_MAX_PARTICIPANTS, chooseStart, holding, isWaiting, pressStart, startInfo, startState, type StartRow } from "./manualstart";
 import { CHOOSE_BEFORE_MS as HOSTCALL_CHOOSE_MS, HOST_CALL_LATE_MSG, HOST_CALL_MAX, HOST_CALL_NOT_HERE_MSG, RELOAD_MSG, hostCallAllowed, hostCallOn } from "./hostcall";
 import { hostSetupOf } from "../../../packages/beacon/src/game";
-import { HOST_CALL_LIMIT_MSG } from "../../../packages/beacon/src/config";
+import { keysInPlay, HOST_CALL_LIMIT_MSG } from "../../../packages/beacon/src/config";
 import { hostKeyByKey, hostOnTeam, hostPauseAllowed, mainKeyByKey, storedHostOnTeam, type HostRef } from "./hostpause"; // REG-S1292
 import { zoneTime, tzOfRow } from "./tz";
 import { accountEmail, refusedMail } from "./emailkey";
@@ -396,8 +397,9 @@ const runnerTestGame = (env: Env, req: Request, e: any): boolean => !!e && Strin
 async function joinOverLimit(env: Env, req: Request, now: number, paidSeats = 0, runner = false): Promise<boolean> {
   if (runner) return false;
   try {
-    const ip = (await netHash(env, "jip", (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16), perDay = Math.max(Number((env as any).JOIN_PER_IP_DAY ?? JOIN_PER_IP_DAY), paidSeats * 3), perMin = Math.max(Number((env as any).JOIN_PER_IP_MINUTE ?? JOIN_PER_IP_MINUTE), paidSeats);
-    const bump = async (k: string, max: number) => { const n = Number((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(k).first<{ v: string }>())?.v ?? 0); if (n >= max) return true; await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=?").bind(k, String(n + 1), String(n + 1)).run(); return false; };
+    const ip = (await netHash(env, "jip", ipGroup(req.headers.get("cf-connecting-ip")))).slice(0, 16), perDay = Math.max(Number((env as any).JOIN_PER_IP_DAY ?? JOIN_PER_IP_DAY), paidSeats * 3), perMin = Math.max(Number((env as any).JOIN_PER_IP_MINUTE ?? JOIN_PER_IP_MINUTE), paidSeats);
+    // One statement counts and checks together, so joins arriving at the same moment cannot all pass under the limit (audit BNG-13). true = over the limit, nothing counted.
+    const bump = async (k: string, max: number) => max < 1 || !((await env.DB.prepare("INSERT INTO kv(k,v) VALUES(?,'1') ON CONFLICT(k) DO UPDATE SET v=CAST(CAST(kv.v AS INTEGER)+1 AS TEXT) WHERE CAST(kv.v AS INTEGER) < ?").bind(k, max).run()).meta?.changes ?? 0);
     const iso = new Date(now).toISOString();
     return (await bump(`jbm/${iso.slice(0, 16)}/${ip}`, perMin)) || (await bump(`jlim/${iso.slice(0, 10)}/${ip}`, perDay));
   } catch { return false; }
@@ -412,7 +414,7 @@ async function overvoteCount(env: Env, eid: string): Promise<number> { // how ma
   try { return Number((await env.DB.prepare("SELECT COUNT(*) AS c FROM overvote WHERE eid=?").bind(eid).first<{ c: number }>())?.c ?? 0); } catch { return 0; }
 }
 async function writeKey(env: Env, req: Request, now: number, route: string): Promise<string> {
-  const ip = (await netHash(env, "jip", (req.headers.get("cf-connecting-ip") ?? "local"))).slice(0, 16); // the same network key as the join limit above
+  const ip = (await netHash(env, "jip", ipGroup(req.headers.get("cf-connecting-ip")))).slice(0, 16); // the same network key as the join limit above
   return `wlim/${route}/${new Date(now).toISOString().slice(0, 10)}/${ip}`;
 }
 /** Read only: true when this network has used up its allowance for the route today (or the office floor). Counts nothing. A counter that cannot be read lets the request through. */
@@ -655,7 +657,7 @@ export { transientDb };
 export const joinRetry = { tries: 3, baseMs: 250, sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) };
 /** What the server may do when the database has a passing hiccup. read: ask again. write: ask again (the route is idempotent: the same request twice changes nothing more than once). once: never ask again, answer "busy" (503) so nothing can be written twice. */
 // 1.8.11 (DEC-P05-019): the tolerance for old cached Bingo scripts that send a claim with NO device key ends at this instant.
-// 13 Dec 2026 06:00 UTC (11:30 IST). After it such a claim is refused. REMOVE the tolerance in 1.8.12.
+// 13 Dec 2026 06:00 UTC (11:30 IST). After it such a claim is refused. The branch below can no longer accept anything; it is still here because older tests run on an earlier clock (audit BNG-08).
 export const TOLERATE_NO_DEVICE_UNTIL_MS = Date.UTC(2026, 11, 13, 6, 0, 0);
 export const SAFE_WRITE = /^\/api\/z\/[A-Za-z0-9_-]{4,40}\/(?:join|checkin|claims|mark|unbind|erase|discard|reuse|roster|settings|over|prizegiven|confirm|person|forget|who|presence|throw|rxmode|drawset|control|luck\/(?:press|vote|end|tick)|ttt\/(?:result|settle|finish|pause|resume|open|stagelog|end))$/;
 export const retryKind = (method: string, pathname: string): "read" | "write" | "once" => method === "GET" || method === "HEAD" ? "read" : method !== "OPTIONS" && SAFE_WRITE.test(pathname) ? "write" : "once";
@@ -845,7 +847,7 @@ async function authOf(req: Request, env: Env, now: number): Promise<Auth> {
 }
 async function authOfKey(env: Env, presented: string, now: number, gated = false): Promise<Auth> {
   if (!presented) return { plat: false, org: null, kind: null };
-  if (env.ORGANIZER_SECRET && presented === env.ORGANIZER_SECRET) return { plat: true, org: null, kind: "platform" };
+  if (env.ORGANIZER_SECRET && sameSecret(presented, env.ORGANIZER_SECRET)) return { plat: true, org: null, kind: "platform" };
   const kh = await sha("key|" + presented);
   const row = await env.DB.prepare("SELECT org, kind, eid, host_id, expires_ms, created_by, label FROM organizer_key WHERE hash=? AND revoked=0 AND (expires_ms IS NULL OR expires_ms>?)").bind(kh, now).first<{ org: string; kind: "master" | "ai" | "host" | "cohost"; eid: string | null; host_id: string | null; expires_ms: number | null; created_by: string | null; label: string | null }>();
   if (!row) return { plat: false, org: null, kind: null };
@@ -960,7 +962,7 @@ export const AI_MANIFEST = {
  *  Never the Host's own identity row, a Co-host's link, an AI key, a key made for one game or by the console (the console ends its own), or the platform secret. */
 async function signOutKey(env: Env, req: Request): Promise<boolean> {
   const presented = req.headers.get("x-organizer") || "";
-  if (!presented || presented === env.ORGANIZER_SECRET) return false;
+  if (!presented || sameSecret(presented, env.ORGANIZER_SECRET ?? "")) return false;
   const kh = await sha("key|" + presented);
   const row = await env.DB.prepare("SELECT * FROM organizer_key WHERE hash=? AND revoked=0") /* * : the newer columns are added lazily */.bind(kh).first<{ org: string | null; kind: string; host_id: string | null; scope_eid: string | null; created_by: string | null }>();
   if (!row || row.scope_eid || /^[cr]:/.test(row.created_by ?? "")) return false;
@@ -1200,7 +1202,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     const code = typeof b?.code === "string" ? b.code.replace(/\D/g, "") : "";
     if (!email || code.length !== 6) return json({ error: "Enter the 6-digit code." }, 400);
     const eh = await sha("email|" + email);
-    if (TEST_LOGINS.has(email) && code === TEST_LOGIN_CODE && runnerOk(env, req)) { // TEST mode only (WP-17): in LIVE the fixed code is just a wrong code
+    if (TEST_LOGINS.has(email) && code === TEST_LOGIN_CODE && runnerOk(env, req)) { // the fixed code works only for the owner's test programs (runner key). Without the key it is just a wrong code. This line does not look at TEST mode (audit BNG-07).
       { // a per-network daily limit and the write budget apply, like every other public write
         const tk = `tlg/${day(now)}/${(await netHash(env, "ip", (req.headers.get("cf-connecting-ip") ?? "local") + "|" + email)).slice(0, 16)}`; // per network and per account: one account cannot lock out another
         const tu = Number((await env.DB.prepare("SELECT v FROM kv WHERE k=?").bind(tk).first<{ v: string }>())?.v ?? 0);
@@ -1682,7 +1684,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     return json({ engagements: (r.results ?? []).filter((x: any) => !only || only.includes(x.id)).map((x: any) => ({ ...x, startsAtIST: istTime(roundMs(x.start_round)) })), retentionDays: RETENTION_DAYS });
   }
   if (req.method === "POST" && p === "/api/inbound-email") { // the mail service forwards e-mail sent to our address; a deletion request counts only from the organizer's registered address
-    if (!(env.INBOUND_SECRET ?? "").trim() || (req.headers.get("x-inbound-secret") ?? "").trim() !== (env.INBOUND_SECRET ?? "").trim()) return deny(a);
+    if (!(env.INBOUND_SECRET ?? "").trim() || !sameSecret((req.headers.get("x-inbound-secret") ?? "").trim(), (env.INBOUND_SECRET ?? "").trim())) return deny(a);
     const b = await body(req, 200_000);
     const from = String(b?.from ?? "").toLowerCase().match(/[^\s<>"',;]+@[^\s<>"',;]+/)?.[0];
     const text = `${b?.subject ?? ""}\n${b?.text ?? ""}`;
@@ -1728,7 +1730,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
   if (req.method === "POST" && p === "/api/lifecycle/tick") { // run every minute by the scheduled job: reports, deletions, reminders. Idempotent and bounded per call.
     const jobKey = req.headers.get("x-cron-key") ?? "";
     const jobSecret = (env.CRON_KEY ?? "").trim(); // a secret pasted in with a trailing line break still matches
-    if (!a.plat && !(jobSecret.length >= 16 && jobKey.trim() === jobSecret)) return deny(a);
+    if (!a.plat && !(jobSecret.length >= 16 && sameSecret(jobKey.trim(), jobSecret))) return deny(a);
     return json({ ok: true, ...(await runTick(env, now)) });
   }
   if (req.method === "POST" && p === "/api/purge") { // run daily (Cron trigger) or by hand: removes everything older than the retention period
@@ -2092,7 +2094,7 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     if (who.blocked) return json({ error: "You were removed from this game by the organizer.", code: "removed", removed: true }, 403); // the seat stays in the public list, the phone stops
     if (checkinRequired(e)) { const st = seatOfPidText(b.pid); if (!st || (await presentMsOf(env.DB, eid!, st)) === null) return json({ error: "Mark yourself present first: the check-in is on your card page.", code: "not-present" }, 403); } // 1.8.11 (DEC-P05-019): a claim counts only from the phone that holds the card (the participant id is public).
     // A claim that carries a device key must carry the card's own device. Empty, null, malformed or wrong values are always refused.
-    // A claim with NO device key is an old cached script: accepted only before TOLERATE_NO_DEVICE_UNTIL_MS, logged, and the tolerance is kept until 1.8.13, when it is removed.
+    // A claim with NO device key is an old cached script: accepted only before TOLERATE_NO_DEVICE_UNTIL_MS, logged, and that instant has passed, so today every such claim is refused.
     if (Object.prototype.hasOwnProperty.call(b, "device")) {
       if (!(await deviceMatches(env, eid!, b.pid, b.device))) return json({ error: "This card belongs to another phone.", code: "other-phone" }, 403);
     } else {
@@ -2110,7 +2112,8 @@ async function route0(req: Request, env: Env, now: number, a: Auth): Promise<Res
     // 1.8.7: shape first (cheap), then the claim check: each claim must match the public call log rebuilt from the drand rounds.
     // A claim that does not match is not stored and cannot open a hold. If the public numbers cannot be had, the whole batch is refused
     // so the phone keeps its claims and sends them again (the same behaviour as a busy day).
-    const shaped = list.filter((c: any) => { const round = c?.round === undefined ? 1 : c.round; return PATTERNS.has(c?.pattern) && Number.isInteger(c?.idx) && c.idx >= 0 && c.idx <= 74 && Number.isInteger(round) && round >= 1 && round <= maxRound; });
+    const inPlay = new Set<string>([...keysInPlay(cfgOf(e).rewards), "lucky"]); // BNG-11: a claim for a prize this game does not offer is dropped, so it can never start a hold
+    const shaped = list.filter((c: any) => { const round = c?.round === undefined ? 1 : c.round; return PATTERNS.has(c?.pattern) && inPlay.has(c.pattern) && Number.isInteger(c?.idx) && c.idx >= 0 && c.idx <= 74 && Number.isInteger(round) && round >= 1 && round <= maxRound; });
     if (!shaped.length) return json({ ok: true, stored: 0, rejected: 0 });
     let usable = shaped;
     if (press) {
