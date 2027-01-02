@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.13.9",
+    "date": "2027-01-02",
+    "time": "10:30",
+    "commit": "unverified",
+    "title": "Visitor question and page security",
+    "changes": [
+      "The public pages ask once, with OK or No, thanks, before navigation data is collected. Nothing is recorded before OK.",
+      "Price cards are easy to read in dark mode.",
+      "The hosting company's automatic bot check is no longer blocked by the page security rules."
+    ]
+  },
+  {
     "version": "1.13.8",
     "date": "2026-12-31",
     "time": "21:51",
