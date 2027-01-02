@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.13.9",
+    "date": "2 Jan 2027",
+    "changes": [
+      "The public pages ask once, with OK or No, thanks, before navigation data is collected. Nothing is recorded before OK.",
+      "Price cards are easy to read in dark mode.",
+      "The hosting company's automatic bot check is no longer blocked by the page security rules."
+    ]
+  },
+  {
     "version": "1.13.8",
     "date": "31 Dec 2026",
     "changes": [

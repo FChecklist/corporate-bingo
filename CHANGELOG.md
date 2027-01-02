@@ -2,6 +2,14 @@
 
 Plain words. Newest first. The version number lives in `version.json` and must be the same in `package.json`, `apps/edge/package.json` and `apps/edge/src/releases.json` (a test checks this).
 
+## 1.13.9 - 2 Jan 2027
+
+Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20270102-REL1.
+
+- The public pages ask once, with OK or No, thanks, before navigation data is collected. Nothing is recorded before OK.
+- Price cards are easy to read in dark mode.
+- The hosting company's automatic bot check is no longer blocked by the page security rules.
+
 ## 1.13.8 - 31 Dec 2026
 
 Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20261231-REL2.
