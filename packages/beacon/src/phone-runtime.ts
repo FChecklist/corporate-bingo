@@ -207,7 +207,7 @@ export class PhoneRuntime {
       this.adopt(r.pid); this.error = null;
       return true;
     } catch (e: any) {
-      this.error = e?.status === 423 || e?.code === "invite-full" ? String(e.message || "This ticket is already on another phone.") : e?.status === 409 ? "This game is full." : e?.status === 400 ? (/^need-(id|name|location)$/.test(e.code || e.body?.code || "") ? String(e.message) : "Enter a valid mobile number.") : e?.status === 503 ? "It is a busy day. Please try again in a few minutes." : "Could not join. Check your connection and try again.";
+      this.error = e?.status === 423 || e?.code === "invite-full" ? String(e.message || "This ticket is already on another phone.") : e?.status === 409 ? "This game is full." : e?.status === 400 ? String(e.message || "Could not join. Please check what you typed and try again.") /* the server says which box is wrong: never put other words in its mouth (a player was told to fix a mobile number that no box asks for) */ : e?.status === 503 ? "It is a busy day. Please try again in a few minutes." : "Could not join. Check your connection and try again.";
       return false;
     }
   }

@@ -149,14 +149,14 @@
     if (INFO.idOnly && !personal) return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div>
     <div class="zcard zform zjoin"><h2>Join the game</h2>
     <p class="zgoalline" style="margin:0 0 6px">Enter your details and ask to join. The Organizer will confirm it is you.</p>${INVITE_FROM ? `<div class="zbanner ok" style="margin:0 0 8px">A colleague invited you. Join with your own details to get your own card.</div>` : ""}
-    <label for="loc">Your location</label><input id="loc" autocomplete="off" maxlength="60" value="${esc(J.loc)}">
+    ${J.askName ? `<label for="nm">Your name</label><input id="nm" autocomplete="name" maxlength="60" value="${esc(J.name)}">` : ""}<label for="loc">Your location</label><input id="loc" autocomplete="off" maxlength="60" value="${esc(J.loc)}">
     <label for="emp">Employee, Associate, Vendor or Member ID</label><input id="emp" autocomplete="off" autocapitalize="characters" maxlength="60" value="${esc(J.emp)}"><p class="zsmall" id="empHint" aria-live="polite" style="margin:2px 0 0"></p>
     ${msg ? `<div class="zbanner bad" role="alert">${esc(msg)}</div>` : ""}
     <button class="zbtn" id="go">Ask to join the game</button>
     <p class="zsmall claimrule" style="margin:0 0 6px;font-weight:700">Housie and Bingo: you must press Claim to win. Only a claim pressed in time is considered. A completed pattern that nobody claims has no winner. Lucky Draw: no claim is needed. The software draws the winners.</p>
-    <p class="zsmall">No name, mobile number or e-mail address is needed. What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record.</p>
+    <p class="zsmall">${INFO.idJoin ? "No mobile number or e-mail address is needed. Your name is asked only if your ID is not on the list." : "No name, mobile number or e-mail address is needed."} What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record.</p>
     <p class="zsmall"><a href="/fair.html" target="_blank" rel="noopener">How the game is kept fair</a></p>
-    ${DEMO ? "" : CBConsent.html("K4")}</div>`;
+    ${DEMO ? "" : CBConsent.html(INFO.idJoin ? "K4ID" : "K4")}</div>`;
     const needPhone = !INFO.idJoin && (J.mode === "needPhone" || INFO.joinPhone); // the organizer asked guests to give a mobile number, or the link was already opened elsewhere
     return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div>
     <div class="zcard zform zjoin"><h2>Join the game</h2>
@@ -797,6 +797,7 @@
       J.consent = DEMO ? null : CBConsent.payload(document, INFO.idJoin ? "K4ID" : "K4");
       go.disabled = true;
       if (window.TBAudio) TBAudio.unlock();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // typing is over: paint() never redraws under a focused box, so the next screen would not appear
       const ph = document.getElementById("ph"), nm = document.getElementById("nm"), em = document.getElementById("emp");
       J.phone = ph ? ph.value : J.phone; J.emp = em ? em.value.trim() : J.emp; J.name = nm ? nm.value.trim() : J.name; const lc = document.getElementById("loc"); J.loc = lc ? lc.value.trim() : J.loc;
       if ((INFO.verify || "mobile") === "id" && !INFO.idOnly && !personal0() && !J.emp) { rt.error = "Please type your ID."; go.disabled = false; paint(); return; } // the ID game asks for the ID and nothing else
