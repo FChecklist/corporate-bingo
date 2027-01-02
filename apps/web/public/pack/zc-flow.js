@@ -237,7 +237,7 @@
   /** Tickets claimed: real claims only (practice rows are left out). */
   const claimedCount = (claims) => (Array.isArray(claims) ? claims.filter((c) => !c.bogey).length : 0);
   // G-11 (CHG-CORP_TAMBOLA-20270102-G11, 2 Jan 2027): the report link stops 19 hours after the game ends (REPORT_LINK_MS in the server), so the screens say 19, not 24.
-  const REPORT_NOTE = "After the game, save your report as a PDF within 19 hours: the report link stops working then. All personal information of participants is deleted within 24 hours of the game. Details of winners are the exception: they are kept 365 days. The game log (by ticket number only) and the records of the organizer, winners, Host and Co-host are kept 365 days.";
+  const REPORT_NOTE = "After the game, save your game report as a PDF within 19 hours: the report link stops working then. All personal information of participants is deleted within 24 hours of the game. Details of winners are the exception: they are kept 365 days. The game log (by ticket number only) and the records of the organizer, winners, Host and Co-host are kept 365 days.";
   /* ---- Game ID and the eleven statuses (pure) ---- */
   const STATUSES = {
     draft: { label: "Draft", tone: "grey" },
