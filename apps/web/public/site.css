@@ -186,8 +186,10 @@ table.price thead{position:absolute;left:-9999px}
 table.price tr{display:grid;grid-template-columns:1fr 1fr;gap:0;background:#fff;border:1px solid #D5E3E1;border-radius:14px;margin:0 0 10px;overflow:hidden}
 table.price td{border:0!important;border-radius:0!important;padding:10px 14px}
 table.price td:first-child{grid-column:1/-1;background:#E8F4F1;font-size:16px}
-table.price td:nth-child(2)::before,table.price td:nth-child(3)::before{display:block;font-size:12px;font-weight:600;color:#5C6F6D}
-table.price td:nth-child(2)::before{content:"In US dollars"}table.price td:nth-child(3)::before{content:"In Indian rupees"}
+/* Phone layout: a small caption above each cell. The caption names what the cell is, not a currency,
+   because the price cell itself already shows ₹ or US$ depending on the visitor. */
+table.price td:nth-child(2):not(:last-child)::before,table.price td:last-child::before{display:block;font-size:12px;font-weight:600;color:#5C6F6D}
+table.price td:nth-child(2):not(:last-child)::before{content:"Participants"}table.price td:last-child::before{content:"Price"}
 table.price td:nth-child(3){text-align:right}
 }
 select#pack,.pwho select#pack{min-height:48px}
