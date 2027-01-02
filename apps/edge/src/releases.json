@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.13.12",
+    "date": "2027-01-02",
+    "time": "15:23",
+    "commit": "unverified",
+    "title": "Joining and console link",
+    "changes": [
+      "A participant whose ID is not on the list can give a name and ask to join.",
+      "A game of up to 10 people no longer says there is something to pay after publishing.",
+      "Opening Bingo from the console no longer says the link has run out on the first open."
+    ]
+  },
+  {
     "version": "1.13.11",
     "date": "2027-01-02",
     "time": "12:51",
