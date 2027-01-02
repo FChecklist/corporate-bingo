@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.13.11",
+    "date": "2 Jan 2027",
+    "changes": [
+      "The example e-mail address in the ID list box now reads name@gmail.com."
+    ]
+  },
+  {
     "version": "1.13.10",
     "date": "2 Jan 2027",
     "changes": [
