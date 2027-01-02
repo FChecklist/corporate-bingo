@@ -236,7 +236,8 @@
   const waitLabel = (w) => [w.ticket != null ? "Ticket " + w.ticket : "", w.name || w.firstName || "", cleanEmployeeId(w.empId || w.employeeId), w.email || "", w.last4 ? "ends " + w.last4 : ""].filter(Boolean).join(" \u00b7 ") || "A participant";
   /** Tickets claimed: real claims only (practice rows are left out). */
   const claimedCount = (claims) => (Array.isArray(claims) ? claims.filter((c) => !c.bogey).length : 0);
-  const REPORT_NOTE = "After the game, download your game report within 24 hours. All personal information of participants is deleted within 24 hours of the game. Details of winners are the exception: they are kept 365 days. The game log (by ticket number only) and the records of the organizer, winners, Host and Co-host are kept 365 days.";
+  // G-11 (CHG-CORP_TAMBOLA-20270102-G11, 2 Jan 2027): the report link stops 19 hours after the game ends (REPORT_LINK_MS in the server), so the screens say 19, not 24.
+  const REPORT_NOTE = "After the game, save your game report as a PDF within 19 hours: the report link stops working then. All personal information of participants is deleted within 24 hours of the game. Details of winners are the exception: they are kept 365 days. The game log (by ticket number only) and the records of the organizer, winners, Host and Co-host are kept 365 days.";
   /* ---- Game ID and the eleven statuses (pure) ---- */
   const STATUSES = {
     draft: { label: "Draft", tone: "grey" },
@@ -269,7 +270,7 @@
     overdue: "Payment is pending and the start time has passed, so the game has not started. Pay now, change the date, or cancel it.",
     live: "Your game is live now. Your participants are playing.",
     paused: "Your game is paused. It continues when it is resumed.",
-    completed: "Thank you for playing! The report was also sent to your email. Download it within 24 hours.",
+    completed: "Thank you for playing! The report was also sent to your email. The report link stops working 19 hours after the game, so save the PDF now.",
     cancelled: "This game was cancelled. Nothing is charged. You can make a copy of it any time.",
     refund: "This game was cancelled and a refund was requested. Please keep the Game ID for any question.",
     deleted: "The information of this game has been deleted. Only the Game ID and the payment record remain.",
@@ -705,6 +706,7 @@
     const list = el("dl", { class: "zf-read", id: "zf-read" });
     for (const [k, v] of readBack({ name: gameName(form.occ, form.oname), when: state.when, card: who.card, upTo: who.upTo, choices: packChoices(state.packs), tix: prizes.tix, rewards, houses, brand: brandForm.brand, breaks: brandForm.breaks })) list.append(el("dt", { text: k }), el("dd", { text: v }));
     box.append(list);
+    box.append(el("p", { class: "zf-small", id: "zf-reportends", text: "After the game, save your report as a PDF. The report link stops working 19 hours after the game ends." })); // G-11: said before publishing
     { const w = startWarning(state.when ? state.when.ms : 0, Date.now()); if (w) box.append(el("div", { class: state.when.ms < Date.now() ? "zf-warn zf-passed" : "zf-warn", id: "zf-startwarn" }, w)); }
     if (G.sample) box.append(el("h3", { text: "What your participants will see" }), previewNode());
     box.append(el("h3", { text: "Your contact" }));
