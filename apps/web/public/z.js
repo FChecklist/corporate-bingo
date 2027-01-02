@@ -154,9 +154,9 @@
     ${msg ? `<div class="zbanner bad" role="alert">${esc(msg)}</div>` : ""}
     <button class="zbtn" id="go">Ask to join the game</button>
     <p class="zsmall claimrule" style="margin:0 0 6px;font-weight:700">Housie and Bingo: you must press Claim to win. Only a claim pressed in time is considered. A completed pattern that nobody claims has no winner. Lucky Draw: no claim is needed. The software draws the winners.</p>
-    <p class="zsmall">${INFO.idJoin ? "No mobile number or e-mail address is needed. Your name is asked only if your ID is not on the list." : "No name, mobile number or e-mail address is needed."} What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record.</p>
+    <p class="zsmall">${J.askName ? "No mobile number or e-mail address is needed." : "No name, mobile number or e-mail address is needed."} What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record.</p>
     <p class="zsmall"><a href="/fair.html" target="_blank" rel="noopener">How the game is kept fair</a></p>
-    ${DEMO ? "" : CBConsent.html(INFO.idJoin ? "K4ID" : "K4")}</div>`;
+    ${DEMO ? "" : CBConsent.html("K4")}</div>`;
     const needPhone = !INFO.idJoin && (J.mode === "needPhone" || INFO.joinPhone); // the organizer asked guests to give a mobile number, or the link was already opened elsewhere
     return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div>
     <div class="zcard zform zjoin"><h2>Join the game</h2>
