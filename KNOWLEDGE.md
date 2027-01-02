@@ -1,5 +1,7 @@
 # Knowledge file: Corporate Bingo (read this first)
 
+**Version 1.13.10** (2 Jan 2027, not deployed by this change): Set-up steps have Back and Next; the join screen shows the entry box first.
+
 **Version 1.13.9** (2 Jan 2027, not deployed by this change): The public pages ask before navigation data is collected; the bot check script is allowed by the page policy.
 
 **Version 1.13.8** (31 Dec 2026, not deployed by this change): Reliability and safety fixes to claims, join limits and server secret checks; an unused order type removed.

@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.13.10",
+    "date": "2027-01-02",
+    "time": "11:53",
+    "commit": "unverified",
+    "title": "Set-up and join screens",
+    "changes": [
+      "The report link is described correctly: it stops 19 hours after the game.",
+      "The join screen shows the entry box first.",
+      "Step 1 of setting up a game shows fewer occasion choices first, with More occasions for the rest.",
+      "Organizers can tell another HR team about the game from their own WhatsApp or e-mail.",
+      "Every set-up step has Back and Next."
+    ]
+  },
+  {
     "version": "1.13.9",
     "date": "2027-01-02",
     "time": "10:30",
