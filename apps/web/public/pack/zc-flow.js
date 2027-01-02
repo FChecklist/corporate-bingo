@@ -390,10 +390,21 @@
       if (state.open === s.n) {
         const body = el("div", { class: "zf-body" });
         if (registry[s.n]) registry[s.n](body, { state, done, redraw: draw }); else body.append(el("p", { class: "zf-soon", text: COPY.soon }));
+        body.append(stepNav(s.n));
         sec.append(body);
       }
       app.append(sec);
     }
+  }
+  /* G-06 (CHG-CORP_TAMBOLA-20270102-G06, 2 Jan 2027): Back and Next in the same place under every step. They only move between steps: each step's own Save button
+     still saves, and what was typed stays on the page. Next opens only when this step has been saved (Brand & Breaks is optional), so nothing is skipped by mistake. */
+  function stepNav(n) {
+    const row = el("div", { class: "zf-stepnav", style: "display:flex;justify-content:space-between;gap:12px;margin-top:16px" });
+    const go = (to) => { state.view = "steps"; state.open = to; draw(); scrollTo("zf-sec" + to); };
+    const me = STEPS.find((x) => x.n === n), ready = (state.done[n] || (me && me.optional)) && canOpen(n + 1, state.done);
+    row.append(n > 1 ? el("button", { type: "button", class: "zf-add", id: "zf-back", onclick: () => go(n - 1) }, "Back") : el("span", {}));
+    if (n < STEPS.length) row.append(el("button", { type: "button", class: "zf-add", id: "zf-nextstep", ...(ready ? { onclick: () => go(n + 1) } : { disabled: "", title: "Save this step first" }) }, "Next"));
+    return row;
   }
   /** Called by a step when it has saved: mark it done and move on to the next step, scrolling to it. */
   function done(n) {
