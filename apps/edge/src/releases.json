@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.13.11",
+    "date": "2027-01-02",
+    "time": "12:51",
+    "commit": "unverified",
+    "title": "Example address",
+    "changes": [
+      "The example e-mail address in the ID list box now reads name@gmail.com."
+    ]
+  },
+  {
     "version": "1.13.10",
     "date": "2027-01-02",
     "time": "11:53",
