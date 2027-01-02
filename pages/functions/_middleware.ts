@@ -7,6 +7,21 @@ import { withSearchHeaders } from "../../apps/edge/src/search-visibility";
 import { legacyPayGate, loginGate, oldPayLinkRedirect } from "../../apps/edge/src/console-pay";
 import { withIpCurrency } from "../../apps/edge/src/ip-currency";
 
+// Live check 30 Dec 2026: Cloudflare adds its own bot-check script to each page and the security policy blocked it. It puts the policy's one-time code (nonce)
+// on that script, so every page gets a fresh one. Nothing else in the policy changes. The page is not stored, so an old code is never reused.
+export function withBotCheckNonce(req: Request, res: Response): Response {
+  const csp = res.headers.get("Content-Security-Policy");
+  if (req.method !== "GET" || res.status !== 200 || !csp || csp.includes("'nonce-") || !/text\/html/i.test(res.headers.get("content-type") || "")) return res;
+  const nonce = crypto.randomUUID().replace(/-/g, "");
+  const out = new Response(res.body, res);
+  const tok = `'nonce-${nonce}'`;
+  out.headers.set("Content-Security-Policy", /(^|;)\s*script-src\s/.test(csp) ? csp.replace(/((?:^|;)\s*script-src\s+)/, `$1${tok} `) : csp.replace(/;?\s*$/, `; script-src 'self' ${tok}`));
+  out.headers.set("Cache-Control", "private, no-store");
+  out.headers.delete("ETag");
+  out.headers.delete("Last-Modified");
+  return out;
+}
+
 const handle = async (ctx: { request: Request; env: any; next: () => Promise<Response> }) => {
   const early = domainRedirect(ctx.request, ctx.env.PUBLIC_ORIGIN || BRAND.defaultOrigin) ?? ((ctx.request.method === "GET" || ctx.request.method === "HEAD") && !new URL(ctx.request.url).pathname.startsWith("/api/") ? (await oldPayLinkRedirect(ctx.request, ctx.env)) ?? legacyPayGate(ctx.request, ctx.env) ?? loginGate(ctx.request, ctx.env) : null);
   if (early) return early;
@@ -16,4 +31,4 @@ const handle = async (ctx: { request: Request; env: any; next: () => Promise<Res
 
 // 28 Dec 2026 (REG-S1389): every answer leaves here hidden from search engines unless it is one of the named public pages.
 export const onRequest = async (ctx: { request: Request; env: any; next: () => Promise<Response> }) =>
-  withSearchHeaders(ctx.request, await handle(ctx), ctx.env.PUBLIC_ORIGIN || BRAND.defaultOrigin);
+  withSearchHeaders(ctx.request, withBotCheckNonce(ctx.request, await handle(ctx)), ctx.env.PUBLIC_ORIGIN || BRAND.defaultOrigin);

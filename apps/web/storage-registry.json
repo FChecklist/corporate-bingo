@@ -141,6 +141,14 @@
       ]
     },
     {
+      "id": "visit-choice",
+      "store": "localStorage",
+      "say": "On the public pages only: the answer, OK or No, to the question about navigation data.",
+      "keys": [
+        "tb-visit-choice"
+      ]
+    },
+    {
       "id": "visits",
       "store": "localStorage",
       "say": "On the public pages only: a random visitor id and one first-party cookie, cbv, kept one year, to count visits. Never on game pages, never with names or numbers. With Global Privacy Control or Do Not Track no id is made.",

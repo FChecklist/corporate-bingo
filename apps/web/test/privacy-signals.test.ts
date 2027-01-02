@@ -14,8 +14,9 @@ function run(nav: Record<string, unknown>, win: Record<string, unknown> = {}): s
   const navigator = { sendBeacon: (u: string) => { sent.push(u); return true; }, ...nav };
   const document = { referrer: "", visibilityState: "hidden", readyState: "loading", body: null };
   const add = (n: string, f: () => void) => { (on[n] ||= []).push(f); };
-  new Function("window", "navigator", "document", "location", "addEventListener", "PerformanceObserver", "performance", "innerWidth", "setTimeout", "Blob", src)(
-    window, navigator, document, { pathname: "/", origin: "http://localhost" }, add, window.PerformanceObserver,
+  const localStorage = { getItem: (): string | null => "ok" };
+  new Function("localStorage", "window", "navigator", "document", "location", "addEventListener", "PerformanceObserver", "performance", "innerWidth", "setTimeout", "Blob", src)(
+    localStorage, window, navigator, document, { pathname: "/", origin: "http://localhost" }, add, window.PerformanceObserver,
     { getEntriesByType: () => [], getEntriesByName: () => [], now: () => 0 }, 400, () => 0, Blob);
   for (const f of on.pagehide ?? []) f();
   return sent;
