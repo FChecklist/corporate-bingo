@@ -11,6 +11,7 @@ Not deployed by this change. No price, key, payment setting, mode or TEST_MODE c
 - Step 1 of setting up a game shows fewer occasion choices first, with More occasions for the rest. (PR 92, G-07 part)
 - Organizers can tell another HR team about the game from their own WhatsApp or e-mail. (PR 91, wording approved by the owner on 2 Jan 2027)
 - Every set-up step has Back and Next. (PR 90, G-06)
+- On phones, price cards no longer label the number of participants as US dollars. (PR 94)
 
 ## 1.13.9 - 2 Jan 2027
 
