@@ -145,23 +145,23 @@
     if (J.mode === "waiting") return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div><div class="zcard zwait" role="status"><h2>Please wait a moment</h2><p style="margin:0 0 6px">${J.note ? esc(J.note) : `Your request to join has gone to ${J.who ? esc(J.who) : "the organizer"}.`}</p><p class="zsmall" style="margin:0">Keep this page open. As soon as you are let in, your card appears here.</p></div>`;
     if (J.mode === "declined" || J.mode === "lapsed") return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div><div class="zcard" role="status"><h2>${J.mode === "declined" ? "Your request was not accepted" : "This request has run out"}</h2><p class="zsmall" style="margin:0 0 8px">${J.mode === "declined" ? "You are not on the list for this game. Please ask the person who invited you." : "Nobody answered in time. You can ask again."}</p>${J.mode === "lapsed" ? `<button class="zbtn s" id="again" type="button">Ask again</button>` : ""}</div>`;
     const personal = !!TOKEN && J.mode !== "needPhone"; // a personal link is made for one person: nothing to type unless the server asks
+    // G-09 (CHG-CORP_TAMBOLA-20270102-G09, 2 Jan 2027): the claim rule and how-to-play notes sit under the join button, so the entry box is near the top of a phone screen. Wording is unchanged.
     if (INFO.idOnly && !personal) return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div>
     <div class="zcard zform zjoin"><h2>Join the game</h2>
-    <p class="zsmall claimrule" style="margin:0 0 6px;font-weight:700">Housie and Bingo: you must press Claim to win. Only a claim pressed in time is considered. A completed pattern that nobody claims has no winner. Lucky Draw: no claim is needed. The software draws the winners.</p>
     <p class="zgoalline" style="margin:0 0 6px">Enter your details and ask to join. The Organizer will confirm it is you.</p>${INVITE_FROM ? `<div class="zbanner ok" style="margin:0 0 8px">A colleague invited you. Join with your own details to get your own card.</div>` : ""}
     <label for="loc">Your location</label><input id="loc" autocomplete="off" maxlength="60" value="${esc(J.loc)}">
     <label for="emp">Employee, Associate, Vendor or Member ID</label><input id="emp" autocomplete="off" autocapitalize="characters" maxlength="60" value="${esc(J.emp)}"><p class="zsmall" id="empHint" aria-live="polite" style="margin:2px 0 0"></p>
     ${msg ? `<div class="zbanner bad" role="alert">${esc(msg)}</div>` : ""}
     <button class="zbtn" id="go">Ask to join the game</button>
+    <p class="zsmall claimrule" style="margin:0 0 6px;font-weight:700">Housie and Bingo: you must press Claim to win. Only a claim pressed in time is considered. A completed pattern that nobody claims has no winner. Lucky Draw: no claim is needed. The software draws the winners.</p>
     <p class="zsmall">No name, mobile number or e-mail address is needed. What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record.</p>
     <p class="zsmall"><a href="/fair.html" target="_blank" rel="noopener">How the game is kept fair</a></p>
     ${DEMO ? "" : CBConsent.html("K4")}</div>`;
     const needPhone = !INFO.idJoin && (J.mode === "needPhone" || INFO.joinPhone); // the organizer asked guests to give a mobile number, or the link was already opened elsewhere
     return `${brandStrip()}<div class="zhead"><b>Corporate Bingo</b></div>
     <div class="zcard zform zjoin"><h2>Join the game</h2>
-    <p class="zsmall claimrule" style="margin:0 0 6px;font-weight:700">Housie and Bingo: you must press Claim to win. Only a claim pressed in time is considered. A completed pattern that nobody claims has no winner. Lucky Draw: no claim is needed. The software draws the winners.</p>
     <ol class="zsteps" aria-label="How to join"><li><b>1</b><span>${personal ? "Press the button" : (INFO.verify || "mobile") === "id" ? "Type your ID" : "Type your name"}</span></li><li><b>2</b><span>${personal ? "Watch your card" : "Get your card"}</span></li></ol>
-    <p class="zgoalline" style="margin:0 0 6px">A card fills up as numbers are called. Complete a pattern to win a prize. ${INFO.claimPress ? "When your card completes a pattern, press the gold Claim button before the next number is called." : "No need to shout Bingo: the software checks every card."}</p>${INVITE_FROM ? `<div class="zbanner ok" style="margin:0 0 8px">A colleague invited you. Join with your name to get your own card.</div>` : ""}
+    ${INVITE_FROM ? `<div class="zbanner ok" style="margin:0 0 8px">A colleague invited you. Join with your name to get your own card.</div>` : ""}
     ${J.mode === "needPhone" ? `<div class="zbanner info" role="status" style="margin:0 0 8px">${J.note ? esc(J.note) : "This link is already open on another phone. If this is you, ask the Organizer to confirm. If not, type your own mobile number."}</div>` : ""}
     ${DEMO ? "" : CBConsent.html(INFO.idJoin ? "K4ID" : "K4")}
     ${personal ? `<p class="zsmall" style="margin:0 0 6px">Your personal link is ready. Press the button to get your card.</p>` : ""}
@@ -170,6 +170,7 @@
     ${INFO.idJoin && J.askName && !personal ? `<label for="nm">Your name</label><input id="nm" autocomplete="name" maxlength="60" value="${esc(J.name)}"><label for="loc">Your location</label><input id="loc" autocomplete="off" maxlength="60" value="${esc(J.loc)}">` : ""}
     ${msg ? `<div class="zbanner bad" role="alert">${esc(msg)}</div>` : ""}
     <button class="zbtn" id="go" ${DEMO ? "" : 'data-needs="K4" disabled aria-disabled="true"'}>${(INFO.verify || "mobile") === "id" && !personal ? "Join the game" : "Get my card"}</button>
+    <p class="zsmall claimrule" style="margin:0 0 6px;font-weight:700">Housie and Bingo: you must press Claim to win. Only a claim pressed in time is considered. A completed pattern that nobody claims has no winner. Lucky Draw: no claim is needed. The software draws the winners.</p><p class="zgoalline" style="margin:0 0 6px">A card fills up as numbers are called. Complete a pattern to win a prize. ${INFO.claimPress ? "When your card completes a pattern, press the gold Claim button before the next number is called." : "No need to shout Bingo: the software checks every card."}</p>
     <p class="zsmall">${(INFO.verify || "mobile") === "id" ? "What is typed here is auto-deleted within 24 hours after the game, except that a winner's details are kept 365 days in the winners' record. Your organizer sees it. Other participants do not." : "Your name is used for your card and, if you win, to hand over your prize. Your organizer sees it. Other participants do not."}</p>
     <p class="spriv">You never pay to play.</p>
     <p class="zsmall"><a href="/fair.html" target="_blank" rel="noopener">How the game is kept fair</a></p>
