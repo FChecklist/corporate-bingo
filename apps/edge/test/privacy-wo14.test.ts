@@ -68,12 +68,14 @@ describe("REG-S0424 (D-25): joining by the ID only", () => {
     expect(list.waiting.map((w: any) => w.empId).sort()).toEqual(["E7001", "E7002"]);
     for (const w of list.waiting) expect([w.empId, w.name || ""]).toEqual([w.empId, ""]);
   });
-  test("the ID-only join screen has no name box and says no name is needed", () => {
+  // 2 Jan 2027: since the 28 Dec rule (owner28.ts) a new game asks an UNLISTED ID for a name and a location; the box appears only after the server asks.
+  test("the ID-only join screen shows a name box only when the server asks for one, and says no name is needed otherwise", () => {
     const z = src("apps/web/public/z.js");
     const a = z.indexOf("if (INFO.idOnly && !personal) return"), b = z.indexOf("const needPhone", a);
     expect(a > 0 && b > a).toBe(true);
     const form = z.slice(a, b);
-    expect(form).not.toContain('id="nm"');
+    expect(form.split('id="nm"').length).toBe(2);
+    expect(form).toContain('J.askName ? `<label for="nm">');
     expect(form).toContain("No name, mobile number or e-mail address is needed.");
   });
 });
