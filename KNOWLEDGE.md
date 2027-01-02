@@ -1,6 +1,6 @@
 # Knowledge file: Corporate Bingo (read this first)
 
-**Version 1.13.12** (2 Jan 2027, not deployed by this change): A player whose ID is not on the list can give a name and ask to join.
+**Version 1.13.12** (2 Jan 2027, not deployed by this change): A participant whose ID is not on the list can give a name and ask to join.
 
 **Version 1.13.11** (2 Jan 2027, not deployed by this change): The example e-mail address reads name@gmail.com.
 

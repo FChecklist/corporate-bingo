@@ -6,8 +6,8 @@ Plain words. Newest first. The version number lives in `version.json` and must b
 
 Not deployed by this change. No price, key, payment setting, mode or TEST_MODE change. No D1 migration. Change id CHG-CORP_TAMBOLA-20270102-REL9.
 
-- A player whose ID is not on the list can give a name and ask to join. (PR 98)
-- A free game no longer says there is something to pay after publishing. (PR 98)
+- A participant whose ID is not on the list can give a name and ask to join. (PR 98)
+- A game of up to 10 people no longer says there is something to pay after publishing. (PR 98)
 - Opening Bingo from the console no longer says the link has run out on the first open. (PR 99)
 
 ## 1.13.11 - 2 Jan 2027

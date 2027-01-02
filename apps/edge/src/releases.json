@@ -6,8 +6,8 @@
     "commit": "unverified",
     "title": "Joining and console link",
     "changes": [
-      "A player whose ID is not on the list can give a name and ask to join.",
-      "A free game no longer says there is something to pay after publishing.",
+      "A participant whose ID is not on the list can give a name and ask to join.",
+      "A game of up to 10 people no longer says there is something to pay after publishing.",
       "Opening Bingo from the console no longer says the link has run out on the first open."
     ]
   },
