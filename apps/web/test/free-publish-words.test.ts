@@ -22,7 +22,7 @@ async function publishedWords(cap: number) {
 describe("what the console says after publishing", () => {
   test("a free game: nothing to pay", async () => {
     const words = await publishedWords(10);
-    expect(words).toContain("This game is free: there is nothing to pay.");
+    expect(words).toContain("Free up to 10 people: there is nothing to pay.");
     expect(words).not.toMatch(/pay in step 8|will not begin|pay before the start/i);
   });
   test("a bigger game still says to pay before the start", async () => {
