@@ -7,6 +7,8 @@
     consoleFree = !!consoleEid && (q.get("free") || hs.free) === "1", // "Try a free game" in the console (with e=_new_)
     go = goParam === "ai" ? "/ai-link.html" : "/zc.html";
   try { history.replaceState({ t, go: go === "/ai-link.html" ? "ai" : consoleEid ? "console" : "", ...(consoleEid ? { e: consoleEid } : {}), ...(consoleFree ? { free: "1" } : {}) }, "", location.pathname); } catch {} // the token leaves the address bar at once
+  // The console's link works once. A self-update reload (autoupdate.js) here would lose it ("This link has run out", or the home page), so the update waits: autoupdate.js holds while __ctDirty says so. The next page updates itself.
+  if (consoleEid && t) window.__ctDirty = () => true;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   /** Where a hand-off lands. "_new_" is "Start a new game": no game exists yet, so the game's own first step opens (a free try makes the free game for up to 10 people, as the website's own demo link does). */
   const after = async (j) => {
