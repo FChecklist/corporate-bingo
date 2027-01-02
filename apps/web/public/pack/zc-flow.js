@@ -429,6 +429,11 @@
     box.append(el("p", { class: "zf-lead", text: "Choose when your game begins. People can join from any location." }));
     const occ = el("div", { class: "zf-chips", role: "radiogroup", "aria-label": "Occasion" });
     for (const o of OCC) occ.append(el("button", { type: "button", role: "radio", class: "zf-chip" + (form.occ === o ? " on" : ""), "aria-checked": String(form.occ === o), "data-occ": o, onclick: () => { form.occ = o; redo(); } }, o));
+    // G-07 (CHG-CORP_TAMBOLA-20270102-G07, 2 Jan 2027): three common occasions first, the rest behind "More occasions", so a phone screen is not a wall of choices. The chosen one always stays visible.
+    if (!form.moreOcc && OCC.length > 4) {
+      Array.from(occ.children).slice(3).forEach((c) => { if (c.getAttribute("data-occ") !== form.occ) c.style.display = "none"; });
+      occ.append(el("button", { type: "button", class: "zf-add", id: "zf-occ-more", onclick: () => { form.moreOcc = true; redo(); } }, "More occasions"));
+    }
     /* Question marks (owner, 5 Dec 2026): after Save is pressed, a wrong answer shows a maroon "Please recheck" with one line saying what to fix.
        A dark blue "Completed" shows only once this step was really saved and while that answer is unchanged (never before Save, never after a refused Save). */
     const probs = form.tried ? whenProblems(form, now) : [], isOcc = (p) => /occasion|name for your game/.test(p), occBad = probs.filter(isOcc), whenBad = probs.filter((p) => !isOcc(p));
