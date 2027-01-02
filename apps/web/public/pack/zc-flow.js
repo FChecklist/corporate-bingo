@@ -875,9 +875,20 @@ el("span", { class: "zf-pillstatus " + S.tone, id: "zf-status", "data-status": s
     try { window.history.replaceState(null, "", location.pathname + "?flow=new&e=" + id); } catch { /* the address stays */ }
     draw();
   }
+  /* G-17 (CHG-CORP_TAMBOLA-20270102-G17, 2 Jan 2027): after a finished game the organizer can tell another HR team. The links only open the
+     organizer's own WhatsApp or e-mail with a ready message; the system sends nothing, and the message holds no game or participant details. */
+  function tellAnotherTeam() {
+    const text = "A team game worth trying: Corporate Bingo, played on phones with no app. https://corporatetambola.com/";
+    const wa = ["https:", "", "wa.me", ""].join("/") + "?text=" + encodeURIComponent(text);
+    const mail = "mailto:?subject=" + encodeURIComponent("A team game worth trying") + "&body=" + encodeURIComponent(text);
+    return el("div", { id: "zf-tell" }, el("p", { class: "zf-small", text: "Did your people enjoy it? Tell another HR team." }),
+      el("p", { class: "zf-btnrow" }, el("a", { class: "zf-add", id: "zf-tell-wa", href: wa, target: "_blank", rel: "noopener" }, "Share on WhatsApp"), " ",
+        el("a", { class: "zf-add", id: "zf-tell-mail", href: mail }, "Share by e-mail")));
+  }
   function completedBlock() {
     const sec = el("section", { class: "zf-completed", id: "zf-completed" }, el("h3", { text: "Your game is complete" }), el("p", { class: "zf-small", id: "zf-keepnote", text: COMPLETED_NOTE }));
     sec.append(el("p", {}, el("button", { type: "button", class: "zf-add", id: "zf-copygame", onclick: () => makeCopy() }, "Make a copy")));
+    sec.append(tellAnotherTeam());
     return sec;
   }
   /** The share card: Game ID, game link and the ways to send it. Hosts and Co-hosts use this same link. */
